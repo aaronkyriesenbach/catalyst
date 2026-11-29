@@ -67,7 +67,7 @@ const base: WorkloadApp = {
             name: "HOLYARRS_OIDC_REDIRECT_URL",
             value: `https://${appHostname(name, hostOptions)}/api/v1/auth/oidc/callback`,
           },
-          { name: "HOLYARRS_OIDC_ALLOW_JOIN", value: "false" },
+          { name: "HOLYARRS_OIDC_ALLOW_JOIN", value: "true" },
           { name: "HOLYARRS_OIDC_ALLOW_LOCAL_NETWORK", value: "true" },
         ],
         livenessProbe: {
