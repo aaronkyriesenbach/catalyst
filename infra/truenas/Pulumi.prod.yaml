@@ -1,0 +1,12 @@
+config:
+  lab-truenas:smtpPassword:
+    secure: AAABAGHpXWfgOf/iK0eOi4zef4OA/UY5q2JylJuc+Cqe+hSFqvZRWYTz6lDVkqZq5b78yryRXXVXXntbNZ9D2lWvjfsCkxttWF/kTMLXMxUnwzvnNMlBKaWwdomD/hHZVZP93YQ=
+  lab-truenas:b2AccountId:
+    secure: AAABAHduB1TnMLzAwxdVJlfIzzjW16+81+cnVg9TG1IML3WpMvPjTj1CJozXl4KVlvP9NmNh4GO5
+  lab-truenas:b2ApplicationKey:
+    secure: AAABAIPPlPfOLrMCx2BYm3AWJ0Iat9x41FBDdVigWep+QY72FwBNPDu+XSvE8Z1GAHQ1FcvbUK6aE1yu0/ee
+  truenas:apiKey:
+    secure: AAABAABAtTcNuwxDeHhtmd68ZB4KpRo+JUO25Lm0rACsVlrsLcbNMJ4zh/O0zmWY4ybYn9G0O0tUeLnIGYH+7uey/CZeR30S/nQgh+lCJhtcAtA0oi0k9IXrmAkWX6Kn0fw=
+  truenas:endpoint: wss://192.168.53.120/api/current
+  truenas:username: truenas_admin
+  truenas:insecure: "true"

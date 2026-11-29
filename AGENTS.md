@@ -17,7 +17,7 @@ catalyst/
 │       ├── bootstrap/       # Manually-applied config/infra, if there is any. An IaC tool (above) should always be used if possible.
 │       ├── tools/           # Cluster-specific CLIs (sync-external-certs)
 │       └── AGENTS.md        # Services and wiring specific to this cluster
-├── infra/                   # Lab-wide Pulumi projects: proxmox (PVE config, bootstrap/) and unifi (VLANs, zones, policies)
+├── infra/                   # Lab-wide Pulumi projects: proxmox (PVE config, bootstrap/), unifi (VLANs, zones, policies) and truenas (NAS config, see its README)
 ├── packages/                # Libraries, imported as @catalyst/<package>/<module>; never import from clusters/
 │   ├── core/                # types, app loader and catalog, render pipeline, validation, cluster selection, network (typed IPAM)
 │   ├── infra/               # Reusable Pulumi modules: Talos cluster and patches, Proxmox VM, Helm release, locked-down namespace

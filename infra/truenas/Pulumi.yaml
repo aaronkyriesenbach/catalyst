@@ -1,0 +1,3 @@
+name: lab-truenas
+description: Lab TrueNAS host configuration.
+runtime: bun

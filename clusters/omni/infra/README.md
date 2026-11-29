@@ -10,6 +10,7 @@ Addresses, VLANs and hostnames all come from `site.ts` (`site.network`, `site.om
 | ----- | ---------------------- | ------------------------------ | ------------------------------------------------------ |
 | 1     | `lab-unifi`            | `infra/unifi`                  | Lab VLANs, firewall zones and the inter-zone policies. |
 | 2     | `lab-proxmox`          | `infra/proxmox`                | PVE datacenter config, apt, storage, SDN, users.       |
+| -     | `lab-truenas`          | `infra/truenas`                | TrueNAS host: datasets, shares, services. Independent. |
 | 3     | `omni-cluster`         | `clusters/omni/infra/cluster`  | Talos VMs, Talos config, Cilium, Gateway API CRDs.     |
 | 4     | `omni-platform`        | `clusters/omni/infra/platform` | LB pool, cert-manager, Gateway, DNS, Dex, AWS, Omni.   |
 | 5     | `omni-config`          | `clusters/omni/infra/config`   | Omni service accounts and the Proxmox infra provider.  |

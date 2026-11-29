@@ -1,0 +1,26 @@
+{
+    "name": "@pulumi/truenas",
+    "version": "1.9.3",
+    "description": "A Pulumi provider dynamically bridged from truenas.",
+    "repository": "https://github.com/truenas/terraform-provider-truenas",
+    "main": "bin/index.js",
+    "scripts": {
+        "build": "tsc",
+        "postinstall": "node ./scripts/postinstall.js"
+    },
+    "dependencies": {
+        "@pulumi/pulumi": "^3.269.0",
+        "@types/node": "^26.0.0",
+        "typescript": "^7.0.0"
+    },
+    "pulumi": {
+        "resource": true,
+        "name": "terraform-provider",
+        "version": "1.5.1",
+        "parameterization": {
+            "name": "truenas",
+            "version": "1.9.3",
+            "value": "eyJyZW1vdGUiOnsidXJsIjoicmVnaXN0cnkub3BlbnRvZnUub3JnL3RydWVuYXMvdHJ1ZW5hcyIsInZlcnNpb24iOiIxLjkuMyJ9fQ=="
+        }
+    }
+}
