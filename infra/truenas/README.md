@@ -30,7 +30,7 @@ Pulumi project `lab-truenas` (stack `prod`) declares the TrueNAS host (`site.nas
    ```sh
    ssh truenas_admin@<nas> "midclt call api_key.create '{\"name\": \"pulumi\", \"username\": \"truenas_admin\"}'"
    cd infra/truenas
-   mise x pulumi@3.274.1 -- pulumi config set --secret truenas:apiKey '<key>'
+   pulumi config set --secret truenas:apiKey '<key>'
    ```
 
    The other provider settings (`truenas:endpoint`, `truenas:username`, `truenas:insecure`) are already in `Pulumi.prod.yaml`. The key is not declared in `index.ts`: Pulumi cannot own the credential it logs in with.
@@ -38,12 +38,12 @@ Pulumi project `lab-truenas` (stack `prod`) declares the TrueNAS host (`site.nas
 4. Set the remaining secrets (the SMTP key, the B2 account id and application key):
 
    ```sh
-   mise x pulumi@3.274.1 -- pulumi config set --secret smtpPassword '<sendgrid key>'
-   mise x pulumi@3.274.1 -- pulumi config set --secret b2AccountId '<id>'
-   mise x pulumi@3.274.1 -- pulumi config set --secret b2ApplicationKey '<key>'
+   pulumi config set --secret smtpPassword '<sendgrid key>'
+   pulumi config set --secret b2AccountId '<id>'
+   pulumi config set --secret b2ApplicationKey '<key>'
    ```
 
-5. `mise x pulumi@3.274.1 -- pulumi up`.
+5. `pulumi up`.
 6. Copy the new API keys to where the cluster reads them, because TrueNAS shows a key once:
    - `pulumi stack output --show-secrets certAutomationApiKeyValue` into the `truenas-deploy-creds` secret in AWS (`lab53/cluster0/traefik/truenas-deploy-creds`, property `api-key`).
    - `pulumi stack output --show-secrets clusterApiKeyValue` into the `truenas-api-credentials` secret in the `truenas-csi` namespace.
@@ -57,7 +57,7 @@ Pulumi state starts empty, so the first `pulumi preview` on the live NAS wants t
 
 ```sh
 cd infra/truenas
-mise x pulumi@3.274.1 -- pulumi package add terraform-provider truenas/truenas <version>
+pulumi package add terraform-provider truenas/truenas <version>
 ```
 
 Then in `sdks/truenas/package.json` set `typescript` and `@types/node` to the versions the omni SDK uses (`clusters/omni/infra/config/sdks/omni/package.json`), and keep `@pulumi/truenas` in the root `package.json` pointing at `file:infra/truenas/sdks/truenas` (the generator writes a path relative to the project).

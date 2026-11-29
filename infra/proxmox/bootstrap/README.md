@@ -39,8 +39,8 @@ It creates the `pulumi@pve` user with a role that covers everything `infra/proxm
 
 ```sh
 cd infra/proxmox
-mise x pulumi@3.274.1 -- pulumi stack init prod
-mise x pulumi@3.274.1 -- pulumi config set --secret apiToken 'pulumi@pve!automation=<secret>'
+pulumi stack init prod
+pulumi config set --secret apiToken 'pulumi@pve!automation=<secret>'
 ```
 
 Pulumi also needs SSH to the nodes for snippets and disk import: load a key that can log in as `lab-proxmox:sshUser` into your agent (`ssh-add`).
