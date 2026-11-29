@@ -98,7 +98,7 @@ export function buildServarr(spec: ServarrSpec): ResourceLike[] {
         ],
       },
       // The config volume is RWO, so the old pod must release it first.
-      { strategy: { type: "Recreate" } },
+      { strategy: { type: "Recreate" }, replicas: 0 },
     ),
     buildService(spec.name, [{ port: spec.port, name: "http" }]),
   ];

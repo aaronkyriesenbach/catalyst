@@ -138,7 +138,7 @@ const deployment = buildDeployment(
     dnsPolicy: "None",
     dnsConfig: { nameservers: ["127.0.0.1"] },
   },
-  { strategy: { type: "Recreate" }, progressDeadlineSeconds: 600 },
+  { strategy: { type: "Recreate" }, progressDeadlineSeconds: 600, replicas: 0 },
 );
 
 export const torrentResources: ResourceLike[] = [
