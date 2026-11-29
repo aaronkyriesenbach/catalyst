@@ -56,6 +56,5 @@ export default applyModifiers(
   }),
   withOidcClient({
     redirectPaths: ["/sso/OID/redirect/authentik"],
-    rotate: false,
   }),
 );

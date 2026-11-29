@@ -1,14 +1,16 @@
 import { CronJob } from "kubernetes-models/batch/v1";
 import type { ResourceLike } from "@catalyst/core/types";
 import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
-import { buildFileConfigMap } from "@catalyst/k8s/workload";
+import { buildNamespaceExternalSecret } from "@catalyst/k8s/cross-namespace";
+import { ROTATING_CONSUMER_REFRESH_INTERVAL } from "@catalyst/k8s/secrets";
+import { authentikNamespace, oidcSecretName } from "@catalyst/platform/auth";
 import { image } from "@catalyst/versions/images";
 import { restrictedContainer } from "../arr/common";
 import { jellyfinName } from "./common";
 import { buildJellarrYaml } from "./jellarr.config";
 
 const name = "jellarr";
-const configMapName = `${name}-config`;
+const configSecretName = `${name}-config`;
 const secretName = `${name}-credentials`;
 
 const apiKeySecret = buildAwsExternalSecret(secretName, [
@@ -19,9 +21,18 @@ const apiKeySecret = buildAwsExternalSecret(secretName, [
   },
 ]);
 
-const configMap = buildFileConfigMap(configMapName, {
-  "config.yml": buildJellarrYaml(),
-});
+const configSecret = buildNamespaceExternalSecret(
+  configSecretName,
+  { namespace: authentikNamespace, secretName: oidcSecretName(jellyfinName) },
+  [{ property: "client_secret" }],
+  {
+    refreshInterval: ROTATING_CONSUMER_REFRESH_INTERVAL,
+    template: {
+      engineVersion: "v2",
+      data: { "config.yml": buildJellarrYaml("{{ .client_secret }}") },
+    },
+  },
+);
 
 const cronJob = new CronJob({
   metadata: { name },
@@ -67,7 +78,7 @@ const cronJob = new CronJob({
               },
             ],
             volumes: [
-              { name: "config", configMap: { name: configMapName } },
+              { name: "config", secret: { secretName: configSecretName } },
               { name: "tmp", emptyDir: {} },
             ],
           },
@@ -79,6 +90,6 @@ const cronJob = new CronJob({
 
 export const jellarrResources: ResourceLike[] = [
   apiKeySecret,
-  configMap,
+  configSecret,
   cronJob,
 ];
