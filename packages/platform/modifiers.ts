@@ -254,6 +254,7 @@ export function buildOidcCredentialsSecret(
 
 export type OidcClientOptions = {
   redirectPaths: readonly `/${string}`[];
+  nativeRedirectUris?: readonly `${string}://${string}`[];
   rotate?: string | false;
 };
 
@@ -265,6 +266,9 @@ export function defineOidcClient(
     oidc: {
       kind: "oauth2",
       redirectPaths: options.redirectPaths,
+      ...(options.nativeRedirectUris && {
+        nativeRedirectUris: options.nativeRedirectUris,
+      }),
       rotate: options.rotate ?? DEFAULT_CLIENT_SECRET_ROTATION,
     },
     credentialsSecret: buildOidcCredentialsSecret(

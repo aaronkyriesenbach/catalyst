@@ -103,5 +103,9 @@ export default applyModifiers(
     image: image("bookorbitPostgres"),
     backup: true,
   }),
-  withOidcClient({ redirectPaths: ["/oauth2-callback"], rotate: false }),
+  withOidcClient({
+    redirectPaths: ["/oauth2-callback"],
+    nativeRedirectUris: ["bookorbit://oauth2-callback"],
+    rotate: false,
+  }),
 );

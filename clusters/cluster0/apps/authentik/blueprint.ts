@@ -149,10 +149,15 @@ function providerEntry(app: OidcApp): Entry {
       client_id: name,
       // A blueprint-created provider allows no grant at all (the UI preselects every one).
       grant_types: ["authorization_code", "refresh_token"],
-      redirect_uris: oidc.redirectPaths.map((path) => ({
-        matching_mode: "strict",
-        url: `${url}${path}`,
-      })),
+      redirect_uris: [
+        ...oidc.redirectPaths.map((path) => ({
+          matching_mode: "strict",
+          url: `${url}${path}`,
+        })),
+        ...(oidc.kind === "oauth2" ? (oidc.nativeRedirectUris ?? []) : []).map(
+          (uri) => ({ matching_mode: "strict", url: uri }),
+        ),
+      ],
       issuer_mode: "per_provider",
       signing_key: new Find(
         "authentik_crypto.certificatekeypair",

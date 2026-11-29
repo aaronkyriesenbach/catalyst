@@ -40,6 +40,7 @@ type ProxyOidcDeclaration = {
 export type OAuth2OidcDeclaration = {
   kind: "oauth2";
   redirectPaths: readonly `/${string}`[];
+  nativeRedirectUris?: readonly `${string}://${string}`[];
   rotate: string | false;
 };
 
