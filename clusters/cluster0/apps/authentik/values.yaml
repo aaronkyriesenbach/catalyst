@@ -50,12 +50,10 @@ authentik:
     port: 587
     use_tls: true
 
-# Forward auth runs through the server pods, so keep two up through node drains.
 server:
-  replicas: 2
+  replicas: 1
   pdb:
-    enabled: true
-    minAvailable: 1
+    enabled: false
   resources:
     requests:
       cpu: 50m
