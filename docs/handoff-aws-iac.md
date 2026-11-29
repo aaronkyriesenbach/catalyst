@@ -1,0 +1,174 @@
+# Handoff: PKI stack, omni-platform and follow-ups
+
+State as of 2026-11-29. This document is for whoever picks up the remaining AWS IaC work. It assumes the repo conventions in `AGENTS.md`.
+
+## Where things stand
+
+| Area                 | State                                                                                                                                          |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lab-aws-foundation` | Applied. KMS key and alias `alias/lab53-pki`, Omni backup bucket and IAM user, SES identity `lab53.net`, ESO, apprise and authentik IAM users. |
+| `cluster0-secrets`   | Applied. 17 Pulumi-owned secrets (16 supplied credentials plus `authentik-secret-key`, and the shared restic password).                        |
+| Secrets Manager      | Exactly those 17 secrets, all tagged `managed-by=pulumi`. Everything the cluster generates lives only in the cluster.                          |
+| ESO                  | Read-only IAM (`GetSecretValue`, `DescribeSecret`). No PushSecrets. Cross-namespace copies use `k8s-*` ClusterSecretStores.                    |
+| Backups              | 17 restic repos on the restic server, all with the shared password as the only key.                                                            |
+| Not started          | `lab-pki`, any `omni-*` stack.                                                                                                                 |
+
+Stacks live in the Pulumi Cloud org `pulumi-cinnamon629-passmail-net-org`, so a stack reference looks like `pulumi-cinnamon629-passmail-net-org/lab-aws-foundation/prod`.
+
+Quick checks that the current state is intact:
+
+```sh
+aws secretsmanager list-secrets --query 'length(SecretList)'     # 17
+kubectl get externalsecret -A | rg -v SecretSynced               # nothing but the header
+kubectl get pushsecret -A                                        # No resources found
+kubectl get clustersecretstore                                   # aws-secrets-manager, k8s-authentik, k8s-crowdsec, k8s-gatus: Valid
+(cd infra/aws/foundation && pulumi preview)                      # unchanged
+(cd clusters/cluster0/infra/secrets && pulumi preview)           # unchanged
+```
+
+Secrets deleted on 2026-11-29 (54 in total: 7 on the first pass, then 20 cluster-generated values and 27 old restic passwords) are in a 7-day recovery window until 2026-12-06. Recover one with `aws secretsmanager restore-secret --secret-id <name>`. None is needed.
+
+## 1. Create the PKI stack (`lab-pki`)
+
+### Goal
+
+One root CA owned by Pulumi, with its key encrypted by your own KMS key so Pulumi Cloud cannot read it. Each cluster gets its own intermediate CA. The root key never leaves Pulumi state. Appliances trust the root once, so rebuilding or adding a cluster never touches their trust stores.
+
+Losing the KMS key or the AWS account loses the root key. That is acceptable: you accepted rotating the root, so recovery is to generate a new root and re-trust it once. There is no offline copy.
+
+### What exists today
+
+- `clusters/cluster0/apps/cert-manager/internal-ca.ts` defines a self-signed bootstrap `ClusterIssuer`, a `Certificate` named `internal-root-ca` (10-year, `privateKey.rotationPolicy: Never`) and a `ClusterIssuer` named `internal-ca` backed by the Secret `internal-root-ca` in `cert-manager`. That Secret holds `ca.crt`, `tls.crt` and `tls.key`.
+- `clusters/cluster0/apps/trust-manager.ts` publishes a `Bundle` named `internal-root-ca-bundle`. Its source is `internal-root-ca` key `ca.crt`, and its target ConfigMaps are in the `traefik` and `stalwart` namespaces.
+- `clusters/cluster0/apps/traefik/externalApps.ts` issues one leaf per appliance (`unifi`, `truenas`, `proxmox`: `<name>-backend-cert` in `traefik`), 90 days, renewed 30 days early, key rotated each time, from `internal-ca`. A `BackendTLSPolicy` makes Traefik verify each appliance against `internal-root-ca-bundle`.
+- `clusters/cluster0/apps/external-cert-deployer.ts` runs one CronJob per appliance that pushes the leaf to the appliance. Gatus heartbeats alert if a deploy stops.
+- `clusters/cluster0/tools/sync-external-certs.ts` copies the root (`tls.crt` of `internal-root-ca`) and each leaf out of the cluster for the appliances.
+
+### Prerequisites
+
+- `alias/lab53-pki` exists in `us-east-1` (foundation output `pkiKeyAliasName`; ARN is `pkiKeyArn`).
+- AWS credentials that can use that key. The key policy is the account default, so any principal with KMS permissions in the account can use it. Tightening it to one admin principal is a follow-up.
+
+### Steps
+
+1. **Create the project** at `infra/pki` (`name: lab-pki`, `runtime: bun`). It is lab-wide because the root is shared, so it does not belong under `clusters/<name>/infra`. Initialize the stack with the KMS provider:
+
+   ```sh
+   cd infra/pki
+   pulumi stack init prod --secrets-provider="awskms://alias/lab53-pki?region=us-east-1"
+   pulumi config set aws:region us-east-1
+   ```
+
+2. **Generate a fresh root.** Do not import the cluster's current root key. This is a sketch; check the argument names against the installed `@pulumi/tls` (5.6.3) before relying on it:
+
+   ```ts
+   const rootKey = new tls.PrivateKey(
+     "root",
+     { algorithm: "ECDSA", ecdsaCurve: "P384" },
+     { protect: true },
+   );
+
+   const rootCert = new tls.SelfSignedCert(
+     "root",
+     {
+       privateKeyPem: rootKey.privateKeyPem,
+       isCaCertificate: true,
+       subject: { commonName: "lab53 root ca", organization: "lab53" },
+       validityPeriodHours: 87600,
+       allowedUses: ["cert_signing", "crl_signing"],
+     },
+     { protect: true },
+   );
+   ```
+
+   The provider recreates a certificate whose validity falls inside `earlyRenewalHours`. With a 10-year validity that only matters near expiry, and `protect` stops an accidental replacement.
+
+3. **Sign one intermediate per cluster** (`cluster0` now, `omni` later) with `tls.PrivateKey`, `tls.CertRequest` and `tls.LocallySignedCert` (`caPrivateKeyPem` and `caCertPem` from the root, `isCaCertificate: true`, `allowedUses: ["cert_signing", "crl_signing"]`, a shorter validity such as 5 years). The `tls` provider cannot set a path length or name constraints. If you want them, generate the intermediate with `openssl` through `@pulumi/command` instead.
+
+4. **Write each intermediate to AWS** as a Pulumi-owned secret with the `managed-by=pulumi` tag, at `lab53/<cluster>/cert-manager/internal-ca`. Use a JSON secret string with three keys: `tls.crt` (intermediate followed by the root), `tls.key`, and `ca.crt` (the root only). Follow the pattern in `clusters/cluster0/infra/secrets/index.ts`, and keep the key built with `awsSecretKey`.
+
+   ESO's IAM policy already reads `lab53/cluster0/*`, so no IAM change is needed for `cluster0`.
+
+5. **Apply and inspect** before any cluster change:
+
+   ```sh
+   pulumi up
+   aws secretsmanager get-secret-value --secret-id lab53/cluster0/cert-manager/internal-ca \
+     --query SecretString --output text | python3 -c 'import sys,json;d=json.load(sys.stdin);open("/tmp/ca.crt","w").write(d["ca.crt"]);open("/tmp/chain.crt","w").write(d["tls.crt"])'
+   openssl verify -CAfile /tmp/ca.crt /tmp/chain.crt
+   ```
+
+### Cluster cutover (keeps the old root trusted until the end)
+
+Do these as separate commits and check each one before the next.
+
+1. **Add the new secret and overlap trust.** Add an `ExternalSecret` in `cert-manager` that builds a `kubernetes.io/tls` Secret named `internal-ca` (use `dataFrom: [{ extract: { key } }]` with `target.template.type: kubernetes.io/tls`, so the three keys map straight through). Add its `ca.crt` as a second source on the trust-manager `Bundle`. Confirm the ConfigMaps in `traefik` and `stalwart` now contain both roots:
+
+   ```sh
+   kubectl get cm -n traefik internal-root-ca-bundle -o jsonpath='{.data.ca\.crt}' | rg -c 'BEGIN CERTIFICATE'   # 2
+   ```
+
+2. **Get the new root onto whatever trusts the old one.** The existing design doc says the root sits in the appliances' trust stores, so identify exactly where (TrueNAS, Proxmox, UniFi) and install the new root alongside the old. Update `sync-external-certs.ts` to read `ca.crt` from the new Secret.
+3. **Switch the issuer.** Point `ClusterIssuer/internal-ca` at the `internal-ca` Secret. Then force the three `*-backend-cert` leaves to re-issue. Do not delete the root `Certificate`'s Secret to do it. Deleting a leaf's own Secret is fine, since leaf keys rotate every renewal anyway, or install `cmctl`.
+4. **Verify the chain end to end.**
+   - Each re-issued leaf's `tls.crt` must contain the leaf and the intermediate. This is the main unverified assumption: confirm cert-manager's CA issuer appends the chain from the CA Secret's `tls.crt`. If it does not, put the intermediate into the trust bundle as a fallback.
+   - The appliances must present leaf plus intermediate, because Traefik validates against the root only.
+   - The deploy CronJobs succeed and Gatus shows the `certificates_*` heartbeats green.
+5. **Clean up.** Remove the old root from the `Bundle`, delete the bootstrap issuer and the `internal-root-ca` `Certificate` and Secret from `internal-ca.ts`, and update `internalRootCaSecretName` and its users (`cert-manager/common.ts`, `sync-external-certs.ts`, the trust-manager app).
+
+Rollback before step 5: repoint the issuer at `internal-root-ca`, which still exists.
+
+### Omni
+
+Omni's `platform/cert-manager.ts` only uses ACME (`letsencrypt`) today, so it needs no intermediate until something there uses an internal CA. When it does, read `lab53/omni/cert-manager/internal-ca` with `aws.secretsmanager.getSecretVersionOutput` and create the Kubernetes Secret in `omni-platform` directly. That avoids a stack dependency and does not need ESO.
+
+## 2. Initialize omni-platform
+
+### Current state
+
+No `omni-*` stack exists in Pulumi Cloud. `lab-unifi`, `lab-proxmox`, `lab-truenas`, `lab-aws-foundation` and `cluster0-secrets` do. Each omni `Pulumi.prod.yaml` still has `PLACEHOLDER` values. The full runbook and "verify on first run" list are in `clusters/omni/infra/README.md`; this section covers what is new.
+
+### Prerequisites
+
+1. `infra/proxmox/bootstrap/README.md` is done (the Proxmox automation user and token).
+2. Foundation is applied. `omni-platform` reads `backupBucketName`, `backupAccessKeyId` and `backupSecretAccessKey` from it.
+3. A Cloudflare token scoped to DNS edit on the zone, for cert-manager's DNS-01 solver. The cluster0 token (`cert-manager/cloudflare-api-token`) works, but a separate token for Omni keeps the two clusters independent.
+
+### Steps
+
+1. Replace the placeholders. The org is `pulumi-cinnamon629-passmail-net-org`:
+   - `omni-cluster`: nothing to replace; set `apiToken` (the same Proxmox token) and `unifi:apiKey`.
+   - `omni-platform`: `clusterStack`, `foundationStack`, and `aws:profile` (the profile `omni-platform` uses to write its two secrets).
+   - `omni-config`: `clusterStack` and `proxmoxStack`.
+2. In order, per the README: `omni-cluster`, then `omni-platform` with `omniEnabled: "false"`, then choose storage, then `omniEnabled: "true"`, then `omni-config`.
+3. For `omni-platform`, set `cloudflareApiToken`, `etcdEncryptionKey` (generate it once with `platform/generate-etcd-key.sh`) and `unifi:apiKey`. AWS credentials must be able to create secrets, because the stack writes `lab53/omni/omni/etcd-encryption-key` and `lab53/omni/omni/dex-admin-password`.
+
+### Open decision: storage
+
+Omni needs one RWO PVC (`persistence`, 16Gi) and the Omni cluster has no storage driver. The README step 4 says to add a module under `platform/`, which does not exist yet. Pick one, add it, set `storageClass`, then enable Omni. This is the main blocker.
+
+### Things to do or confirm
+
+- Consider dropping the `dex-admin-password` AWS secret from `platform/aws.ts`. It regenerates on a rebuild and is also a stack output (`dexAdminPasswordOutput`). Keep the etcd key: losing it loses Omni's data.
+- Omni's backup bucket and IAM user are protected resources in foundation. Do not recreate them from `omni-platform`.
+- The README's first-run checks (Talos ingress firewall, Cilium TPROXY, Gateway address, etcd listener, `kubelet-serving-cert-approver` namespace, the generated SDK note) are all still unverified because nothing has been applied.
+
+## 3. Optional follow-ups
+
+Roughly ordered by value.
+
+| #   | Follow-up                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Mint SES credentials in Pulumi.** `apprise/ses-credentials` (keys `access-key-id`, `secret-access-key`, `region`, `from`, `to`) and `authentik/smtp-credentials` (`host`, `username`, `password`, `from`) are config secrets copied from AWS. Create new `aws.iam.AccessKey`s for the `apprise` and `authentik` users in foundation, derive the SMTP password from the key, write the secrets from those outputs, then delete the old keys. Access keys cannot be imported, so the current ones stay outside Pulumi until then. |
+| 2   | **Mint Cloudflare tokens and the tunnel in Pulumi** with the Cloudflare provider: `cert-manager/cloudflare-api-token`, `external-dns/cloudflare-api-token` and `cloudflared/tunnel-credentials` (`AccountTag`, `Endpoint`, `TunnelID`, `TunnelSecret`). They are config secrets today.                                                                                                                                                                                                                                            |
+| 3   | **IRSA for ESO** (`irsa.md`), replacing the static key in the `aws-sm-credentials` Secret. The key `AKIAZCIMAN73SA2JLEOU` on user `k3s-eso-sm-backup` predates Pulumi and is not in state. At minimum, rotate it.                                                                                                                                                                                                                                                                                                                 |
+| 4   | **Tighten the KMS key policy** to one admin principal, and stop using the AWS root login for day-to-day work.                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 5   | **Fix the Pulumi toolchain warnings.** The host CLI is v3.237.0 while `@pulumi/pulumi` is 3.277.0, and the Nix-provided plugins on `$PATH` (aws 7.29.0, random 4.19.2) are older than the pinned 7.55.0 and 4.21.6. Everything works, but install the pinned plugins or drop the Nix ones from `$PATH`.                                                                                                                                                                                                                           |
+| 6   | **Backups that stopped.** Only 11 apps still declare backups. `arr` and `reader` no longer do: their old repos (`arr/prowlarr-config`, `reader/reader-config`) hold the last snapshots (2026-11), and the other arr repos never existed. Decide whether arr and reader config should be backed up again (`buildBackupResources`).                                                                                                                                                                                                 |
+| 7   | **`linkwarden-data` snapshots are 0 B.** The PVC may be genuinely empty. Check what it is supposed to hold.                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 8   | **`typetype` is Missing and OutOfSync** in Argo (it was before this work). Its repo holds one snapshot and is on the shared password.                                                                                                                                                                                                                                                                                                                                                                                             |
+| 9   | **Leftover namespaces** `chat`, `memos`, `notediscovery`, `poznote`, `sublarr`, `sublime`, `pocket-id` and `miniflux` still exist. `miniflux` still has a bound 10Gi PVC (`data-miniflux-postgres-0`) and has never had a backup (no repo exists). The `sublarr`, `sublime` and `pocket-id` repos still exist on the restic server and are readable.                                                                                                                                                                              |
+| 10  | **Watch the first OIDC rotation.** The OIDC client secrets were regenerated on 2026-11-29 and rotate every 90 days (about 2027-02-27). It has never run for real. Jellyfin SSO can fail for up to about 15 minutes afterwards, until Jellarr's next 15-minute run.                                                                                                                                                                                                                                                                |
+| 11  | **Comments removed by the edit tooling.** A few pre-existing comments were stripped while editing, for example the note that Garage needs a 32-byte hex RPC secret in `apps/typetype/secrets.ts`, and the arr and kyoo notes on API keys and re-syncs. Reinstate any you want through the comment-exception flow.                                                                                                                                                                                                                 |
+
+Out of scope and left alone on purpose: the personal SES identities (`kyriesenba.ch`, `trpr@kyriesenba.ch`), the legacy IAM roles, the Cognito and Amplify pieces, the `mpmonitor` DynamoDB table, the `wdc4of5-73zictb` bucket and the Route53 zones for personal domains. The old Terraform state bucket `lab53-iac` is already deleted.
