@@ -12,6 +12,12 @@ AWS itself (IAM, SES, KMS, buckets) is `lab-aws-foundation` in `infra/aws/founda
 
 Every value under `lab53/cluster0/` has one owner. Pulumi owns it if it is a credential issued elsewhere, or if losing it loses data (the restic password, `authentik-secret-key`). The cluster owns anything it can regenerate. Owned secrets carry the tag `managed-by=pulumi`.
 
+## Minted secrets
+
+Some values are created by Pulumi, not supplied. `secrets/ses.ts` writes `apprise/ses-credentials` and `authentik/smtp-credentials` from the access keys `lab-aws-foundation` creates for the `apprise` and `authentik` IAM users (outputs `appriseAccessKeyId`, `appriseSecretAccessKey`, `authentikSmtpUsername`, `authentikSmtpPassword`; the SMTP password is the key's `sesSmtpPasswordV4`). `foundationStack` in the stack config names the stack to read, and the destination address is the encrypted config `apprise-ses-to`.
+
+To rotate a key, run `pulumi up --replace <urn of the aws:iam:AccessKey>` in foundation, then `pulumi up` here. Replacement creates the new key before deleting the old one, and IAM allows two keys per user. ESO refreshes hourly; annotate the ExternalSecret with `force-sync=<anything>` to pull the new value now. Reloader restarts apprise and authentik.
+
 ## Adding a supplied secret
 
 1. Add `{ namespace, name }` to `suppliedSecrets` in `secrets/inventory.ts`.

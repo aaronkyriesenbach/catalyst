@@ -5,15 +5,23 @@ export interface SecretId {
   readonly name: string;
 }
 
+export const appriseSesCredentials: SecretId = {
+  namespace: "apprise",
+  name: "ses-credentials",
+};
+
+export const authentikSmtpCredentials: SecretId = {
+  namespace: "authentik",
+  name: "smtp-credentials",
+};
+
 export const suppliedSecrets: readonly SecretId[] = [
   { namespace: "apprise", name: "pushover-credentials" },
-  { namespace: "apprise", name: "ses-credentials" },
   { namespace: "arr", name: "jellyfin-credentials" },
   { namespace: "arr", name: "nzbgeek-credentials" },
   { namespace: "arr", name: "nzblife-credentials" },
   { namespace: "arr", name: "usenet-credentials" },
   { namespace: "arr", name: "vpn-credentials" },
-  { namespace: "authentik", name: "smtp-credentials" },
   { namespace: "authentik", name: "authentik-secret-key" },
   { namespace: "cert-manager", name: "cloudflare-api-token" },
   { namespace: "cloudflared", name: "tunnel-credentials" },
