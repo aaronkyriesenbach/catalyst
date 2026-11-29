@@ -14,11 +14,12 @@ import { image } from "@catalyst/versions/images";
 const name = "bookorbit";
 const port = 3000;
 const secretsName = `${name}-secrets`;
+const bookRequestKeySecretName = `${name}-book-request-key`;
 const postgresName = `${name}-postgres`;
 
-const secretEnv = (envName: string, key: string) => ({
+const secretEnv = (envName: string, key: string, secretName = secretsName) => ({
   name: envName,
-  valueFrom: { secretKeyRef: { name: secretsName, key } },
+  valueFrom: { secretKeyRef: { name: secretName, key } },
 });
 
 const base: WorkloadApp = {
@@ -49,6 +50,11 @@ const base: WorkloadApp = {
           { name: "POSTGRES_DB", value: name },
           secretEnv("JWT_SECRET", "jwt-secret"),
           secretEnv("SETUP_BOOTSTRAP_TOKEN", "setup-bootstrap-token"),
+          secretEnv(
+            "BOOK_REQUEST_ENCRYPTION_KEY",
+            "key",
+            bookRequestKeySecretName,
+          ),
           { name: "LIBRARY_BROWSE_ROOT", value: "/books" },
           { name: "OIDC_ALLOW_LOCAL_ISSUERS", value: "true" },
         ],
@@ -68,6 +74,9 @@ const base: WorkloadApp = {
     ...buildGeneratedSecret(secretsName, [
       { key: "jwt-secret", length: 64, alphanumeric: true },
       { key: "setup-bootstrap-token", length: 32, alphanumeric: true },
+    ]),
+    ...buildGeneratedSecret(bookRequestKeySecretName, [
+      { key: "key", length: 32, encoding: "hex" },
     ]),
   ],
 };
