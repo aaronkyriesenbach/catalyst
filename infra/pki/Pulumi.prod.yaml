@@ -1,0 +1,4 @@
+secretsprovider: awskms://alias/lab53-pki?region=us-east-1
+encryptedkey: AQICAHj6MK69DhknodakbeHY8c38EZCE2XlTzxrtdQnNMD4WxAGX5gxd6fStsY0xjHtNWSJNAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMSx7XhzhsoUoUihdrAgEQgDuMFVQjiMXPpKxDRL6e5lpYqDdpirhnKAJ/Glj16jgqh68pgEq1ACWJ8yuqubxs6W6FvlvZjs3nJt3iSA==
+config:
+  aws:region: us-east-1

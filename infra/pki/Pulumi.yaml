@@ -1,0 +1,3 @@
+name: lab-pki
+description: Lab root CA and one intermediate CA per cluster.
+runtime: bun
