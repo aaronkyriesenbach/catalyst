@@ -11,41 +11,43 @@ Addresses, VLANs and hostnames all come from `site.ts` (`site.network`, `site.om
 | 1     | `lab-unifi`            | `infra/unifi`                  | Lab VLANs, firewall zones and the inter-zone policies. |
 | 2     | `lab-proxmox`          | `infra/proxmox`                | PVE datacenter config, apt, storage, SDN, users.       |
 | -     | `lab-truenas`          | `infra/truenas`                | TrueNAS host: datasets, shares, services. Independent. |
+| -     | `lab-aws-foundation`   | `infra/aws/foundation`         | KMS key, Omni backup bucket, SES identity, IAM users.  |
 | 3     | `omni-cluster`         | `clusters/omni/infra/cluster`  | Talos VMs, Talos config, Cilium, Gateway API CRDs.     |
-| 4     | `omni-platform`        | `clusters/omni/infra/platform` | LB pool, cert-manager, Gateway, DNS, Dex, AWS, Omni.   |
+| 4     | `omni-platform`        | `clusters/omni/infra/platform` | LB pool, cert-manager, Gateway, DNS, Dex, Omni.        |
 | 5     | `omni-config`          | `clusters/omni/infra/config`   | Omni service accounts and the Proxmox infra provider.  |
 
-Run Pulumi through mise until it is in your global config: `mise x pulumi@3.274.1 -- pulumi up`.
+Run Pulumi with the host `pulumi` CLI: `pulumi up`.
 
 ## One-time setup
 
 ```sh
 bun install
-mise x pulumi@3.274.1 -- pulumi login          # Pulumi Cloud, free plan
+pulumi login          # Pulumi Cloud, free plan
 ```
 
 Do `infra/proxmox/bootstrap/README.md` first. Then per project, `pulumi stack init prod` and set the secrets:
 
-| Project         | Secret config                                                                                     |
-| --------------- | ------------------------------------------------------------------------------------------------- |
-| `lab-unifi`     | `unifi:apiKey` (a new UniFi API key)                                                              |
-| `lab-proxmox`   | `apiToken` (`pulumi@pve!automation=...`)                                                          |
-| `omni-cluster`  | `apiToken` (same token), `unifi:apiKey`                                                           |
-| `omni-platform` | `cloudflareApiToken` (zone-scoped DNS edit), `etcdEncryptionKey`, `unifi:apiKey`, AWS credentials |
-| `omni-config`   | none                                                                                              |
+| Project              | Secret config                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------- |
+| `lab-unifi`          | `unifi:apiKey` (a new UniFi API key)                                                              |
+| `lab-aws-foundation` | none (AWS credentials only)                                                                       |
+| `lab-proxmox`        | `apiToken` (`pulumi@pve!automation=...`)                                                          |
+| `omni-cluster`       | `apiToken` (same token), `unifi:apiKey`                                                           |
+| `omni-platform`      | `cloudflareApiToken` (zone-scoped DNS edit), `etcdEncryptionKey`, `unifi:apiKey`, AWS credentials |
+| `omni-config`        | none                                                                                              |
 
-Replace the `PLACEHOLDER` values in each `Pulumi.prod.yaml` (`aws:profile`, and `<org>` in the `clusterStack` and `proxmoxStack` references).
+Replace the `PLACEHOLDER` values in each `Pulumi.prod.yaml` (`aws:profile`, and `<org>` in the `clusterStack`, `foundationStack` and `proxmoxStack` references).
 
 ```sh
 sh clusters/omni/infra/platform/generate-etcd-key.sh |
-  mise x pulumi@3.274.1 -- pulumi config set --secret etcdEncryptionKey
+  pulumi config set --secret etcdEncryptionKey
 ```
 
 The key also lands in AWS Secrets Manager (`lab53/omni/omni/etcd-encryption-key`). Losing it loses Omni's data, so keep that copy.
 
 ## Bring-up
 
-1. `lab-unifi`, then `lab-proxmox`.
+1. `lab-unifi`, then `lab-proxmox`, then `lab-aws-foundation` (it needs only AWS credentials, and `omni-platform` reads the backup bucket and key from it).
 2. `omni-cluster`. Talos boots from the factory image, gets its reserved address, and Pulumi applies the config, bootstraps and installs Cilium. Nodes are `NotReady` until Cilium runs.
 3. `omni-platform` with `omniEnabled: "false"`. This brings up the LB pool, cert-manager, the Gateway, DNS and Dex.
 4. Choose a storage driver. Omni needs one RWO PVC (`persistence`, 16Gi). Add its module under `platform/`, then set `storageClass` and `omniEnabled: "true"` and run `omni-platform` again.

@@ -8,8 +8,7 @@ import { helmRelease } from "@catalyst/infra/helm";
 import { lockedDownNamespace } from "@catalyst/infra/namespace";
 import { image } from "@catalyst/versions/images";
 import { hostnames, wireguardIp, wireguardPort } from "../common";
-import { backupBucket, backupCredentials } from "./aws";
-import { config, opts } from "./context";
+import { config, foundation, opts } from "./context";
 import { adminEmail, omniClientId, omniClientSecret } from "./dex";
 import { gateway, gatewayName, gatewayNamespace } from "./gateway";
 import {
@@ -271,10 +270,10 @@ export function deployOmni(): void {
     {
       metadata: { name: "omni-backup-aws", namespace: namespace.name },
       stringData: {
-        AWS_ACCESS_KEY_ID: backupCredentials.accessKeyId,
-        AWS_SECRET_ACCESS_KEY: backupCredentials.secretAccessKey,
+        AWS_ACCESS_KEY_ID: foundation.backupAccessKeyId,
+        AWS_SECRET_ACCESS_KEY: foundation.backupSecretAccessKey,
         AWS_DEFAULT_REGION: aws.getRegionOutput().region,
-        BUCKET: backupBucket.bucket,
+        BUCKET: foundation.backupBucketName,
       },
     },
     opts,

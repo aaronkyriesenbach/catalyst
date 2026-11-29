@@ -1,5 +1,6 @@
 config:
   omni-platform:clusterStack: PLACEHOLDER-ORG/omni-cluster/prod
+  omni-platform:foundationStack: PLACEHOLDER-ORG/lab-aws-foundation/prod
   omni-platform:acmeEmail: aaron@lab53.net
   omni-platform:omniEnabled: "false"
   aws:profile: PLACEHOLDER

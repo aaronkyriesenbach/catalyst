@@ -1,0 +1,3 @@
+name: lab-aws-foundation
+description: AWS foundations - KMS keys, backup buckets and their IAM users.
+runtime: bun

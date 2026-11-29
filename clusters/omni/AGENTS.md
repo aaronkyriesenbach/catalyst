@@ -29,7 +29,7 @@ Login is Dex with one static user (`aaron@lab53.net`); the password and the OIDC
 
 ### Backups
 
-A CronJob (`omni-etcd-backup`, every 6 hours) runs `etcdctl snapshot save` against Omni's embedded etcd over mTLS and uploads it to a versioned, encrypted S3 bucket with 30-day expiry. Omni's own `etcdBackup` setting backs up managed clusters, not Omni, so it is not used. The VMs are not backed up: a restored etcd member would be stale, so recovery is a Pulumi rebuild plus the latest snapshot.
+A CronJob (`omni-etcd-backup`, every 6 hours) runs `etcdctl snapshot save` against Omni's embedded etcd over mTLS and uploads it to a versioned, encrypted S3 bucket with 30-day expiry. The bucket and its IAM user belong to `lab-aws-foundation` (`infra/aws/foundation`); `omni-platform` reads them through a `StackReference` (`foundationStack`). Omni's own `etcdBackup` setting backs up managed clusters, not Omni, so it is not used. The VMs are not backed up: a restored etcd member would be stale, so recovery is a Pulumi rebuild plus the latest snapshot.
 
 ### Open decision
 
