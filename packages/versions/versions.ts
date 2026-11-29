@@ -31,6 +31,11 @@ export type HelmChartEntry =
     };
 
 export const images = {
+  holyarrs: {
+    name: "docker.io/holyarrs/holyarrs",
+    tag: "1.3.9",
+    mirrored: true,
+  },
   transmission: {
     name: "docker.io/haugene/transmission-openvpn",
     tag: "5.5.2",
