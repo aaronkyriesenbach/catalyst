@@ -30,6 +30,7 @@ victoria-metrics-operator:
 
 vmsingle:
   spec:
+    replicaCount: 0
     retentionPeriod: 90d
     storage:
       storageClassName: truenas-iscsi
@@ -55,6 +56,7 @@ vmsingle:
 vlsingle:
   enabled: true
   spec:
+    replicaCount: 0
     retentionPeriod: 30d
     storage:
       storageClassName: truenas-iscsi
@@ -71,6 +73,7 @@ vlsingle:
 vtsingle:
   enabled: true
   spec:
+    replicaCount: 0
     retentionPeriod: 7d
     storage:
       storageClassName: truenas-iscsi
@@ -86,6 +89,7 @@ vtsingle:
 
 vmalert:
   spec:
+    replicaCount: 0
     resources:
       requests:
         cpu: 25m
@@ -95,6 +99,7 @@ vmalert:
 
 alertmanager:
   spec:
+    replicaCount: 0
     resources:
       requests:
         cpu: 10m
@@ -103,6 +108,7 @@ alertmanager:
         memory: 128Mi
 
 kube-state-metrics:
+  replicas: 0
   resources:
     requests:
       cpu: 25m
@@ -111,6 +117,7 @@ kube-state-metrics:
       memory: 256Mi
 
 prometheus-node-exporter:
+  enabled: false
   resources:
     requests:
       cpu: 10m
@@ -134,6 +141,7 @@ syncJob:
       memory: 256Mi
 
 grafana:
+  replicas: 0
   deploymentStrategy:
     type: Recreate
   persistence:

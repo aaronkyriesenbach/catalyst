@@ -6,12 +6,6 @@ import {
 import { Project } from "@catalyst/core/constants";
 import { appUrl } from "@catalyst/platform/hostnames";
 import { buildOidcCredentialsSecret } from "@catalyst/platform/modifiers";
-import {
-  httpTarget,
-  routeTargets,
-  serviceUrl,
-  StatusGroup,
-} from "@catalyst/platform/status";
 import type { StaticApp } from "@catalyst/core/types";
 import { buildRoute } from "@catalyst/k8s/route";
 import { mergeValues } from "@catalyst/core/yaml";
@@ -21,9 +15,6 @@ import { alertmanagerConfig } from "./victoria-metrics/alertmanager";
 import {
   grafanaServiceName,
   monitoringNamespace,
-  vlSingleUrl,
-  vmSingleUrl,
-  vtSingleUrl,
 } from "./victoria-metrics/endpoints";
 
 const name = "victoria-metrics";
@@ -88,42 +79,7 @@ const config: StaticApp = {
   namespace: monitoringNamespace,
   project: Project.SYSTEM,
   subDomain: grafanaSubDomain,
-  status: {
-    targets: [
-      httpTarget(
-        "Grafana",
-        StatusGroup.Platform,
-        serviceUrl(grafanaServiceName, monitoringNamespace, 80, "/api/health"),
-      ),
-      httpTarget(
-        "VictoriaMetrics",
-        StatusGroup.Platform,
-        `${vmSingleUrl}/health`,
-      ),
-      httpTarget("VictoriaLogs", StatusGroup.Platform, `${vlSingleUrl}/health`),
-      httpTarget(
-        "VictoriaTraces",
-        StatusGroup.Platform,
-        `${vtSingleUrl}/health`,
-      ),
-      httpTarget(
-        "Alert Rules",
-        StatusGroup.Platform,
-        serviceUrl("vmalert-vm", monitoringNamespace, 8080, "/health"),
-      ),
-      httpTarget(
-        "Alertmanager",
-        StatusGroup.Platform,
-        serviceUrl(
-          "vmalertmanager-vm",
-          monitoringNamespace,
-          9093,
-          "/-/healthy",
-        ),
-      ),
-      ...routeTargets("Grafana", grafanaSubDomain, {}),
-    ],
-  },
+  status: { exempt: "Observability stack scaled down to free memory" },
   oidc: {
     kind: "oauth2",
     redirectPaths: ["/login/generic_oauth"],
