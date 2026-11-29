@@ -13,6 +13,7 @@ const networks = vlans.map(
       vlanId: vlan.id,
       subnet: `${vlan.gateway}/24`,
       dhcpEnabled: true,
+      multicastDns: true,
       ...(({ start, stop }) => ({ dhcpStart: start, dhcpStop: stop }))(
         dhcpRangeOf(vlan.id),
       ),
@@ -59,18 +60,29 @@ function zoneId(ref: ZoneRef) {
 }
 
 for (const rule of policyRules) {
-  new unifi.firewall.ZonePolicy(rule.name, {
-    name: rule.name,
-    action: "ALLOW",
-    protocol: rule.protocol,
-    autoAllowReturnTraffic: true,
-    source: { zoneId: zoneId(rule.from), ips: rule.fromIps?.slice() },
-    destination: {
-      zoneId: zoneId(rule.to),
-      ips: rule.toIps?.slice(),
-      port: rule.port,
+  const action = rule.action ?? "ALLOW";
+
+  new unifi.firewall.ZonePolicy(
+    rule.name,
+    {
+      name: rule.name,
+      action,
+      protocol: rule.protocol,
+      autoAllowReturnTraffic: action === "ALLOW" && rule.to !== "external",
+      source: {
+        zoneId: zoneId(rule.from),
+        ips: rule.fromIps?.slice(),
+        clientMacs: rule.fromMacs?.slice(),
+      },
+      destination: {
+        zoneId: zoneId(rule.to),
+        ips: rule.toIps?.slice(),
+        webDomains: rule.toDomains?.slice(),
+        port: rule.port,
+      },
     },
-  });
+    rule.importId === undefined ? undefined : { import: rule.importId },
+  );
 }
 
 export const networkIds = Object.fromEntries(

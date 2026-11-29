@@ -1,3 +1,5 @@
 config:
   unifi:apiUrl: https://192.168.1.1
   unifi:allowInsecure: "true"
+  unifi:apiKey:
+    secure: AAABADdxYgT/YqmjvReG0FNM1uzHdxD1pmOCAJjzgg7etNDMlIUsbiGk3YE0iuYewassyNdUoDyuOyymj5KYhQ==

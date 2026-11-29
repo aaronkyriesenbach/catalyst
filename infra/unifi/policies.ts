@@ -1,5 +1,6 @@
 import { allocationsOf, ipOf } from "@catalyst/core/network";
 import { site } from "@catalyst/site";
+import { readFileSync } from "node:fs";
 
 const { vlans, adminNetworks } = site.network;
 
@@ -16,11 +17,20 @@ export type PolicyRule = {
   readonly name: string;
   readonly from: ZoneRef;
   readonly to: ZoneRef;
+  readonly action?: "ALLOW" | "BLOCK";
   readonly fromIps?: readonly string[];
+  readonly fromMacs?: readonly string[];
   readonly toIps?: readonly string[];
+  readonly toDomains?: readonly string[];
   readonly protocol: "tcp" | "udp" | "all";
   readonly port?: number;
+  readonly importId?: string;
 };
+
+const domainsFrom = (file: string): string[] =>
+  readFileSync(new URL(file, import.meta.url), "utf8")
+    .split("\n")
+    .filter((domain) => domain !== "");
 
 const adminIps = adminNetworks.map((cidr) => cidr.replace(/\/32$/, ""));
 const pveIps = site.proxmox.nodes.map((node) => node.ip);
@@ -75,11 +85,36 @@ export const policyRules: readonly PolicyRule[] = [
     { from: "lab-mgmt", to: "internal", toIps: [site.nas.ip] },
     "pve-to-nas",
   ),
+  ...tcpPorts(
+    [3260, 2049, 111],
+    { from: "omni", to: "internal", toIps: [site.nas.ip] },
+    "omni-to-nas",
+  ),
   { name: "omni-to-internet", from: "omni", to: "external", protocol: "all" },
   {
     name: "lab-mgmt-to-internet",
     from: "lab-mgmt",
     to: "external",
     protocol: "all",
+  },
+  {
+    name: "tv-ad-block",
+    from: "internal",
+    to: "external",
+    action: "BLOCK",
+    protocol: "all",
+    fromMacs: ["4c:ba:d7:66:a6:80"],
+    toDomains: domainsFrom("./ad-block-domains.txt"),
+    importId: "default:63ecc926-c941-4353-b19e-5ebd191e7fe3",
+  },
+  {
+    name: "roku-ad-block",
+    from: "internal",
+    to: "external",
+    action: "BLOCK",
+    protocol: "all",
+    fromMacs: ["d4:e2:2f:ce:2f:19"],
+    toDomains: domainsFrom("./roku-ad-domains.txt"),
+    importId: "default:552b0992-9445-4bae-8825-aef2e5d64c34",
   },
 ];
