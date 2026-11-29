@@ -31,6 +31,16 @@ export type HelmChartEntry =
     };
 
 export const images = {
+  bookorbit: {
+    name: "ghcr.io/bookorbit/bookorbit",
+    tag: "3.10.0",
+    mirrored: true,
+  },
+  bookorbitPostgres: {
+    name: "docker.io/pgvector/pgvector",
+    tag: "0.8.7-pg18",
+    mirrored: true,
+  },
   holyarrs: {
     name: "docker.io/holyarrs/holyarrs",
     tag: "1.3.9",
