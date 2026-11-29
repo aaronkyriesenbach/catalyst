@@ -20,4 +20,4 @@ Every value under `lab53/cluster0/` has one owner. Pulumi owns it if it is a cre
 
 ## Restic password
 
-`volsync-system/restic-password` is generated once by `random.RandomPassword` (protected). `buildBackupResources` reads property `RESTIC_PASSWORD` from it for every backup repo. To bring a pre-existing repo onto it, add the key with the repo's old password, then switch its ExternalSecret; remove the old key only after a new backup restores cleanly.
+`volsync-system/restic-password` is generated once by `random.RandomPassword` (protected). `buildBackupResources` reads property `RESTIC_PASSWORD` from it for every backup repo, and it is the only key on every repo. To bring a repo created elsewhere onto it, add the key with the repo's old password (`restic key add --new-password-file`), switch its ExternalSecret, confirm a new backup restores cleanly, then remove the old key with a session that unlocks using the new password (`restic key remove <id>`; restic refuses to remove the key in use).
