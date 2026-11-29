@@ -4,14 +4,15 @@ State as of 2026-11-29. This document is for whoever picks up the remaining AWS 
 
 ## Where things stand
 
-| Area                 | State                                                                                                                                          |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lab-aws-foundation` | Applied. KMS key and alias `alias/lab53-pki`, Omni backup bucket and IAM user, SES identity `lab53.net`, ESO, apprise and authentik IAM users. |
-| `cluster0-secrets`   | Applied. 17 Pulumi-owned secrets (16 supplied credentials plus `authentik-secret-key`, and the shared restic password).                        |
-| Secrets Manager      | Exactly those 17 secrets, all tagged `managed-by=pulumi`. Everything the cluster generates lives only in the cluster.                          |
-| ESO                  | Read-only IAM (`GetSecretValue`, `DescribeSecret`). No PushSecrets. Cross-namespace copies use `k8s-*` ClusterSecretStores.                    |
-| Backups              | 17 restic repos on the restic server, all with the shared password as the only key.                                                            |
-| Not started          | `lab-pki`, any `omni-*` stack.                                                                                                                 |
+| Area                 | State                                                                                                                                                                                                |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lab-aws-foundation` | Applied. KMS key and alias `alias/lab53-pki`, Omni backup bucket and IAM user, SES identity `lab53.net`, ESO, apprise and authentik IAM users.                                                       |
+| `cluster0-secrets`   | Applied. 17 Pulumi-owned secrets (16 supplied credentials plus `authentik-secret-key`, and the shared restic password).                                                                              |
+| Secrets Manager      | Exactly those 17 secrets, all tagged `managed-by=pulumi`. Everything the cluster generates lives only in the cluster.                                                                                |
+| ESO                  | Read-only IAM (`GetSecretValue`, `DescribeSecret`). No PushSecrets. Cross-namespace copies use `k8s-*` ClusterSecretStores.                                                                          |
+| Backups              | 17 restic repos on the restic server, all with the shared password as the only key.                                                                                                                  |
+| `lab-pki`            | Applied 2026-11-29. Root CA and the `cluster0` intermediate, in `infra/pki`. Intermediate published at `lab53/cluster0/cert-manager/internal-ca`. The cluster does not use it yet (see the cutover). |
+| Not started          | Cluster cutover to the new CA, any `omni-*` stack.                                                                                                                                                   |
 
 Stacks live in the Pulumi Cloud org `pulumi-cinnamon629-passmail-net-org`, so a stack reference looks like `pulumi-cinnamon629-passmail-net-org/lab-aws-foundation/prod`.
 
@@ -23,12 +24,21 @@ kubectl get externalsecret -A | rg -v SecretSynced               # nothing but t
 kubectl get pushsecret -A                                        # No resources found
 kubectl get clustersecretstore                                   # aws-secrets-manager, k8s-authentik, k8s-crowdsec, k8s-gatus: Valid
 (cd infra/aws/foundation && pulumi preview)                      # unchanged
+(cd infra/pki && pulumi preview)                                 # unchanged
 (cd clusters/cluster0/infra/secrets && pulumi preview)           # unchanged
 ```
 
 Secrets deleted on 2026-11-29 (54 in total: 7 on the first pass, then 20 cluster-generated values and 27 old restic passwords) are in a 7-day recovery window until 2026-12-06. Recover one with `aws secretsmanager restore-secret --secret-id <name>`. None is needed.
 
-## 1. Create the PKI stack (`lab-pki`)
+## 1. PKI stack (`lab-pki`): created, cluster cutover pending
+
+`infra/pki` is applied (stack `prod`, secrets provider `awskms://alias/lab53-pki?region=us-east-1`). It holds a P-384 root (10 years, `pathLen:1`) and a P-384 `cluster0` intermediate (5 years), all protected, with keys KMS-encrypted in state. `index.ts` lists the clusters that get an intermediate; add `omni` there. The secret at `lab53/cluster0/cert-manager/internal-ca` has `tls.crt` (intermediate then root), `tls.key` and `ca.crt` (root), and was verified: chain order, signatures, key match, and that the keys are not in plaintext in state.
+
+Known limits: the `tls` provider cannot encode `pathLen:0`, so the intermediate is `CA:TRUE` with no path length (the root's `pathLen:1` is encoded). Name constraints are not supported either. The `cluster0` cert-manager chain behaviour is still unverified until the cutover below.
+
+Pulumi's AWS KMS client cannot read `aws login` sessions. Run `eval "$(aws configure export-credentials --format env)"` in the shell first.
+
+The remainder of this section is the original plan; steps 1 to 5 under Steps are done.
 
 ### Goal
 
