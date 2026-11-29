@@ -1,8 +1,8 @@
 import { ExternalSecret } from "@kubernetes-models/external-secrets/external-secrets.io/v1";
-import { clusterGeneratorRef } from "./external-secrets";
 import { cron, type CronExpression } from "./cron";
 import type { ResourceLike } from "@catalyst/core/types";
-import { AWS_STORE, awsRemoteKey, buildSeedPushSecret } from "./secrets";
+import { RESTIC_PASSWORD_PROPERTY, resticPasswordId } from "./restic-password";
+import { AWS_STORE, awsRemoteKey } from "./secrets";
 
 const RESTIC_SERVER_URL = "rest:http://restic-server.restic-server:8000";
 const VOLSYNC_API_VERSION = "volsync.backube/v1alpha1";
@@ -58,16 +58,9 @@ function buildResticConfigSecret(
   pvcName: string,
 ): ResourceLike[] {
   const secretName = `${pvcName}-restic-config`;
-  const remoteKey = awsRemoteKey(namespace, secretName);
   const repoUrl = `${RESTIC_SERVER_URL}/${namespace}/${pvcName}`;
 
   return [
-    buildSeedPushSecret(
-      `${secretName}-seed`,
-      remoteKey,
-      "RESTIC_PASSWORD",
-      clusterGeneratorRef,
-    ),
     new ExternalSecret({
       metadata: { name: secretName },
       spec: {
@@ -86,8 +79,11 @@ function buildResticConfigSecret(
           {
             secretKey: "password",
             remoteRef: {
-              key: remoteKey,
-              property: "RESTIC_PASSWORD",
+              key: awsRemoteKey(
+                resticPasswordId.namespace,
+                resticPasswordId.name,
+              ),
+              property: RESTIC_PASSWORD_PROPERTY,
             },
           },
         ],
