@@ -7,7 +7,8 @@ external appliances (TrueNAS, Proxmox, UniFi) that live **outside** the cluster.
 ## Background
 
 `cert-manager` runs an internal CA (`ClusterIssuer/internal-ca`, backed by the
-self-signed-bootstrapped `internal-root-ca` Certificate). It issues leaf certs
+`internal-ca` Secret, the `cluster0` intermediate from the `lab-pki` Pulumi
+project in `infra/pki`). It issues leaf certs
 for the externally-proxied appliances at `*.backend.lab53.net`:
 
 - `unifi-backend-cert`, `truenas-backend-cert`, `proxmox-backend-cert` (in the
@@ -21,6 +22,10 @@ separate Let's Encrypt `*.lab53.net` / `*.int.lab53.net` certs.
 Because the appliances are not in the cluster, a renewed leaf has to be copied
 onto each appliance by hand today. That manual step is what this design
 eliminates.
+
+> The root CA is no longer in the cluster, so the root-CA remediation and the
+> "Root CA" row below describe the retired design. The deployer and the leaf
+> policy are unchanged.
 
 ## The "leaves still expire in 3 months" bug
 
