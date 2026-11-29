@@ -7,7 +7,7 @@ Externally accessible apps are inspected by the [CrowdSec AppSec component](http
 - `clusters/cluster0/apps/crowdsec.ts` installs the CrowdSec chart: LAPI, plus the AppSec pod with one listener per profile. The agent (log parsing) is disabled.
 - `packages/platform/waf.ts` holds the profile table, constants and the `Middleware` builder. `clusters/cluster0/apps/crowdsec.ts` generates the AppSec acquisitions, collections and per-profile Services from it.
 - `renderWorkload` adds a `crowdsec-appsec` `Middleware` to the app's namespace and a matching `ExtensionRef` filter to its `HTTPRoute` for every app with `externallyAccessible: true`. The WAF filter comes before `forward-auth`.
-- The bouncer key is generated once into AWS (`lab53/cluster0/crowdsec/crowdsec-keys`) and pulled into two namespaces: `crowdsec` (for LAPI) and `traefik` (`crowdsec-bouncer-key`, mounted into Traefik at `/etc/traefik/crowdsec`).
+- The bouncer key is generated in the `crowdsec` namespace (`crowdsec-keys`) and copied into `traefik` (`crowdsec-bouncer-key`, mounted into Traefik at `/etc/traefik/crowdsec`) through the `k8s-crowdsec` store. It never reaches AWS.
 
 ## Defaults and failure behaviour
 

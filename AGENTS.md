@@ -93,14 +93,14 @@ bunx prettier --write .                      # Format the repo (config: .prettie
 
 ### Secrets
 
-- Every AWS Secrets Manager key is `lab53/<cluster name>/<namespace>/<secret name>`. Build it with `awsRemoteKey(namespace, name)` (a key that must already exist or another app generates) or let `buildGeneratedSecret`/`buildBackupResources` build it (generated). Never type a key as a string: the cluster name comes from `cluster.ts`, so a renamed cluster changes every key and its persisted secrets would regenerate.
-- `buildGeneratedSecret(namespace, name, keys, options?)` in `packages/k8s/secrets.ts` creates ExternalSecret + optional per-key Password generators.
+- Every AWS Secrets Manager key is `lab53/<cluster name>/<namespace>/<secret name>`. Build it with `awsRemoteKey(namespace, name)`; AWS holds only values Pulumi owns (see Ownership). Never type a key as a string: the cluster name comes from `cluster.ts`, so a renamed cluster changes every key.
+- `buildGeneratedSecret(name, keys, options?)` in `packages/k8s/secrets.ts` creates an ExternalSecret plus optional per-key Password generators. The value lives only in the cluster: it is generated once and is gone with the cluster, so it must be safe to lose.
 - Depends on the `external-secrets` app being installed (`apps/external-secrets.ts`); the store and generator names it relies on are defined in `packages/k8s/external-secrets.ts`.
-- **Ownership:** a Secrets Manager value is owned either by Pulumi or by the cluster, never both. Pulumi owns externally supplied credentials, `authentik-secret-key` and the shared restic password, declared in `clusters/cluster0/infra/secrets` (`inventory.ts`, values as encrypted stack config); see its README. Everything else under `lab53/<cluster>/` is written by `persist` PushSecrets and is being moved into the cluster.
+- **Ownership:** a Secrets Manager value is owned by Pulumi, never by the cluster. Pulumi owns externally supplied credentials, `authentik-secret-key` and the shared restic password, declared in `clusters/cluster0/infra/secrets` (`inventory.ts`, values as encrypted stack config); see its README. ESO's AWS user can only read. Anything the cluster can regenerate is generated in the cluster and never written to AWS.
 - **Backups:** every `buildBackupResources` repo is encrypted with one Pulumi-owned password, `lab53/<cluster>/volsync-system/restic-password` (`packages/k8s/restic-password.ts`). Repos made before it existed carry both keys; adding the key to a repo is `restic key add`.
 - Keys can be strings (use cluster-wide default generator) or objects with `{ key, length?, encoding? }`.
-- `{ persist: true }` seeds the value into AWS once and reads it back, so every namespace (and a rebuilt cluster) sees the same value. Use one key per call: seeding skips the whole AWS secret once any property exists.
-- `{ persist: true, rotate: "<duration>" }` regenerates and overwrites the AWS value on that interval (`PushSecret` `Replace`) and makes the consumers re-read every minute. Only for values both sides re-read (OIDC client secrets). TODO in `buildSeedPushSecret`: move to a cron schedule once external-secrets supports it.
+- `{ rotate: "<duration>" }` sets the generating ExternalSecret's `refreshInterval`, so ESO runs the generator again on that interval and the value changes. Only for values every consumer re-reads (OIDC client secrets).
+- **Sharing a generated secret across namespaces:** generate it in the owning namespace, then emit `buildNamespaceSecretReader({ sourceNamespace, secretNames, consumerNamespaces })` (`packages/k8s/cross-namespace.ts`) there and `buildNamespaceExternalSecret(...)` in each consumer. That creates a ServiceAccount, a Role that can `get` only the named Secrets, and a `k8s-<namespace>` ClusterSecretStore that only the listed namespaces may use. AWS is never involved.
 
 ### Helm Charts
 

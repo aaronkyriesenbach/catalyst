@@ -58,21 +58,18 @@ Apps that run their own OIDC flow use `withOidcClient({ redirectPaths })`. Forwa
 
 A `StaticApp` (such as kyoo) has no modifiers, so it calls `defineOidcClient(name, { redirectPaths })` from `packages/platform/modifiers.ts` instead, which `withOidcClient` itself uses. Put the returned `oidc` on the app and `credentialsSecret` in its `resources`. Only OIDC clients are supported there, since forward auth needs the route the app builder generates. The hostname for the redirect URLs comes from the StaticApp's `subDomain` and `externallyAccessible`, defaulting to `<name>.int.lab53.net`. Endpoint URLs that a Helm chart needs come from `oidcEndpointUrl` and `oidcDiscoveryUrl` in `packages/platform/auth.ts`, so a hostname change reaches them.
 
-1. `clusters/cluster0/apps/authentik.ts` generates the secret (48 characters) and stores it in AWS at `lab53/cluster0/authentik/oidc-<app>` (property `client_secret`). Every 90 days (`DEFAULT_CLIENT_SECRET_ROTATION`) ESO generates a new value and overwrites it.
-2. In the `authentik` namespace an ExternalSecret renders the value into a small blueprint (`client-secret.yaml`) that sets only the provider's `client_secret`. The chart mounts it through `blueprints.secrets`. Because the secret is part of the file, a rotation changes its hash and authentik re-applies it.
-3. In the app's namespace `withOidcClient` creates `<app>-oidc-credentials` with `client_id`, `client_secret` and `issuer_url` from the same AWS key.
-4. Both ExternalSecrets re-read every minute, and Reloader restarts the app and the authentik worker when their secret changes.
+1. `clusters/cluster0/apps/authentik.ts` generates the secret (48 characters) in the `authentik` namespace, in a Secret named `oidc-<app>` (key `client_secret`). Every 90 days (`DEFAULT_CLIENT_SECRET_ROTATION`) the generating ExternalSecret's `refreshInterval` fires and ESO generates a new value. The value is never written to AWS.
+2. The same Secret holds a small blueprint (`client-secret.yaml`) that sets only the provider's `client_secret`. The chart mounts it through `blueprints.secrets`. Because the secret is part of the file, a rotation changes its hash and authentik re-applies it.
+3. In the app's namespace `withOidcClient` creates `<app>-oidc-credentials` with `client_id`, `client_secret` and `issuer_url`, copied from the authentik Secret through the `k8s-authentik` store. That store can read only the `oidc-<app>` Secrets, and only the namespaces of apps that declare an OIDC client may use it (`buildNamespaceSecretReader`, derived in `apps/authentik.ts`).
+4. The app-side ExternalSecret re-reads every minute, and Reloader restarts the app and the authentik worker when their secret changes.
 
-authentik allows one secret per provider, so for a minute or two after a rotation the two sides can disagree and token exchanges (new logins and token refreshes) fail until both converge. Established sessions aren't affected. Rotation is interval-based, so its time of day is arbitrary. `buildSeedPushSecret` has a TODO to move to a cron schedule once external-secrets supports it.
+authentik allows one secret per provider, so for a minute or two after a rotation the two sides can disagree and token exchanges (new logins and token refreshes) fail until both converge. Established sessions aren't affected. Rotation is interval-based, so its time of day is arbitrary. A rebuilt cluster generates new secrets, which converge the same way.
 
-Pass `rotate: false` to `withOidcClient` for an app that stores the secret itself, such as Jellyfin's SSO plugin, whose UI keeps its own copy. The secret is then seeded once and never replaced, and the app-side ExternalSecret refreshes hourly instead of every minute. Copy the value from the app's `<app>-oidc-credentials` Secret into the app's own settings.
-
-Jellyfin's SSO plugin (Dashboard, Plugins, SSO-Auth) is configured by hand with these values; the plugin links a user by the `preferred_username` claim, so an authentik username has to equal the Jellyfin one:
+Jellyfin's SSO plugin keeps its own copy of the secret, so Jellarr applies it: `apps/jellyfin/jellarr.ts` renders its config into a Secret (an ExternalSecret reading `oidc-jellyfin`) and the CronJob writes the whole `SSO-Auth` provider block (`OidConfigs.authentik`) into the plugin every 15 minutes. After a rotation Jellyfin SSO can therefore fail for up to about 15 minutes. The plugin links a user by the `preferred_username` claim, so an authentik username has to equal the Jellyfin one; those links (`CanonicalLinks`) live in Jellyfin and Jellarr leaves them alone.
 
 - Provider name `authentik`, which gives the callback `/sso/OID/redirect/authentik` that `clusters/cluster0/apps/jellyfin.ts` registers.
-- OID endpoint `https://auth.lab53.net/application/o/jellyfin/`, client ID `jellyfin`, and the secret from `jellyfin-oidc-credentials`.
 - Role claim `groups`, role `jellyfin`, admin role `admin`. Both are authentik groups: `jellyfin` is the app's group and `admin` is the one declared in `users.config.ts`.
-- The login button in Dashboard, General, Login disclaimer points at `/sso/OID/start/authentik`.
+- The login button in Dashboard, General, Login disclaimer is set by Jellarr and points at `/sso/OID/start/authentik`.
 
 ## First boot
 
@@ -80,10 +77,10 @@ Expect about 10 minutes from a fresh install until forward auth works. The pods 
 
 ## Verified on the cluster
 
-Forward auth for reader through Traefik (login redirect, the `/outpost.goauthentik.io/` route across namespaces through the `ReferenceGrant`, and the Middleware), blueprint application, per-app group access (a member passes, a superuser outside the group is denied), secret seeding, and the rotation chain: `PushSecret` regenerates and overwrites the AWS value on its interval, the consumer ExternalSecret picks it up within a minute, and Reloader restarts the workload.
+Forward auth for reader through Traefik (login redirect, the `/outpost.goauthentik.io/` route across namespaces through the `ReferenceGrant`, and the Middleware), blueprint application, and per-app group access (a member passes, a superuser outside the group is denied).
 
 ## Not verified yet
 
-- A scheduled rotation of a real `withOidcClient` secret. The pieces were tested in a scratch namespace, but no app has reached its first 90 days yet.
+- A scheduled rotation of a real `withOidcClient` secret. No app has reached its first 90 days yet.
 
-ESO's AWS user cannot delete secrets, so a deleted `PushSecret` leaves its AWS secret behind. The seeds use `deletionPolicy: None` for the same reason, and removing an app's secret is a manual step in AWS.
+A deleted app's generated secrets go with its namespace; nothing is left in AWS.
