@@ -3,10 +3,10 @@ import { Project } from "@catalyst/core/constants";
 import { StatusGroup, tcpTarget } from "@catalyst/platform/status";
 import type { StaticApp } from "@catalyst/core/types";
 import {
-  awsRemoteKey,
-  buildAwsExternalSecret,
-  buildGeneratedSecret,
-} from "@catalyst/k8s/secrets";
+  buildNamespaceExternalSecret,
+  buildNamespaceSecretReader,
+} from "@catalyst/k8s/cross-namespace";
+import { buildGeneratedSecret } from "@catalyst/k8s/secrets";
 import { mirrorRepository } from "@catalyst/versions/images";
 import { readYaml } from "@catalyst/core/files";
 import {
@@ -23,56 +23,27 @@ const profiles = Object.entries(wafProfiles);
 
 const alphanumeric = true;
 
-// One AWS secret per value: IfNotExists seeding skips the whole AWS secret once any property exists.
-// persist: Traefik's namespace needs the same bouncer key, so it lives in AWS instead of being generated per ExternalSecret.
-const keysSecret = buildGeneratedSecret(
-  crowdsecNamespace,
-  crowdsecKeysSecretName,
-  [{ key: bouncerKeyName, length: 48, alphanumeric }],
-  { persist: true },
-);
-
-const lapiSecretName = "crowdsec-lapi-secret";
-const registrationTokenName = "crowdsec-registration-token";
-
-// The chart requires more than 64 and more than 48 characters respectively.
-const lapiSecrets = [
-  ...buildGeneratedSecret(
-    crowdsecNamespace,
-    lapiSecretName,
-    [{ key: "csLapiSecret", length: 72, alphanumeric }],
-    { persist: true },
-  ),
-  ...buildGeneratedSecret(
-    crowdsecNamespace,
-    registrationTokenName,
-    [{ key: "registrationToken", length: 64, alphanumeric }],
-    { persist: true },
-  ),
-];
-
-const chartKeys = buildAwsExternalSecret("crowdsec-lapi-keys", [
-  {
-    remoteKey: awsRemoteKey(crowdsecNamespace, lapiSecretName),
-    property: "csLapiSecret",
-    secretKey: "csLapiSecret",
-  },
-  {
-    remoteKey: awsRemoteKey(crowdsecNamespace, registrationTokenName),
-    property: "registrationToken",
-    secretKey: "registrationToken",
-  },
+const keysSecret = buildGeneratedSecret(crowdsecKeysSecretName, [
+  { key: bouncerKeyName, length: 48, alphanumeric },
 ]);
 
-const traefikBouncerKey = buildAwsExternalSecret(
+const lapiKeysSecretName = "crowdsec-lapi-keys";
+
+const lapiKeys = buildGeneratedSecret(lapiKeysSecretName, [
+  { key: "csLapiSecret", length: 72, alphanumeric },
+  { key: "registrationToken", length: 64, alphanumeric },
+]);
+
+const bouncerKeyReader = buildNamespaceSecretReader({
+  sourceNamespace: crowdsecNamespace,
+  secretNames: [crowdsecKeysSecretName],
+  consumerNamespaces: [bouncerKeySecretNamespace],
+});
+
+const traefikBouncerKey = buildNamespaceExternalSecret(
   bouncerKeySecretName,
-  [
-    {
-      remoteKey: awsRemoteKey(crowdsecNamespace, crowdsecKeysSecretName),
-      property: bouncerKeyName,
-      secretKey: bouncerKeyName,
-    },
-  ],
+  { namespace: crowdsecNamespace, secretName: crowdsecKeysSecretName },
+  [{ property: bouncerKeyName }],
   { namespace: bouncerKeySecretNamespace },
 );
 
@@ -117,8 +88,8 @@ const config: StaticApp = {
   },
   resources: [
     ...keysSecret,
-    ...lapiSecrets,
-    chartKeys,
+    ...lapiKeys,
+    ...bouncerKeyReader,
     traefikBouncerKey,
     ...appsecServices,
   ],

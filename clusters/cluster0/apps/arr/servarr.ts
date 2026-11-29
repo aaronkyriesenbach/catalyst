@@ -64,13 +64,9 @@ export function buildServarr(spec: ServarrSpec): ResourceLike[] {
   const ping = httpCheck("/ping", spec.port);
 
   return [
-    // Seeded into AWS once so a rebuilt cluster keeps the key other apps were given.
-    ...buildGeneratedSecret(
-      arrNamespace,
-      apiKeySecretName(spec.name),
-      [{ key: API_KEY_SECRET_KEY, length: 32, alphanumeric: true }],
-      { persist: true },
-    ),
+    ...buildGeneratedSecret(apiKeySecretName(spec.name), [
+      { key: API_KEY_SECRET_KEY, length: 32, alphanumeric: true },
+    ]),
     buildIscsiPvc(pvcName, spec.configStorage),
     buildDeployment(
       spec.name,

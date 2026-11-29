@@ -86,12 +86,9 @@ const base: WorkloadApp = {
   webPort: 3000,
   externallyAccessible: true,
   extraResources: [
-    ...buildGeneratedSecret(
-      name,
-      nextAuthSecretName,
-      [{ key: "secret", length: 32 }],
-      { persist: true },
-    ),
+    ...buildGeneratedSecret(nextAuthSecretName, [
+      { key: "secret", length: 32 },
+    ]),
   ],
 };
 

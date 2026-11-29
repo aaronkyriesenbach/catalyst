@@ -24,13 +24,9 @@ const config: StaticApp = {
   status: { exempt: "Scaled to 0 replicas" },
   resources: [
     ...buildPostgresResources(name, name, 17, { backup: true }),
-    // Scanner and auth both read this key, so it has to survive a re-sync.
-    ...buildGeneratedSecret(
-      name,
-      apiKeysSecret,
-      [{ key: "scanner_apikey", length: 48, alphanumeric: true }],
-      { persist: true },
-    ),
+    ...buildGeneratedSecret(apiKeysSecret, [
+      { key: "scanner_apikey", length: 48, alphanumeric: true },
+    ]),
     oidcClient.credentialsSecret,
     ...middlewares,
     route,

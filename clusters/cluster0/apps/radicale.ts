@@ -55,7 +55,7 @@ const base: WorkloadApp = {
   },
   webPort: 5232,
   externallyAccessible: true,
-  extraResources: buildGeneratedSecret(name, usersSecretName, ["password"], {
+  extraResources: buildGeneratedSecret(usersSecretName, ["password"], {
     template: {
       engineVersion: "v2",
       data: {

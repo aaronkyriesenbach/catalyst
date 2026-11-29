@@ -80,7 +80,7 @@ const base: WorkloadApp = {
   webPort: 8080,
   externallyAccessible: true,
   subDomain: "jam",
-  extraResources: buildGeneratedSecret(name, sessionSecretName, [
+  extraResources: buildGeneratedSecret(sessionSecretName, [
     { key: "session-secret", length: 32 },
   ]),
 };

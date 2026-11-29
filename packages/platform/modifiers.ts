@@ -1,4 +1,4 @@
-import { ExternalSecret } from "@kubernetes-models/external-secrets/external-secrets.io/v1";
+import type { ExternalSecret } from "@kubernetes-models/external-secrets/external-secrets.io/v1";
 import type {
   IContainer,
   IResourceRequirements,
@@ -21,9 +21,8 @@ import type {
   StorageQuantity,
   WorkloadApp,
 } from "@catalyst/core/types";
+import { buildNamespaceExternalSecret } from "@catalyst/k8s/cross-namespace";
 import {
-  AWS_STORE,
-  awsRemoteKey,
   ROTATING_CONSUMER_REFRESH_INTERVAL,
   STATIC_CONSUMER_REFRESH_INTERVAL,
 } from "@catalyst/k8s/secrets";
@@ -234,34 +233,23 @@ export function buildOidcCredentialsSecret(
 ): ExternalSecret {
   const secretName = oidcCredentialsSecretName(appName);
 
-  return new ExternalSecret({
-    metadata: { name: secretName },
-    spec: {
+  return buildNamespaceExternalSecret(
+    secretName,
+    { namespace: authentikNamespace, secretName: oidcSecretName(appName) },
+    [{ property: "client_secret" }],
+    {
       refreshInterval: rotating
         ? ROTATING_CONSUMER_REFRESH_INTERVAL
         : STATIC_CONSUMER_REFRESH_INTERVAL,
-      secretStoreRef: AWS_STORE,
-      target: {
-        name: secretName,
-        template: {
-          data: {
-            client_id: appName,
-            client_secret: "{{ .client_secret }}",
-            issuer_url: oidcIssuer(appName),
-          },
+      template: {
+        data: {
+          client_id: appName,
+          client_secret: "{{ .client_secret }}",
+          issuer_url: oidcIssuer(appName),
         },
       },
-      data: [
-        {
-          secretKey: "client_secret",
-          remoteRef: {
-            key: awsRemoteKey(authentikNamespace, oidcSecretName(appName)),
-            property: "client_secret",
-          },
-        },
-      ],
     },
-  });
+  );
 }
 
 export type OidcClientOptions = {

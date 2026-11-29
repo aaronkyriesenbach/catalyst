@@ -7,6 +7,7 @@ import type {
   ResourceLike,
   StaticApp,
 } from "@catalyst/core/types";
+import { buildNamespaceExternalSecret } from "@catalyst/k8s/cross-namespace";
 import { AWS_STORE, awsRemoteKey } from "@catalyst/k8s/secrets";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { readFile } from "@catalyst/core/files";
@@ -77,23 +78,11 @@ function credentialEnv(app: DeployApp): IEnvVar[] {
   }
 }
 
-const heartbeatSecret = new ExternalSecret({
-  metadata: { name: heartbeatSecretName },
-  spec: {
-    refreshInterval: "1h",
-    secretStoreRef: AWS_STORE,
-    target: { name: heartbeatSecretName },
-    data: [
-      {
-        secretKey: heartbeatSecretKey,
-        remoteRef: {
-          key: awsRemoteKey(gatusName, heartbeatSecretName),
-          property: heartbeatSecretKey,
-        },
-      },
-    ],
-  },
-});
+const heartbeatSecret = buildNamespaceExternalSecret(
+  heartbeatSecretName,
+  { namespace: gatusName, secretName: heartbeatSecretName },
+  [{ property: heartbeatSecretKey }],
+);
 
 function cronJobName(app: DeployApp): string {
   return `${app.name}-cert-deploy`;

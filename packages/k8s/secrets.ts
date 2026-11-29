@@ -1,12 +1,10 @@
 import {
   ExternalSecret,
-  type IExternalSecretData,
   type IExternalSecretDataFromRemoteRef,
   type IExternalSecretTemplate,
   type IGeneratorRef,
   type ISecretStoreRef,
 } from "@kubernetes-models/external-secrets/external-secrets.io/v1";
-import { PushSecret } from "@kubernetes-models/external-secrets/external-secrets.io/v1alpha1";
 import {
   Password,
   type IPasswordSpec,
@@ -33,8 +31,6 @@ export type GeneratedSecretKey =
     };
 
 type GeneratedSecretOptions = {
-  persist?: boolean;
-  /** Needs `persist`. ESO duration after which the value is regenerated and pushed again. */
   rotate?: string;
   template?: IExternalSecretTemplate;
 };
@@ -43,13 +39,12 @@ type GeneratedSecretOptions = {
 export const ROTATING_CONSUMER_REFRESH_INTERVAL = "1m";
 export const STATIC_CONSUMER_REFRESH_INTERVAL = "1h";
 
-const PUSH_SECRET_PREFIX = `${site.awsSecretsPrefix}/${cluster.name}`;
+const AWS_KEY_PREFIX = `${site.awsSecretsPrefix}/${cluster.name}`;
 
 export function awsRemoteKey(namespace: string, name: string): string {
-  return `${PUSH_SECRET_PREFIX}/${namespace}/${name}`;
+  return `${AWS_KEY_PREFIX}/${namespace}/${name}`;
 }
 
-// Source of truth for generated secrets: seed AWS once, never overwrite, read back.
 export const AWS_STORE: ISecretStoreRef = {
   name: awsSecretStoreRef.name,
   kind: "ClusterSecretStore",
@@ -95,52 +90,16 @@ export function buildAwsExternalSecret(
   });
 }
 
-export function buildSeedPushSecret(
-  pushSecretName: string,
-  remoteKey: string,
-  property: string,
-  generatorRef: IGeneratorRef,
-  rotate?: string,
-): PushSecret {
-  return new PushSecret({
-    metadata: { name: pushSecretName },
-    spec: {
-      // TODO: switch to a cron schedule once external-secrets supports it (external-secrets#4931).
-      refreshInterval: rotate ?? "0",
-      updatePolicy: rotate ? "Replace" : "IfNotExists",
-      deletionPolicy: "None",
-      secretStoreRefs: [awsSecretStoreRef],
-      selector: { generatorRef },
-      data: [
-        {
-          match: {
-            secretKey: "password",
-            remoteRef: { remoteKey, property },
-          },
-        },
-      ],
-    },
-  });
-}
-
-// Get valid name for resource
 function resourceName(...parts: string[]): string {
   return parts.join("-").replaceAll("_", "-").toLowerCase();
 }
 
 export function buildGeneratedSecret(
-  namespace: string,
   name: string,
   keys: GeneratedSecretKey[],
   options?: GeneratedSecretOptions,
-): (ExternalSecret | Password | PushSecret)[] {
-  const resources: (ExternalSecret | Password | PushSecret)[] = [];
-
-  if (options?.rotate && !options.persist) {
-    throw new Error(`Secret '${name}' sets rotate without persist`);
-  }
-  const remoteKey = awsRemoteKey(namespace, name);
-  const data: IExternalSecretData[] = [];
+): (ExternalSecret | Password)[] {
+  const resources: (ExternalSecret | Password)[] = [];
   const dataFrom: IExternalSecretDataFromRemoteRef[] = [];
 
   for (const keyConfig of keys) {
@@ -169,48 +128,23 @@ export function buildGeneratedSecret(
       generatorRef = clusterGeneratorRef;
     }
 
-    if (options?.persist) {
-      resources.push(
-        buildSeedPushSecret(
-          resourceName(name, keyName, "seed"),
-          remoteKey,
-          keyName,
-          generatorRef,
-          options.rotate,
-        ),
-      );
-      data.push({
-        secretKey: keyName,
-        remoteRef: { key: remoteKey, property: keyName },
-      });
-    } else {
-      dataFrom.push({
-        sourceRef: { generatorRef },
-        rewrite: [{ regexp: { source: "password", target: keyName } }],
-      });
-    }
+    dataFrom.push({
+      sourceRef: { generatorRef },
+      rewrite: [{ regexp: { source: "password", target: keyName } }],
+    });
   }
-
-  const target = {
-    name,
-    ...(options?.template && { template: options.template }),
-  };
-
-  const persistedRefreshInterval = options?.rotate
-    ? ROTATING_CONSUMER_REFRESH_INTERVAL
-    : STATIC_CONSUMER_REFRESH_INTERVAL;
 
   resources.push(
     new ExternalSecret({
       metadata: { name },
-      spec: options?.persist
-        ? {
-            refreshInterval: persistedRefreshInterval,
-            secretStoreRef: AWS_STORE,
-            target,
-            data,
-          }
-        : { refreshInterval: "0", target, dataFrom },
+      spec: {
+        refreshInterval: options?.rotate ?? "0",
+        target: {
+          name,
+          ...(options?.template && { template: options.template }),
+        },
+        dataFrom,
+      },
     }),
   );
 

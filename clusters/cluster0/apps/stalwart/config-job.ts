@@ -18,11 +18,9 @@ const NONROOT_UID = 65532;
 const CLI_CACHE_DIR = "/home/nonroot/.cache";
 
 const recoveryAdminSecret = buildGeneratedSecret(
-  stalwartName,
   recoveryAdminSecretName,
   [{ key: "password", length: 32, alphanumeric: true }],
   {
-    persist: true,
     template: {
       engineVersion: "v2",
       data: {

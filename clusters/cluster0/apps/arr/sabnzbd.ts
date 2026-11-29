@@ -67,18 +67,12 @@ const secretEnv = (name: string, secret: string, key: string) => ({
 });
 
 export const sabnzbdResources: ResourceLike[] = [
-  ...buildGeneratedSecret(
-    arrNamespace,
-    apiKeySecret,
-    [{ key: "api-key", length: 32, alphanumeric: true }],
-    { persist: true },
-  ),
-  ...buildGeneratedSecret(
-    arrNamespace,
-    nzbKeySecret,
-    [{ key: "nzb-key", length: 32, alphanumeric: true }],
-    { persist: true },
-  ),
+  ...buildGeneratedSecret(apiKeySecret, [
+    { key: "api-key", length: 32, alphanumeric: true },
+  ]),
+  ...buildGeneratedSecret(nzbKeySecret, [
+    { key: "nzb-key", length: 32, alphanumeric: true },
+  ]),
   buildAwsExternalSecret(
     usenetSecret,
     ["host", "username", "password"].map((property) => ({

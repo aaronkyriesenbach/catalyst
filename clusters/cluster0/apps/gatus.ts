@@ -5,6 +5,7 @@ import { resolveStatusTargets, StatusGroup } from "@catalyst/platform/status";
 import type { AppConfig, WorkloadApp } from "@catalyst/core/types";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { buildGeneratedSecret } from "@catalyst/k8s/secrets";
+import { buildNamespaceSecretReader } from "@catalyst/k8s/cross-namespace";
 import { image } from "@catalyst/versions/images";
 import { buildAlerting } from "./gatus/alerting";
 import {
@@ -16,6 +17,7 @@ import {
 } from "./gatus/common";
 import { buildGatusConfig, type Heartbeat } from "./gatus/config";
 import { externalApps } from "./traefik/externalApps.config";
+import { traefikNamespace } from "./traefik/common";
 
 const configMapName = `${gatusName}-config`;
 const configFile = "config.yaml";
@@ -99,12 +101,14 @@ const base: WorkloadApp = {
   webPort: gatusPort,
   strategy: { type: "Recreate" },
   extraResources: [
-    ...buildGeneratedSecret(
-      gatusName,
-      heartbeatSecretName,
-      [{ key: heartbeatSecretKey, length: 40, alphanumeric: true }],
-      { persist: true },
-    ),
+    ...buildGeneratedSecret(heartbeatSecretName, [
+      { key: heartbeatSecretKey, length: 40, alphanumeric: true },
+    ]),
+    ...buildNamespaceSecretReader({
+      sourceNamespace: gatusName,
+      secretNames: [heartbeatSecretName],
+      consumerNamespaces: [traefikNamespace],
+    }),
   ],
   derive: ({ catalog, cluster }) => ({
     extraResources: [buildConfigMap(catalog.onCluster(cluster.name))],

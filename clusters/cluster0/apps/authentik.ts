@@ -15,6 +15,7 @@ import {
   buildAwsExternalSecret,
   buildGeneratedSecret,
 } from "@catalyst/k8s/secrets";
+import { buildNamespaceSecretReader } from "@catalyst/k8s/cross-namespace";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { buildRoute } from "@catalyst/k8s/route";
 import {
@@ -130,19 +131,21 @@ const config: StaticApp = {
       ),
     ].sort();
 
+    const oauth2Namespaces = [
+      ...new Set(oauth2Apps.map((app) => app.namespace)),
+    ].sort();
+
     const secrets: ResourceLike[] = [
-      ...buildGeneratedSecret(
-        name,
-        `${name}-secret-key`,
-        [{ key: "secret-key", length: 64, alphanumeric: true }],
-        { persist: true },
-      ),
-      ...buildGeneratedSecret(
-        name,
-        `${name}-bootstrap-password`,
-        [{ key: "password", length: 32, alphanumeric: true }],
-        { persist: true },
-      ),
+      buildAwsExternalSecret(`${name}-secret-key`, [
+        {
+          remoteKey: awsRemoteKey(name, `${name}-secret-key`),
+          property: "secret-key",
+          secretKey: "secret-key",
+        },
+      ]),
+      ...buildGeneratedSecret(`${name}-bootstrap-password`, [
+        { key: "password", length: 32, alphanumeric: true },
+      ]),
       buildAwsExternalSecret(
         `${name}-smtp`,
         ["host", "username", "password", "from"].map((property) => ({
@@ -154,23 +157,29 @@ const config: StaticApp = {
       ...oauth2Apps.flatMap((app) =>
         app.oidc.kind === "oauth2"
           ? buildGeneratedSecret(
-              name,
               oidcSecretName(app.name),
               [{ key: "client_secret", length: 48, alphanumeric: true }],
               {
-                persist: true,
                 rotate: app.oidc.rotate || undefined,
                 template: {
                   data: {
                     [CLIENT_SECRET_BLUEPRINT_KEY]: buildClientSecretBlueprint(
                       app.name,
                     ),
+                    client_secret: "{{ .client_secret }}",
                   },
                 },
               },
             )
           : [],
       ),
+      ...(oauth2Apps.length > 0
+        ? buildNamespaceSecretReader({
+            sourceNamespace: authentikNamespace,
+            secretNames: oauth2Apps.map((app) => oidcSecretName(app.name)),
+            consumerNamespaces: oauth2Namespaces,
+          })
+        : []),
     ];
 
     const blueprints = buildFileConfigMap(blueprintsConfigMap, {
