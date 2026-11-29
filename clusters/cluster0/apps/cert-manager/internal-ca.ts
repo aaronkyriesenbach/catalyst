@@ -2,7 +2,32 @@ import {
   Certificate,
   ClusterIssuer,
 } from "@kubernetes-models/cert-manager/cert-manager.io/v1";
-import { internalRootCaSecretName } from "./common";
+import { ExternalSecret } from "@kubernetes-models/external-secrets/external-secrets.io/v1";
+import { AWS_STORE, awsRemoteKey } from "@catalyst/k8s/secrets";
+import {
+  certManagerNamespace,
+  internalCaSecretName,
+  internalRootCaSecretName,
+} from "./common";
+
+const internalCaSecret = new ExternalSecret({
+  metadata: { name: internalCaSecretName },
+  spec: {
+    refreshInterval: "1h",
+    secretStoreRef: AWS_STORE,
+    target: {
+      name: internalCaSecretName,
+      template: { type: "kubernetes.io/tls" },
+    },
+    dataFrom: [
+      {
+        extract: {
+          key: awsRemoteKey(certManagerNamespace, internalCaSecretName),
+        },
+      },
+    ],
+  },
+});
 
 const internalCaBootstrapIssuer = new ClusterIssuer({
   metadata: {
@@ -50,6 +75,7 @@ const internalCa = new ClusterIssuer({
 });
 
 export const internalCaResources = [
+  internalCaSecret,
   internalCaBootstrapIssuer,
   internalRootCa,
   internalCa,

@@ -3,7 +3,11 @@ import { Bundle } from "@kubernetes-models/cert-manager/trust.cert-manager.io/v1
 import { StatusGroup, tcpTarget } from "@catalyst/platform/status";
 import type { StaticApp } from "@catalyst/core/types";
 import { mirrorRepository } from "@catalyst/versions/images";
-import { certManagerNamespace } from "./cert-manager/common";
+import {
+  certManagerNamespace,
+  internalCaSecretName,
+  internalRootCaSecretName,
+} from "./cert-manager/common";
 
 const internalRootCaBundle = new Bundle({
   metadata: {
@@ -13,7 +17,13 @@ const internalRootCaBundle = new Bundle({
     sources: [
       {
         secret: {
-          name: "internal-root-ca",
+          name: internalRootCaSecretName,
+          key: "ca.crt",
+        },
+      },
+      {
+        secret: {
+          name: internalCaSecretName,
           key: "ca.crt",
         },
       },
