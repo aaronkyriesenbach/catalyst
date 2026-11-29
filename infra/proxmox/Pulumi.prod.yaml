@@ -2,3 +2,5 @@ config:
   lab-proxmox:insecure: "true"
   lab-proxmox:sshUser: root
   lab-proxmox:enableFirewall: "false"
+  lab-proxmox:apiToken:
+    secure: AAABAERdPOprX2mZ3lqkYunHzdQY2fxFnHZ+kGCMmjA5ZzDVjhQ4LCJY88V2GA64fip5/Y1ncIWIfK/GpaQM0J6BxNds0xivx3rYRjZua0YClU5vgtfg+0Xz

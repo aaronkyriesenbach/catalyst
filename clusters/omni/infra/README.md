@@ -6,13 +6,13 @@ Addresses, VLANs and hostnames all come from `site.ts` (`site.network`, `site.om
 
 ## Projects
 
-| Order | Project (stack `prod`) | Path                           | What it owns                                               |
-| ----- | ---------------------- | ------------------------------ | ---------------------------------------------------------- |
-| 1     | `lab-unifi`            | `infra/unifi`                  | Lab VLANs, firewall zones and the inter-zone policies.     |
-| 2     | `lab-proxmox`          | `infra/proxmox`                | PVE datacenter config, storage, SDN VNets, users, backups. |
-| 3     | `omni-cluster`         | `clusters/omni/infra/cluster`  | Talos VMs, Talos config, Cilium, Gateway API CRDs.         |
-| 4     | `omni-platform`        | `clusters/omni/infra/platform` | LB pool, cert-manager, Gateway, DNS, Dex, AWS, Omni.       |
-| 5     | `omni-config`          | `clusters/omni/infra/config`   | Omni service accounts and the Proxmox infra provider.      |
+| Order | Project (stack `prod`) | Path                           | What it owns                                           |
+| ----- | ---------------------- | ------------------------------ | ------------------------------------------------------ |
+| 1     | `lab-unifi`            | `infra/unifi`                  | Lab VLANs, firewall zones and the inter-zone policies. |
+| 2     | `lab-proxmox`          | `infra/proxmox`                | PVE datacenter config, apt, storage, SDN, users.       |
+| 3     | `omni-cluster`         | `clusters/omni/infra/cluster`  | Talos VMs, Talos config, Cilium, Gateway API CRDs.     |
+| 4     | `omni-platform`        | `clusters/omni/infra/platform` | LB pool, cert-manager, Gateway, DNS, Dex, AWS, Omni.   |
+| 5     | `omni-config`          | `clusters/omni/infra/config`   | Omni service accounts and the Proxmox infra provider.  |
 
 Run Pulumi through mise until it is in your global config: `mise x pulumi@3.274.1 -- pulumi up`.
 

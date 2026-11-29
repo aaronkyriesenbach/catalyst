@@ -1,6 +1,5 @@
 export const storageIds = {
   images: "talos-images",
-  backups: "nas-backups",
   vmDisks: "local-lvm",
 } as const;
 

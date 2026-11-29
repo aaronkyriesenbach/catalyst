@@ -29,28 +29,34 @@ new proxmox.cluster.Options(
     keyboard: "en-us",
     language: "en",
     console: "xtermjs",
-    description: "Lab Proxmox VE cluster, managed by Pulumi (infra/proxmox).",
+    description: "Lab Proxmox VE cluster, managed by Pulumi (infra/proxmox).\n",
   },
   opts,
 );
 
 for (const node of nodeNames) {
-  new proxmox.apt.Repository(
-    `${node}-enterprise`,
-    {
-      node,
-      filePath: "/etc/apt/sources.list.d/pve-enterprise.sources",
-      index: 0,
-      enabled: false,
-    },
+  for (const [name, filePath] of [
+    ["enterprise", "/etc/apt/sources.list.d/pve-enterprise.sources"],
+    ["ceph-enterprise", "/etc/apt/sources.list.d/ceph.sources"],
+  ] as const) {
+    new proxmox.apt.Repository(
+      `${node}-${name}`,
+      { node, filePath, index: 0, enabled: false },
+      opts,
+    );
+  }
+
+  const noSubscription = new proxmox.apt.standard.Repository(
+    `${node}-no-subscription-standard`,
+    { node, handle: "no-subscription" },
     opts,
   );
   new proxmox.apt.Repository(
     `${node}-no-subscription`,
     {
       node,
-      filePath: "/etc/apt/sources.list.d/pve-no-subscription.sources",
-      index: 0,
+      filePath: noSubscription.filePath,
+      index: noSubscription.index,
       enabled: true,
     },
     opts,
@@ -69,25 +75,18 @@ new proxmox.storage.Directory(
   opts,
 );
 
-new proxmox.storage.Nfs(
-  storageIds.backups,
-  {
-    resourceId: storageIds.backups,
-    server: site.nas.ip,
-    export: `${site.nas.path}/pve-backups`,
-    contents: ["backup"],
-    nodes: nodeNames,
-  },
-  opts,
-);
-
 const zone = new proxmox.sdn.zone.Vlan(
   sdnZoneId,
   { resourceId: sdnZoneId, bridge: "vmbr0", nodes: nodeNames },
   opts,
 );
 
-const vnets = vlansOf(site.network.vlans).map(
+// On a VLAN-aware bridge a vnet takes vmbr0.<tag> as its uplink, which would capture the hosts' own vmbr0.10.
+const vmVlans = vlansOf(site.network.vlans).filter(
+  (vlan) => vlan.id === site.omni.vlan,
+);
+
+const vnets = vmVlans.map(
   (vlan) =>
     new proxmox.sdn.Vnet(
       sdnVnetId(vlan.name),
@@ -95,7 +94,7 @@ const vnets = vlansOf(site.network.vlans).map(
         resourceId: sdnVnetId(vlan.name),
         zone: zone.resourceId,
         tag: vlan.id,
-        alias: vlan.description.slice(0, 64),
+        alias: vlan.description.replace(/[^A-Za-z0-9 ._()-]/g, "").slice(0, 64),
       },
       opts,
     ),
@@ -139,20 +138,6 @@ for (const path of ["/vms", "/storage", "/sdn/zones", "/nodes", "/pool"]) {
   );
 }
 
-new proxmox.backup.Job(
-  "omni-vms",
-  {
-    resourceId: "omni-vms",
-    schedule: "*-*-* 02:00",
-    storage: storageIds.backups,
-    mode: "snapshot",
-    compress: "zstd",
-    pool: poolId,
-    pruneBackups: { "keep-daily": "7", "keep-weekly": "4" },
-  },
-  opts,
-);
-
 if (config.getBoolean("enableFirewall") === true) {
   const adminSources = site.network.adminNetworks.map((cidr) =>
     cidr.replace(/\/32$/, ""),
@@ -195,6 +180,4 @@ export const proxmoxUrl = pulumi.interpolate`https://${firstNode.ip}:8006/api2/j
 export const omniInfraUserId = omniInfraUser.userId;
 export const omniInfraUserPassword = pulumi.secret(omniInfraPassword.result);
 export const imagesStorage = storageIds.images;
-export const vnetIds = vlansOf(site.network.vlans).map((vlan) =>
-  sdnVnetId(vlan.name),
-);
+export const vnetIds = vmVlans.map((vlan) => sdnVnetId(vlan.name));

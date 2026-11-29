@@ -13,9 +13,10 @@ const vlans = {
     name: "lab-mgmt",
     description: "Hypervisor management: Proxmox VE nodes and their API.",
     host: {
-      21: { name: "pve1", description: "Proxmox VE node (placeholder)." },
-      22: { name: "pve2", description: "Proxmox VE node (placeholder)." },
-      23: { name: "pve3", description: "Proxmox VE node (placeholder)." },
+      21: { name: "andromeda", description: "Proxmox VE node." },
+      22: { name: "sirius", description: "Proxmox VE node." },
+      // Not racked yet; restore when the hardware arrives.
+      // 23: { name: "cassiopeia", description: "Proxmox VE node." },
     },
   },
   20: {
