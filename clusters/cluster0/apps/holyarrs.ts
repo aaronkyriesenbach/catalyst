@@ -68,6 +68,7 @@ const base: WorkloadApp = {
             value: `https://${appHostname(name, hostOptions)}/api/v1/auth/oidc/callback`,
           },
           { name: "HOLYARRS_OIDC_ALLOW_JOIN", value: "false" },
+          { name: "HOLYARRS_OIDC_ALLOW_LOCAL_NETWORK", value: "true" },
         ],
         livenessProbe: {
           ...httpCheck("/ping", port),
