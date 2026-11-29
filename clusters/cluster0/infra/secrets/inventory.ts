@@ -1,0 +1,31 @@
+import { resticPasswordId } from "@catalyst/k8s/restic-password";
+
+export interface SecretId {
+  readonly namespace: string;
+  readonly name: string;
+}
+
+export const suppliedSecrets: readonly SecretId[] = [
+  { namespace: "apprise", name: "pushover-credentials" },
+  { namespace: "apprise", name: "ses-credentials" },
+  { namespace: "arr", name: "jellyfin-credentials" },
+  { namespace: "arr", name: "nzbgeek-credentials" },
+  { namespace: "arr", name: "nzblife-credentials" },
+  { namespace: "arr", name: "usenet-credentials" },
+  { namespace: "arr", name: "vpn-credentials" },
+  { namespace: "authentik", name: "smtp-credentials" },
+  { namespace: "authentik", name: "authentik-secret-key" },
+  { namespace: "cert-manager", name: "cloudflare-api-token" },
+  { namespace: "cloudflared", name: "tunnel-credentials" },
+  { namespace: "external-dns", name: "cloudflare-api-token" },
+  { namespace: "jellyfin", name: "jellarr-credentials" },
+  { namespace: "traefik", name: "proxmox-deploy-creds" },
+  { namespace: "traefik", name: "truenas-deploy-creds" },
+  { namespace: "traefik", name: "unifi-deploy-creds" },
+];
+
+export const resticPassword: SecretId = resticPasswordId;
+
+export function configKey({ namespace, name }: SecretId): string {
+  return `${namespace}-${name}`;
+}
