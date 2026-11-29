@@ -223,7 +223,7 @@ export const images = {
   },
   configarr: {
     name: "ghcr.io/raydak-labs/configarr",
-    tag: "1.40.0",
+    tag: "1.41.1",
     mirrored: true,
   },
   omniInfraProviderProxmox: {
