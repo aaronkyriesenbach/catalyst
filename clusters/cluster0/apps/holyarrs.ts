@@ -36,6 +36,7 @@ const base: WorkloadApp = {
   name,
   subDomain,
   podSpec: {
+    enableServiceLinks: false,
     containers: [
       {
         name: "main",
