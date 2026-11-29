@@ -69,7 +69,7 @@ const internalCa = new ClusterIssuer({
   },
   spec: {
     ca: {
-      secretName: "internal-root-ca",
+      secretName: internalCaSecretName,
     },
   },
 });
