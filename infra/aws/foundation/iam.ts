@@ -56,6 +56,10 @@ new aws.iam.UserPolicy("eso-cluster0", {
 
 const appriseUser = new aws.iam.User("apprise", { name: appriseUserName });
 
+export const appriseAccessKey = new aws.iam.AccessKey("apprise", {
+  user: appriseUser.name,
+});
+
 const appriseSendAccess = new aws.iam.Policy("apprise", {
   name: "apprise",
   policy: JSON.stringify(appriseSendPolicy),
@@ -77,6 +81,10 @@ new aws.iam.GroupPolicy("ses-sending", {
 });
 
 const authentikUser = new aws.iam.User("authentik", { name: "authentik" });
+
+export const authentikAccessKey = new aws.iam.AccessKey("authentik", {
+  user: authentikUser.name,
+});
 
 new aws.iam.UserGroupMembership("authentik", {
   user: authentikUser.name,
