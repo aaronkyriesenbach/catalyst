@@ -11,15 +11,8 @@ const esoPolicy = {
     {
       Effect: "Allow",
       Action: [
-        "secretsmanager:CreateSecret",
-        "secretsmanager:PutSecretValue",
         "secretsmanager:GetSecretValue",
         "secretsmanager:DescribeSecret",
-        "secretsmanager:UpdateSecret",
-        "secretsmanager:TagResource",
-        "secretsmanager:DeleteResourcePolicy",
-        "secretsmanager:PutResourcePolicy",
-        "secretsmanager:GetResourcePolicy",
       ],
       Resource:
         "arn:aws:secretsmanager:us-east-1:623332323319:secret:lab53/cluster0/*",
