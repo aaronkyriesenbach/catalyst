@@ -6,9 +6,11 @@ import {
   externalAppDownloadBaseName,
   externalApps,
 } from "../apps/traefik/externalApps.config";
-import { certManagerNamespace } from "../apps/cert-manager/common";
+import {
+  certManagerNamespace,
+  internalCaSecretName,
+} from "../apps/cert-manager/common";
 import { traefikNamespace } from "../apps/traefik/common";
-import { internalRootCaSecretName } from "../apps/cert-manager/common";
 
 type Options = {
   dryRun: boolean;
@@ -130,14 +132,14 @@ if (!options.dryRun) {
   await mkdir(options.outputDir, { recursive: true });
 }
 
-const internalRootCaSecret = await getSecret(
+const internalCaSecret = await getSecret(
   certManagerNamespace,
-  internalRootCaSecretName,
+  internalCaSecretName,
 );
 const internalRootCaCertificate = decodeSecretKey(
-  internalRootCaSecret,
-  "tls.crt",
-  `${certManagerNamespace}/${internalRootCaSecretName}`,
+  internalCaSecret,
+  "ca.crt",
+  `${certManagerNamespace}/${internalCaSecretName}`,
 );
 const internalRootCaPath = join(options.outputDir, "internal-root-ca.crt");
 
