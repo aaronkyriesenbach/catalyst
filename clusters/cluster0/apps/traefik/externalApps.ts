@@ -46,9 +46,6 @@ const externalCerts = externalApps.map(
         secretName: externalAppBackendCertSecretName(a),
         commonName: externalAppBackendHostname(a),
         dnsNames: [externalAppBackendHostname(a)],
-        // Auto-pushed to the appliances by the cert-deploy CronJobs, so leaves
-        // are short-lived and rotate their key each renewal; the root CA stays
-        // long-lived + key-pinned (see internal-ca.ts).
         duration: "2160h",
         renewBefore: "720h",
         privateKey: {

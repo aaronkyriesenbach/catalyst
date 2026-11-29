@@ -6,7 +6,6 @@ import { mirrorRepository } from "@catalyst/versions/images";
 import {
   certManagerNamespace,
   internalCaSecretName,
-  internalRootCaSecretName,
 } from "./cert-manager/common";
 
 const internalRootCaBundle = new Bundle({
@@ -15,12 +14,6 @@ const internalRootCaBundle = new Bundle({
   },
   spec: {
     sources: [
-      {
-        secret: {
-          name: internalRootCaSecretName,
-          key: "ca.crt",
-        },
-      },
       {
         secret: {
           name: internalCaSecretName,

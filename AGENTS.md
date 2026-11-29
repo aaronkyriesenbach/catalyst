@@ -173,7 +173,7 @@ Mend Renovate (GitHub App) opens PRs for images, charts and npm packages from `r
 Constants that more than one app or tool needs live in a module that imports nothing from other apps:
 
 - `apps/traefik/common.ts` → `traefikNamespace`
-- `apps/cert-manager/common.ts` → `certManagerNamespace`, `internalRootCaSecretName`
+- `apps/cert-manager/common.ts` → `certManagerNamespace`, `internalCaSecretName`
 - `apps/apprise/common.ts` → `appriseName`, `apprisePort`, `appriseUrl`, `appriseNotifiers`
 - `apps/gatus/common.ts` → `gatusUrl`, `heartbeatKey`, `heartbeatSecretName`
 - `apps/traefik/externalApps.config.ts` → `externalApps`, helper functions
