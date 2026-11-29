@@ -94,7 +94,10 @@ export default applyModifiers(
     ],
   }),
   withNasMounts({
-    main: [{ mountPath: "/books", subPath: "media/bookorbit" }],
+    main: [
+      { mountPath: "/books", subPath: "media/bookorbit" },
+      { mountPath: "/downloads/usenet", subPath: "media/downloads/usenet" },
+    ],
   }),
   withPostgres(18, {
     image: image("bookorbitPostgres"),
