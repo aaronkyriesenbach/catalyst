@@ -8,7 +8,7 @@ const cluster: ClusterDefinition = {
     serviceCidr: "10.43.0.0/16",
     vips: { api: "192.168.53.200", gateway: "192.168.53.201" },
   },
-  edge: { cloudflareTunnelId: "50e30bc4-339f-4bba-a3ff-3c780467ecf8" },
+  edge: { cloudflareTunnelId: "9a3704ac-bc8e-4987-a24c-f3ad5f828d89" },
   gitops: {
     projects: {
       [Project.SYSTEM]: {

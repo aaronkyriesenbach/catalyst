@@ -2,6 +2,7 @@ import * as pulumi from "@pulumi/pulumi";
 import { cloudflareOutputs } from "@catalyst/infra/cloudflare";
 import {
   certManagerCloudflareToken,
+  cloudflaredTunnelCredentials,
   externalDnsCloudflareToken,
 } from "./inventory";
 import { ownedSecret } from "./owned";
@@ -17,4 +18,14 @@ ownedSecret(
 ownedSecret(
   externalDnsCloudflareToken,
   pulumi.jsonStringify({ "api-token": cloudflare.externalDnsApiToken }),
+);
+
+ownedSecret(
+  cloudflaredTunnelCredentials,
+  pulumi.jsonStringify({
+    AccountTag: cloudflare.tunnelAccountTag,
+    TunnelSecret: cloudflare.tunnelCredentialsSecret,
+    TunnelID: cloudflare.tunnelId,
+    Endpoint: "",
+  }),
 );

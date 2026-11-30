@@ -25,6 +25,11 @@ export const externalDnsCloudflareToken: SecretId = {
   name: "cloudflare-api-token",
 };
 
+export const cloudflaredTunnelCredentials: SecretId = {
+  namespace: "cloudflared",
+  name: "tunnel-credentials",
+};
+
 export const suppliedSecrets: readonly SecretId[] = [
   { namespace: "apprise", name: "pushover-credentials" },
   { namespace: "arr", name: "jellyfin-credentials" },
@@ -33,7 +38,6 @@ export const suppliedSecrets: readonly SecretId[] = [
   { namespace: "arr", name: "usenet-credentials" },
   { namespace: "arr", name: "vpn-credentials" },
   { namespace: "authentik", name: "authentik-secret-key" },
-  { namespace: "cloudflared", name: "tunnel-credentials" },
   { namespace: "jellyfin", name: "jellarr-credentials" },
   { namespace: "traefik", name: "proxmox-deploy-creds" },
   { namespace: "traefik", name: "truenas-deploy-creds" },
