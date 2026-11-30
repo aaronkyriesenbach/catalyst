@@ -281,7 +281,7 @@ export const helmCharts = {
     kind: "repo",
     repo: "https://stakater.github.io/stakater-charts",
     chart: "reloader",
-    version: "2.2.20",
+    version: "2.2.21",
   },
   volsync: {
     kind: "repo",
