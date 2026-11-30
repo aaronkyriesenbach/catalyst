@@ -98,7 +98,7 @@ export const images = {
   },
   resticServer: {
     name: "docker.io/restic/rest-server",
-    tag: "0.14.0",
+    tag: "0.15.0",
     mirrored: true,
   },
   homeAssistant: {
