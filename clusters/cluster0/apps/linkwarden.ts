@@ -100,7 +100,6 @@ export default applyModifiers(
         name: "data",
         mountPath: "/data/data",
         storageRequest: "20Gi",
-        backup: true,
       },
     ],
   }),
