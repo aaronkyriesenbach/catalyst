@@ -15,6 +15,16 @@ export const authentikSmtpCredentials: SecretId = {
   name: "smtp-credentials",
 };
 
+export const certManagerCloudflareToken: SecretId = {
+  namespace: "cert-manager",
+  name: "cloudflare-api-token",
+};
+
+export const externalDnsCloudflareToken: SecretId = {
+  namespace: "external-dns",
+  name: "cloudflare-api-token",
+};
+
 export const suppliedSecrets: readonly SecretId[] = [
   { namespace: "apprise", name: "pushover-credentials" },
   { namespace: "arr", name: "jellyfin-credentials" },
@@ -23,9 +33,7 @@ export const suppliedSecrets: readonly SecretId[] = [
   { namespace: "arr", name: "usenet-credentials" },
   { namespace: "arr", name: "vpn-credentials" },
   { namespace: "authentik", name: "authentik-secret-key" },
-  { namespace: "cert-manager", name: "cloudflare-api-token" },
   { namespace: "cloudflared", name: "tunnel-credentials" },
-  { namespace: "external-dns", name: "cloudflare-api-token" },
   { namespace: "jellyfin", name: "jellarr-credentials" },
   { namespace: "traefik", name: "proxmox-deploy-creds" },
   { namespace: "traefik", name: "truenas-deploy-creds" },

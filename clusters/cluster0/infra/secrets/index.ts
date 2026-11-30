@@ -3,6 +3,7 @@ import * as random from "@pulumi/random";
 import { RESTIC_PASSWORD_PROPERTY } from "@catalyst/k8s/restic-password";
 import { configKey, resticPassword, suppliedSecrets } from "./inventory";
 import { ownedSecret } from "./owned";
+import "./cloudflare";
 import "./ses";
 
 const config = new pulumi.Config();
