@@ -183,7 +183,7 @@ export const images = {
   },
   cloudflared: {
     name: "docker.io/cloudflare/cloudflared",
-    tag: "2026.11.1",
+    tag: "2026.11.2",
     mirrored: true,
   },
   kubeVip: {
