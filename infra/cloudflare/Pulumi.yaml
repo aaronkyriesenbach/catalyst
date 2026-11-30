@@ -1,0 +1,3 @@
+name: lab-cloudflare
+description: Cloudflare API tokens and tunnel credentials for the lab.
+runtime: bun

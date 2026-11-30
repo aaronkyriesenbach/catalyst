@@ -1,0 +1,7 @@
+secretsprovider: awskms://alias/lab53-pki?region=us-east-1
+encryptedkey: AQICAHj6MK69DhknodakbeHY8c38EZCE2XlTzxrtdQnNMD4WxAH8O0cslbGB/usbDgj6zWmbAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMCGqsfkotjgJKFancAgEQgDs68GUYQTBaUEzBwlLOF52ATBYHQfciIjXMH0dn2EqJOoWOtz1LLIu4GBPhcVPowPdAq42Za5A9dlbycQ==
+config:
+  cloudflare:apiToken:
+    secure: v1:P0Liu1CZaK4AGDT3:Mqdhhb6h1S32pcIGtrAQZ5Eiiur/NU8rppkeLTk8oWL7H93RyhM/ePwzCCP04fRkgK9P19kPFqclAsY3vK0h/ygqdgC9
+  lab-cloudflare:accountId: 801ec39405accc7d51c6f4fa17ed56ed
+  aws:region: us-east-1
