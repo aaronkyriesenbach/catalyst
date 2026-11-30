@@ -77,7 +77,7 @@ Expect about 10 minutes from a fresh install until forward auth works. The pods 
 
 ## Verified on the cluster
 
-Forward auth for reader through Traefik (login redirect, the `/outpost.goauthentik.io/` route across namespaces through the `ReferenceGrant`, and the Middleware), blueprint application, and per-app group access (a member passes, a superuser outside the group is denied).
+Forward auth, verified on the since-removed reader app, through Traefik (login redirect, the `/outpost.goauthentik.io/` route across namespaces through the `ReferenceGrant`, and the Middleware), blueprint application, and per-app group access (a member passes, a superuser outside the group is denied).
 
 ## Not verified yet
 
