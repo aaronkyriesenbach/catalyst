@@ -113,7 +113,7 @@ export const images = {
   },
   garage: {
     name: "docker.io/dxflrs/garage",
-    tag: "v2.5.0",
+    tag: "v2.6.0",
     mirrored: true,
   },
   typetype: {
