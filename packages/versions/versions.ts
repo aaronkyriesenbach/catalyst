@@ -103,7 +103,7 @@ export const images = {
   },
   homeAssistant: {
     name: "ghcr.io/home-assistant/home-assistant",
-    tag: "2026.11.3",
+    tag: "2026.12.0",
     mirrored: true,
   },
   dragonfly: {
