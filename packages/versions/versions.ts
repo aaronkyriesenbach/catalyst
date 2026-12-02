@@ -385,7 +385,7 @@ export const infraVersions = {
   kubernetes: {
     source: "github-releases",
     name: "kubernetes/kubernetes",
-    version: "v1.37.2",
+    version: "v1.37.3",
   },
   gatewayApiCrds: {
     source: "github-releases",
