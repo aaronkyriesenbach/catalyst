@@ -331,7 +331,7 @@ export const helmCharts = {
     kind: "repo",
     repo: "https://traefik.github.io/charts",
     chart: "traefik",
-    version: "42.4.3",
+    version: "43.0.0",
   },
   authentik: {
     kind: "repo",
