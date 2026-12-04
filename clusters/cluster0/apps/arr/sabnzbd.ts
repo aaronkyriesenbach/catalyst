@@ -36,7 +36,18 @@ const pvcName = `${sabnzbdName}-config`;
 const initScriptName = `${sabnzbdName}-init`;
 const apiKeySecret = `${sabnzbdName}-api-key`;
 const nzbKeySecret = `${sabnzbdName}-nzb-key`;
-const usenetSecret = "usenet-credentials";
+
+const usenetProviders = [
+  { name: "newshosting", port: 563, connections: 30 },
+  { name: "eweka", port: 563, connections: 30 },
+] as const;
+
+type UsenetProvider = (typeof usenetProviders)[number];
+
+const providerSecret = (provider: UsenetProvider) =>
+  `${provider.name}-credentials`;
+const providerEnvPrefix = (provider: UsenetProvider) =>
+  provider.name.toUpperCase();
 
 export const sabnzbdApiKeySecret = { name: apiKeySecret, key: "api-key" };
 
@@ -53,13 +64,30 @@ const hostWhitelist = [
   `${sabnzbdName}.${arrNamespace}.svc.cluster.local`,
 ].join(", ");
 
-// Optional so SABnzbd still starts before a provider is configured in AWS.
-const usenetEnv = (name: string, property: string) => ({
-  name,
+const usenetEnv = (provider: UsenetProvider, property: string) => ({
+  name: `${providerEnvPrefix(provider)}_${property.toUpperCase()}`,
   valueFrom: {
-    secretKeyRef: { name: usenetSecret, key: property, optional: true },
+    secretKeyRef: {
+      name: providerSecret(provider),
+      key: property,
+      optional: true,
+    },
   },
 });
+
+const providerProperties = ["host", "username", "password"] as const;
+
+const providerEnv = (provider: UsenetProvider) => [
+  {
+    name: `${providerEnvPrefix(provider)}_PORT`,
+    value: String(provider.port),
+  },
+  {
+    name: `${providerEnvPrefix(provider)}_CONNECTIONS`,
+    value: String(provider.connections),
+  },
+  ...providerProperties.map((property) => usenetEnv(provider, property)),
+];
 
 const secretEnv = (name: string, secret: string, key: string) => ({
   name,
@@ -73,13 +101,15 @@ export const sabnzbdResources: ResourceLike[] = [
   ...buildGeneratedSecret(nzbKeySecret, [
     { key: "nzb-key", length: 32, alphanumeric: true },
   ]),
-  buildAwsExternalSecret(
-    usenetSecret,
-    ["host", "username", "password"].map((property) => ({
-      remoteKey: awsRemoteKey(arrNamespace, usenetSecret),
-      property,
-      secretKey: property,
-    })),
+  ...usenetProviders.map((provider) =>
+    buildAwsExternalSecret(
+      providerSecret(provider),
+      providerProperties.map((property) => ({
+        remoteKey: awsRemoteKey(arrNamespace, providerSecret(provider)),
+        property,
+        secretKey: property,
+      })),
+    ),
   ),
   initScript,
   buildIscsiPvc(pvcName, "5Gi"),
@@ -96,11 +126,11 @@ export const sabnzbdResources: ResourceLike[] = [
             { name: "INCOMPLETE_DIR", value: mediaPaths.usenetIncomplete },
             { name: "COMPLETE_DIR", value: mediaPaths.usenetComplete },
             { name: "CATEGORIES", value: sabnzbdCategories.join(" ") },
-            { name: "USENET_PORT", value: "563" },
-            { name: "USENET_CONNECTIONS", value: "30" },
-            usenetEnv("USENET_HOST", "host"),
-            usenetEnv("USENET_USERNAME", "username"),
-            usenetEnv("USENET_PASSWORD", "password"),
+            {
+              name: "USENET_PROVIDERS",
+              value: usenetProviders.map(({ name }) => name).join(" "),
+            },
+            ...usenetProviders.flatMap(providerEnv),
           ],
           securityContext: restrictedContainer({
             readOnlyRootFilesystem: true,

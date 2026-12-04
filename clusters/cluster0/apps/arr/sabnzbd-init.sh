@@ -52,19 +52,31 @@ ini_quote() {
   done
 } >>"$ini"
 
-# The provider is optional: without credentials SABnzbd starts with no server.
-if [[ -n "${USENET_HOST:-}" ]]; then
+servers_started=0
+for provider in $USENET_PROVIDERS; do
+  prefix=${provider^^}
+  host_var=${prefix}_HOST
+  username_var=${prefix}_USERNAME
+  password_var=${prefix}_PASSWORD
+  port_var=${prefix}_PORT
+  connections_var=${prefix}_CONNECTIONS
+  host=${!host_var:-}
+  [[ -n "$host" ]] || continue
+
+  if [[ $servers_started -eq 0 ]]; then
+    echo "[servers]" >>"$ini"
+    servers_started=1
+  fi
   {
-    echo "[servers]"
-    echo "[[$USENET_HOST]]"
-    echo "name = $USENET_HOST"
-    echo "displayname = $USENET_HOST"
-    echo "host = $USENET_HOST"
-    echo "port = $USENET_PORT"
+    echo "[[$host]]"
+    echo "name = $host"
+    echo "displayname = $provider"
+    echo "host = $host"
+    echo "port = ${!port_var}"
     echo "timeout = 60"
-    echo "username = $(ini_quote "${USENET_USERNAME:-}")"
-    echo "password = $(ini_quote "${USENET_PASSWORD:-}")"
-    echo "connections = $USENET_CONNECTIONS"
+    echo "username = $(ini_quote "${!username_var:-}")"
+    echo "password = $(ini_quote "${!password_var:-}")"
+    echo "connections = ${!connections_var}"
     echo "ssl = 1"
     echo "ssl_verify = 2"
     echo "enable = 1"
@@ -73,4 +85,4 @@ if [[ -n "${USENET_HOST:-}" ]]; then
     echo "retention = 0"
     echo "priority = 0"
   } >>"$ini"
-fi
+done

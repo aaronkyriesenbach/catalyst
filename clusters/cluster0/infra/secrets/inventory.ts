@@ -32,10 +32,11 @@ export const cloudflaredTunnelCredentials: SecretId = {
 
 export const suppliedSecrets: readonly SecretId[] = [
   { namespace: "apprise", name: "pushover-credentials" },
+  { namespace: "arr", name: "eweka-credentials" },
   { namespace: "arr", name: "jellyfin-credentials" },
+  { namespace: "arr", name: "newshosting-credentials" },
   { namespace: "arr", name: "nzbgeek-credentials" },
   { namespace: "arr", name: "nzblife-credentials" },
-  { namespace: "arr", name: "usenet-credentials" },
   { namespace: "arr", name: "vpn-credentials" },
   { namespace: "authentik", name: "authentik-secret-key" },
   { namespace: "jellyfin", name: "jellarr-credentials" },
