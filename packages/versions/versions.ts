@@ -193,7 +193,7 @@ export const images = {
   },
   zot: {
     name: "ghcr.io/project-zot/zot",
-    tag: "v2.1.23",
+    tag: "v2.1.24",
     mirrored: false,
   },
   dispatcharr: {
