@@ -42,8 +42,8 @@ const base: WorkloadApp = {
         name: "main",
         image: image("holyarrs"),
         resources: {
-          requests: { cpu: "50m", memory: "192Mi" },
-          limits: { memory: "768Mi" },
+          requests: { cpu: "50m", memory: "1Gi" },
+          limits: { memory: "2Gi" },
         },
         ports: [{ name: "http", containerPort: port }],
         env: [
