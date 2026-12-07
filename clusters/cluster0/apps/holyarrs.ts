@@ -106,7 +106,7 @@ export default applyModifiers(
       {
         name: "config",
         mountPath: "/config",
-        storageRequest: "5Gi",
+        storageRequest: "20Gi",
         backup: true,
       },
     ],
