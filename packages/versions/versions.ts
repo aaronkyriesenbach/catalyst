@@ -43,7 +43,7 @@ export const images = {
   },
   holyarrs: {
     name: "docker.io/holyarrs/holyarrs",
-    tag: "1.3.11",
+    tag: "1.3.12",
     mirrored: true,
   },
   transmission: {
