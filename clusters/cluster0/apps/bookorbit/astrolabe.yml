@@ -57,7 +57,7 @@ oidcProviders:
       defaultPermissionNames: []
 
 libraries:
-  - name: My LIbrary
+  - name: My Library
     icon: Library
     folders:
       - /books
@@ -118,9 +118,9 @@ bookRequests:
     destinations:
       ebook:
         libraryId:
-          ref: "library:My LIbrary"
+          ref: "library:My Library"
         folderId:
-          ref: "libraryFolder:My LIbrary:/books"
+          ref: "libraryFolder:My Library:/books"
     profiles:
       ebook:
         - id: cffb91ad-138e-438c-85d9-9693564e06df
