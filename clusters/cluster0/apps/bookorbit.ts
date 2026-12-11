@@ -10,6 +10,11 @@ import type { WorkloadApp } from "@catalyst/core/types";
 import { buildGeneratedSecret } from "@catalyst/k8s/secrets";
 import { httpCheck, readiness, startup } from "@catalyst/k8s/probes";
 import { image } from "@catalyst/versions/images";
+import {
+  astrolabeContainer,
+  astrolabeResources,
+  astrolabeVolumes,
+} from "./bookorbit/astrolabe";
 
 const name = "bookorbit";
 const port = 3000;
@@ -66,11 +71,14 @@ const base: WorkloadApp = {
         readinessProbe: readiness(httpCheck("/api/v1/health", port)),
         startupProbe: startup(httpCheck("/api/v1/health", port), 180),
       },
+      astrolabeContainer,
     ],
+    volumes: astrolabeVolumes,
   },
   webPort: port,
   externallyAccessible: true,
   extraResources: [
+    ...astrolabeResources,
     ...buildGeneratedSecret(secretsName, [
       { key: "jwt-secret", length: 64, alphanumeric: true },
       { key: "setup-bootstrap-token", length: 32, alphanumeric: true },
