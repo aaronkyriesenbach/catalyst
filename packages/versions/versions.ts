@@ -46,6 +46,11 @@ export const images = {
     tag: "1.3.22",
     mirrored: true,
   },
+  arrconcile: {
+    name: "ghcr.io/aaronkyriesenbach/arrconcile",
+    tag: "1.0.0",
+    mirrored: true,
+  },
   transmission: {
     name: "docker.io/haugene/transmission-openvpn",
     tag: "5.5.2",

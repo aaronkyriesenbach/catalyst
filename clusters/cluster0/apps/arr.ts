@@ -14,8 +14,14 @@ import type {
   StaticApp,
 } from "@catalyst/core/types";
 import { buildRoute } from "@catalyst/k8s/route";
+import { buildNamespaceSecretReader } from "@catalyst/k8s/cross-namespace";
 import { configarrResources } from "./arr/configarr";
-import { arrNamespace, buildMediaVolume, mediaClaim } from "./arr/common";
+import {
+  arrNamespace,
+  buildMediaVolume,
+  mediaClaim,
+  sabnzbdApiKeySecret,
+} from "./arr/common";
 import {
   flaresolverrName,
   flaresolverrPort,
@@ -121,6 +127,11 @@ const resources: ResourceLike[] = [
   ...flaresolverrResources,
   ...torrentResources,
   ...configarrResources,
+  ...buildNamespaceSecretReader({
+    sourceNamespace: arrNamespace,
+    secretNames: [sabnzbdApiKeySecret.name],
+    consumerNamespaces: ["holyarrs"],
+  }),
   ...routes,
 ];
 

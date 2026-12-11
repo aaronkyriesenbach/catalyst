@@ -23,6 +23,7 @@ import {
   podCidr,
   podSecurityContext,
   restrictedContainer,
+  sabnzbdApiKeySecret,
   timezone,
   tmpMount,
   tmpVolume,
@@ -34,7 +35,7 @@ export const sabnzbdCategories = ["radarr", "sonarr", "lidarr"] as const;
 
 const pvcName = `${sabnzbdName}-config`;
 const initScriptName = `${sabnzbdName}-init`;
-const apiKeySecret = `${sabnzbdName}-api-key`;
+const apiKeySecret = sabnzbdApiKeySecret.name;
 const nzbKeySecret = `${sabnzbdName}-nzb-key`;
 
 const usenetProviders = [
@@ -48,8 +49,6 @@ const providerSecret = (provider: UsenetProvider) =>
   `${provider.name}-credentials`;
 const providerEnvPrefix = (provider: UsenetProvider) =>
   provider.name.toUpperCase();
-
-export const sabnzbdApiKeySecret = { name: apiKeySecret, key: "api-key" };
 
 const initScript = buildFileConfigMap(initScriptName, {
   "sabnzbd-init.sh": await readFile("./sabnzbd-init.sh", import.meta.url),
