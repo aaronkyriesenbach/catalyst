@@ -337,7 +337,7 @@ export const helmCharts = {
     kind: "repo",
     repo: "https://charts.goauthentik.io",
     chart: "authentik",
-    version: "2026.8.7",
+    version: "2026.11.0",
   },
   victoriaMetricsK8sStack: {
     kind: "repo",
