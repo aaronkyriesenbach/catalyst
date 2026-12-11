@@ -192,6 +192,7 @@ const base: WorkloadApp = {
     ],
   },
   webPort: port,
+  status: { failureThreshold: 10 },
   progressDeadlineSeconds: 600,
   extraResources,
 };

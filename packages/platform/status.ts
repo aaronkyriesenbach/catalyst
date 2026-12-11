@@ -18,6 +18,7 @@ export type StatusTarget = {
   url: string;
   conditions: readonly string[];
   interval?: string;
+  failureThreshold?: number;
   insecure?: boolean;
   ignoreRedirect?: boolean;
   dnsResolver?: string;
@@ -29,6 +30,7 @@ export type StatusDeclaration =
   | {
       group?: StatusGroup;
       title?: string;
+      failureThreshold?: number;
       targets?: readonly StatusTarget[];
     };
 
@@ -196,11 +198,15 @@ export function resolveStatusTargets(config: AppConfig): StatusTarget[] {
   }
 
   if (config.kind === "workload" && config.webPort !== undefined) {
+    const failureThreshold = declaration?.failureThreshold;
+
     return deriveWorkloadTargets(
       config,
       config.webPort,
       declaration?.title ?? titleCase(config.name),
       declaration?.group ?? StatusGroup.Apps,
+    ).map((target) =>
+      failureThreshold === undefined ? target : { ...target, failureThreshold },
     );
   }
 

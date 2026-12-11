@@ -36,7 +36,14 @@ function buildEndpoint(target: StatusTarget) {
     }),
     ...(Object.keys(client).length > 0 && { client }),
     ui: hiddenDetails,
-    alerts: [customAlert],
+    alerts: [
+      {
+        ...customAlert,
+        ...(target.failureThreshold !== undefined && {
+          "failure-threshold": target.failureThreshold,
+        }),
+      },
+    ],
   };
 }
 
