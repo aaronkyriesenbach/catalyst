@@ -9,6 +9,8 @@ import { buildNasPersistentVolumePair } from "@catalyst/k8s/storage";
 
 export const arrNamespace = "arr";
 
+export const sabnzbdApiKeySecret = { name: "sabnzbd-api-key", key: "api-key" };
+
 export const timezone = "America/New_York";
 export const nonRootId = 1000;
 // Pod CIDR of the cluster; qBittorrent and SABnzbd trust it because forward auth guards the route.

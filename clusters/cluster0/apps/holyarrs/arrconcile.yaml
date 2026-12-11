@@ -1,0 +1,1438 @@
+watch:
+  interval: 5m
+  poll: 5s
+pickRules:
+  - name: Any
+    kinds:
+      - movie
+    body:
+      steps:
+        - quality: cam
+          allowed: true
+        - quality: telesync
+          allowed: true
+        - quality: sd_dvd
+          allowed: true
+        - quality: sd_tv
+          allowed: true
+        - quality: 720p_tv
+          allowed: true
+        - quality: 720p_web
+          allowed: true
+        - quality: 720p_bluray
+          allowed: true
+        - quality: 1080p_tv
+          allowed: true
+        - quality: 1080p_web
+          allowed: true
+        - quality: 1080p_bluray
+          allowed: true
+        - quality: 1080p_remux
+          allowed: true
+        - quality: 2160p_web
+          allowed: true
+        - quality: 2160p_bluray
+          allowed: true
+        - quality: 2160p_remux
+          allowed: true
+      good_enough_at: cam
+      traits: []
+      must_have: []
+      never:
+        - sample
+        - executable
+        - password_protected
+      min_points: 0
+      good_enough_points: 0
+      size_limits: &radarrSizeLimits
+        1080p_bluray:
+          min: 53267660
+          max: 2097152000
+          preferred: 2096103424
+          per_minute: true
+        1080p_remux:
+          min: 106954752
+          max: 2097152000
+          preferred: 2096103424
+          per_minute: true
+        1080p_tv:
+          min: 35441868
+          max: 2097152000
+          preferred: 2096103424
+          per_minute: true
+        1080p_web:
+          min: 13107200
+          max: 2097152000
+          preferred: 2096103424
+          per_minute: true
+        2160p_bluray:
+          min: 106954752
+          max: 2097152000
+          preferred: 2096103424
+          per_minute: true
+        2160p_remux:
+          min: 196503142
+          max: 2097152000
+          preferred: 2096103424
+          per_minute: true
+        2160p_web:
+          min: 36175872
+          max: 2097152000
+          preferred: 2096103424
+          per_minute: true
+        720p_bluray:
+          min: 26948403
+          max: 2097152000
+          preferred: 2096103424
+          per_minute: true
+        720p_tv:
+          min: 17930649
+          max: 2097152000
+          preferred: 2096103424
+          per_minute: true
+        720p_web:
+          min: 13107200
+          max: 2097152000
+          preferred: 2096103424
+          per_minute: true
+        cam:
+          min: 0
+          max: 104857600
+          preferred: 99614720
+          per_minute: true
+        sd_dvd:
+          min: 0
+          max: 0
+          preferred: 99614720
+          per_minute: true
+        sd_tv:
+          min: 0
+          max: 0
+          preferred: 99614720
+          per_minute: true
+        telesync:
+          min: 0
+          max: 104857600
+          preferred: 99614720
+          per_minute: true
+      protocol:
+        prefer: either
+        wait_minutes_torrent: 0
+        wait_minutes_usenet: 0
+        skip_wait_at_good_enough: false
+      language:
+        wanted: []
+        original_ok: true
+      order: quality_then_points
+      upgrade_min_points: 1
+      proper_policy:
+        mode: take_any
+      synced:
+        from: import
+        app: radarr
+        profile_id: radarr:radarr.arr.svc.cluster.local:7878:1
+        name: Any
+        at: "2026-11-29T20:07:51Z"
+  - name: SD
+    kinds:
+      - movie
+    body:
+      steps:
+        - quality: cam
+          allowed: true
+        - quality: telesync
+          allowed: true
+        - quality: sd_dvd
+          allowed: true
+        - quality: sd_tv
+          allowed: true
+        - quality: 720p_tv
+          allowed: false
+        - quality: 720p_web
+          allowed: false
+        - quality: 720p_bluray
+          allowed: false
+        - quality: 1080p_tv
+          allowed: false
+        - quality: 1080p_web
+          allowed: false
+        - quality: 1080p_bluray
+          allowed: false
+        - quality: 1080p_remux
+          allowed: false
+        - quality: 2160p_web
+          allowed: false
+        - quality: 2160p_bluray
+          allowed: false
+        - quality: 2160p_remux
+          allowed: false
+      good_enough_at: cam
+      traits: []
+      must_have: []
+      never:
+        - sample
+        - executable
+        - password_protected
+        - disc_image
+      min_points: 0
+      good_enough_points: 0
+      size_limits: *radarrSizeLimits
+      protocol:
+        prefer: either
+        wait_minutes_torrent: 0
+        wait_minutes_usenet: 0
+        skip_wait_at_good_enough: false
+      language:
+        wanted: []
+        original_ok: true
+      order: quality_then_points
+      upgrade_min_points: 1
+      proper_policy:
+        mode: take_any
+      synced:
+        from: import
+        app: radarr
+        profile_id: radarr:radarr.arr.svc.cluster.local:7878:2
+        name: SD
+        at: "2026-11-29T20:07:51Z"
+  - name: HD-720p
+    kinds:
+      - movie
+    body:
+      steps:
+        - quality: cam
+          allowed: false
+        - quality: telesync
+          allowed: false
+        - quality: sd_tv
+          allowed: false
+        - quality: sd_dvd
+          allowed: false
+        - quality: 720p_tv
+          allowed: true
+        - quality: 720p_web
+          allowed: true
+        - quality: 720p_bluray
+          allowed: true
+        - quality: 1080p_tv
+          allowed: false
+        - quality: 1080p_web
+          allowed: false
+        - quality: 1080p_bluray
+          allowed: false
+        - quality: 1080p_remux
+          allowed: false
+        - quality: 2160p_web
+          allowed: false
+        - quality: 2160p_bluray
+          allowed: false
+        - quality: 2160p_remux
+          allowed: false
+      good_enough_at: 720p_tv
+      traits: []
+      must_have: []
+      never:
+        - sample
+        - executable
+        - password_protected
+        - disc_image
+        - cam
+        - telesync
+      min_points: 0
+      good_enough_points: 0
+      size_limits: *radarrSizeLimits
+      protocol:
+        prefer: either
+        wait_minutes_torrent: 0
+        wait_minutes_usenet: 0
+        skip_wait_at_good_enough: false
+      language:
+        wanted: []
+        original_ok: true
+      order: quality_then_points
+      upgrade_min_points: 1
+      proper_policy:
+        mode: take_any
+      synced:
+        from: import
+        app: radarr
+        profile_id: radarr:radarr.arr.svc.cluster.local:7878:3
+        name: HD-720p
+        at: "2026-11-29T20:07:51Z"
+  - name: HD-1080p
+    kinds:
+      - movie
+    body:
+      steps:
+        - quality: cam
+          allowed: false
+        - quality: telesync
+          allowed: false
+        - quality: sd_tv
+          allowed: false
+        - quality: sd_dvd
+          allowed: false
+        - quality: 720p_tv
+          allowed: false
+        - quality: 720p_web
+          allowed: false
+        - quality: 720p_bluray
+          allowed: false
+        - quality: 1080p_tv
+          allowed: true
+        - quality: 1080p_web
+          allowed: true
+        - quality: 1080p_bluray
+          allowed: true
+        - quality: 1080p_remux
+          allowed: true
+        - quality: 2160p_web
+          allowed: false
+        - quality: 2160p_bluray
+          allowed: false
+        - quality: 2160p_remux
+          allowed: false
+      good_enough_at: 1080p_tv
+      traits: []
+      must_have: []
+      never:
+        - sample
+        - executable
+        - password_protected
+        - disc_image
+        - cam
+        - telesync
+      min_points: 0
+      good_enough_points: 0
+      size_limits: *radarrSizeLimits
+      protocol:
+        prefer: either
+        wait_minutes_torrent: 0
+        wait_minutes_usenet: 0
+        skip_wait_at_good_enough: false
+      language:
+        wanted: []
+        original_ok: true
+      order: quality_then_points
+      upgrade_min_points: 1
+      proper_policy:
+        mode: take_any
+      synced:
+        from: import
+        app: radarr
+        profile_id: radarr:radarr.arr.svc.cluster.local:7878:4
+        name: HD-1080p
+        at: "2026-11-29T20:07:51Z"
+  - name: Ultra-HD
+    kinds:
+      - movie
+    body:
+      steps:
+        - quality: cam
+          allowed: false
+        - quality: telesync
+          allowed: false
+        - quality: sd_tv
+          allowed: false
+        - quality: sd_dvd
+          allowed: false
+        - quality: 720p_tv
+          allowed: false
+        - quality: 720p_web
+          allowed: false
+        - quality: 720p_bluray
+          allowed: false
+        - quality: 1080p_tv
+          allowed: false
+        - quality: 1080p_web
+          allowed: false
+        - quality: 1080p_bluray
+          allowed: false
+        - quality: 1080p_remux
+          allowed: false
+        - quality: 2160p_web
+          allowed: true
+        - quality: 2160p_bluray
+          allowed: true
+        - quality: 2160p_remux
+          allowed: true
+      good_enough_at: 2160p_web
+      traits: []
+      must_have: []
+      never:
+        - sample
+        - executable
+        - password_protected
+        - disc_image
+        - cam
+        - telesync
+      min_points: 0
+      good_enough_points: 0
+      size_limits: *radarrSizeLimits
+      protocol:
+        prefer: either
+        wait_minutes_torrent: 0
+        wait_minutes_usenet: 0
+        skip_wait_at_good_enough: false
+      language:
+        wanted: []
+        original_ok: true
+      order: quality_then_points
+      upgrade_min_points: 1
+      proper_policy:
+        mode: take_any
+      synced:
+        from: import
+        app: radarr
+        profile_id: radarr:radarr.arr.svc.cluster.local:7878:5
+        name: Ultra-HD
+        at: "2026-11-29T20:07:51Z"
+  - name: HD - 720p/1080p
+    kinds:
+      - movie
+    body:
+      steps:
+        - quality: cam
+          allowed: false
+        - quality: telesync
+          allowed: false
+        - quality: sd_tv
+          allowed: false
+        - quality: sd_dvd
+          allowed: false
+        - quality: 720p_tv
+          allowed: true
+        - quality: 720p_web
+          allowed: true
+        - quality: 720p_bluray
+          allowed: true
+        - quality: 1080p_tv
+          allowed: true
+        - quality: 1080p_web
+          allowed: true
+        - quality: 1080p_bluray
+          allowed: true
+        - quality: 1080p_remux
+          allowed: true
+        - quality: 2160p_web
+          allowed: false
+        - quality: 2160p_bluray
+          allowed: false
+        - quality: 2160p_remux
+          allowed: false
+      good_enough_at: 720p_tv
+      traits: []
+      must_have: []
+      never:
+        - sample
+        - executable
+        - password_protected
+        - disc_image
+        - cam
+        - telesync
+      min_points: 0
+      good_enough_points: 0
+      size_limits: *radarrSizeLimits
+      protocol:
+        prefer: either
+        wait_minutes_torrent: 0
+        wait_minutes_usenet: 0
+        skip_wait_at_good_enough: false
+      language:
+        wanted: []
+        original_ok: true
+      order: quality_then_points
+      upgrade_min_points: 1
+      proper_policy:
+        mode: take_any
+      synced:
+        from: import
+        app: radarr
+        profile_id: radarr:radarr.arr.svc.cluster.local:7878:6
+        name: HD - 720p/1080p
+        at: "2026-11-29T20:07:51Z"
+  - name: Any (sonarr)
+    kinds:
+      - show
+    body:
+      steps:
+        - quality: cam
+          allowed: false
+        - quality: telesync
+          allowed: false
+        - quality: sd_tv
+          allowed: true
+        - quality: sd_dvd
+          allowed: true
+        - quality: 720p_tv
+          allowed: true
+        - quality: 1080p_tv
+          allowed: true
+        - quality: 720p_web
+          allowed: true
+        - quality: 720p_bluray
+          allowed: true
+        - quality: 1080p_web
+          allowed: true
+        - quality: 1080p_bluray
+          allowed: true
+        - quality: 1080p_remux
+          allowed: false
+        - quality: 2160p_web
+          allowed: false
+        - quality: 2160p_bluray
+          allowed: false
+        - quality: 2160p_remux
+          allowed: false
+      good_enough_at: sd_tv
+      traits: []
+      must_have: []
+      never:
+        - sample
+        - executable
+        - password_protected
+        - disc_image
+        - cam
+        - telesync
+      min_points: 0
+      good_enough_points: 0
+      size_limits: &sonarrSizeLimits
+        1080p_bluray:
+          min: 52848230
+          max: 1048576000
+          preferred: 1043333120
+          per_minute: true
+        1080p_remux:
+          min: 72456601
+          max: 1048576000
+          preferred: 1043333120
+          per_minute: true
+        1080p_tv:
+          min: 15728640
+          max: 1048576000
+          preferred: 1043333120
+          per_minute: true
+        1080p_web:
+          min: 15728640
+          max: 1048576000
+          preferred: 1043333120
+          per_minute: true
+        2160p_bluray:
+          min: 99195289
+          max: 1048576000
+          preferred: 1043333120
+          per_minute: true
+        2160p_remux:
+          min: 196503142
+          max: 1048576000
+          preferred: 1043333120
+          per_minute: true
+        2160p_web:
+          min: 26214400
+          max: 1048576000
+          preferred: 1043333120
+          per_minute: true
+        720p_bluray:
+          min: 17930649
+          max: 1048576000
+          preferred: 1043333120
+          per_minute: true
+        720p_tv:
+          min: 10485760
+          max: 1048576000
+          preferred: 1043333120
+          per_minute: true
+        720p_web:
+          min: 10485760
+          max: 1048576000
+          preferred: 1043333120
+          per_minute: true
+        sd_dvd:
+          min: 2097152
+          max: 104857600
+          preferred: 99614720
+          per_minute: true
+        sd_tv:
+          min: 2097152
+          max: 1099511627776
+          preferred: 99614720
+          per_minute: true
+      protocol:
+        prefer: either
+        wait_minutes_torrent: 0
+        wait_minutes_usenet: 0
+        skip_wait_at_good_enough: false
+      language:
+        wanted:
+          - ar
+          - cs
+          - da
+          - de
+          - el
+          - en
+          - es
+          - fi
+          - fr
+          - he
+          - hi
+          - hu
+          - it
+          - ja
+          - ko
+          - nl
+          - no
+          - pl
+          - pt
+          - ru
+          - sv
+          - th
+          - tr
+          - uk
+          - vi
+          - zh
+        original_ok: true
+      order: quality_then_points
+      upgrade_min_points: 1
+      proper_policy:
+        mode: take_any
+      synced:
+        from: import
+        app: sonarr
+        profile_id: sonarr:sonarr.arr.svc.cluster.local:8989:1
+        name: Any (sonarr)
+        at: "2026-11-29T20:07:51Z"
+  - name: SD (sonarr)
+    kinds:
+      - show
+    body:
+      steps:
+        - quality: cam
+          allowed: false
+        - quality: telesync
+          allowed: false
+        - quality: sd_tv
+          allowed: true
+        - quality: sd_dvd
+          allowed: true
+        - quality: 720p_tv
+          allowed: false
+        - quality: 720p_web
+          allowed: false
+        - quality: 720p_bluray
+          allowed: false
+        - quality: 1080p_tv
+          allowed: false
+        - quality: 1080p_web
+          allowed: false
+        - quality: 1080p_bluray
+          allowed: false
+        - quality: 1080p_remux
+          allowed: false
+        - quality: 2160p_web
+          allowed: false
+        - quality: 2160p_bluray
+          allowed: false
+        - quality: 2160p_remux
+          allowed: false
+      good_enough_at: sd_tv
+      traits: []
+      must_have: []
+      never:
+        - sample
+        - executable
+        - password_protected
+        - disc_image
+        - cam
+        - telesync
+      min_points: 0
+      good_enough_points: 0
+      size_limits: *sonarrSizeLimits
+      protocol:
+        prefer: either
+        wait_minutes_torrent: 0
+        wait_minutes_usenet: 0
+        skip_wait_at_good_enough: false
+      language:
+        wanted:
+          - ar
+          - cs
+          - da
+          - de
+          - el
+          - en
+          - es
+          - fi
+          - fr
+          - he
+          - hi
+          - hu
+          - it
+          - ja
+          - ko
+          - nl
+          - no
+          - pl
+          - pt
+          - ru
+          - sv
+          - th
+          - tr
+          - uk
+          - vi
+          - zh
+        original_ok: true
+      order: quality_then_points
+      upgrade_min_points: 1
+      proper_policy:
+        mode: take_any
+      synced:
+        from: import
+        app: sonarr
+        profile_id: sonarr:sonarr.arr.svc.cluster.local:8989:2
+        name: SD (sonarr)
+        at: "2026-11-29T20:07:51Z"
+  - name: HD-720p (sonarr)
+    kinds:
+      - show
+    body:
+      steps:
+        - quality: cam
+          allowed: false
+        - quality: telesync
+          allowed: false
+        - quality: sd_tv
+          allowed: false
+        - quality: sd_dvd
+          allowed: false
+        - quality: 720p_tv
+          allowed: true
+        - quality: 720p_web
+          allowed: true
+        - quality: 720p_bluray
+          allowed: true
+        - quality: 1080p_tv
+          allowed: false
+        - quality: 1080p_web
+          allowed: false
+        - quality: 1080p_bluray
+          allowed: false
+        - quality: 1080p_remux
+          allowed: false
+        - quality: 2160p_web
+          allowed: false
+        - quality: 2160p_bluray
+          allowed: false
+        - quality: 2160p_remux
+          allowed: false
+      good_enough_at: 720p_tv
+      traits: []
+      must_have: []
+      never:
+        - sample
+        - executable
+        - password_protected
+        - disc_image
+        - cam
+        - telesync
+      min_points: 0
+      good_enough_points: 0
+      size_limits: *sonarrSizeLimits
+      protocol:
+        prefer: either
+        wait_minutes_torrent: 0
+        wait_minutes_usenet: 0
+        skip_wait_at_good_enough: false
+      language:
+        wanted:
+          - ar
+          - cs
+          - da
+          - de
+          - el
+          - en
+          - es
+          - fi
+          - fr
+          - he
+          - hi
+          - hu
+          - it
+          - ja
+          - ko
+          - nl
+          - no
+          - pl
+          - pt
+          - ru
+          - sv
+          - th
+          - tr
+          - uk
+          - vi
+          - zh
+        original_ok: true
+      order: quality_then_points
+      upgrade_min_points: 1
+      proper_policy:
+        mode: take_any
+      synced:
+        from: import
+        app: sonarr
+        profile_id: sonarr:sonarr.arr.svc.cluster.local:8989:3
+        name: HD-720p (sonarr)
+        at: "2026-11-29T20:07:51Z"
+  - name: HD-1080p (sonarr)
+    kinds:
+      - show
+    body:
+      steps:
+        - quality: cam
+          allowed: false
+        - quality: telesync
+          allowed: false
+        - quality: sd_tv
+          allowed: false
+        - quality: sd_dvd
+          allowed: false
+        - quality: 720p_tv
+          allowed: false
+        - quality: 720p_web
+          allowed: false
+        - quality: 720p_bluray
+          allowed: false
+        - quality: 1080p_tv
+          allowed: true
+        - quality: 1080p_web
+          allowed: true
+        - quality: 1080p_bluray
+          allowed: true
+        - quality: 1080p_remux
+          allowed: false
+        - quality: 2160p_web
+          allowed: false
+        - quality: 2160p_bluray
+          allowed: false
+        - quality: 2160p_remux
+          allowed: false
+      good_enough_at: 1080p_tv
+      traits: []
+      must_have: []
+      never:
+        - sample
+        - executable
+        - password_protected
+        - disc_image
+        - cam
+        - telesync
+      min_points: 0
+      good_enough_points: 0
+      size_limits: *sonarrSizeLimits
+      protocol:
+        prefer: either
+        wait_minutes_torrent: 0
+        wait_minutes_usenet: 0
+        skip_wait_at_good_enough: false
+      language:
+        wanted:
+          - ar
+          - cs
+          - da
+          - de
+          - el
+          - en
+          - es
+          - fi
+          - fr
+          - he
+          - hi
+          - hu
+          - it
+          - ja
+          - ko
+          - nl
+          - no
+          - pl
+          - pt
+          - ru
+          - sv
+          - th
+          - tr
+          - uk
+          - vi
+          - zh
+        original_ok: true
+      order: quality_then_points
+      upgrade_min_points: 1
+      proper_policy:
+        mode: take_any
+      synced:
+        from: import
+        app: sonarr
+        profile_id: sonarr:sonarr.arr.svc.cluster.local:8989:4
+        name: HD-1080p (sonarr)
+        at: "2026-11-29T20:07:51Z"
+  - name: Ultra-HD (sonarr)
+    kinds:
+      - show
+    body:
+      steps:
+        - quality: cam
+          allowed: false
+        - quality: telesync
+          allowed: false
+        - quality: sd_tv
+          allowed: false
+        - quality: sd_dvd
+          allowed: false
+        - quality: 720p_tv
+          allowed: false
+        - quality: 720p_web
+          allowed: false
+        - quality: 720p_bluray
+          allowed: false
+        - quality: 1080p_tv
+          allowed: false
+        - quality: 1080p_web
+          allowed: false
+        - quality: 1080p_bluray
+          allowed: false
+        - quality: 1080p_remux
+          allowed: false
+        - quality: 2160p_web
+          allowed: true
+        - quality: 2160p_bluray
+          allowed: true
+        - quality: 2160p_remux
+          allowed: false
+      good_enough_at: 2160p_web
+      traits: []
+      must_have: []
+      never:
+        - sample
+        - executable
+        - password_protected
+        - disc_image
+        - cam
+        - telesync
+      min_points: 0
+      good_enough_points: 0
+      size_limits: *sonarrSizeLimits
+      protocol:
+        prefer: either
+        wait_minutes_torrent: 0
+        wait_minutes_usenet: 0
+        skip_wait_at_good_enough: false
+      language:
+        wanted:
+          - ar
+          - cs
+          - da
+          - de
+          - el
+          - en
+          - es
+          - fi
+          - fr
+          - he
+          - hi
+          - hu
+          - it
+          - ja
+          - ko
+          - nl
+          - no
+          - pl
+          - pt
+          - ru
+          - sv
+          - th
+          - tr
+          - uk
+          - vi
+          - zh
+        original_ok: true
+      order: quality_then_points
+      upgrade_min_points: 1
+      proper_policy:
+        mode: take_any
+      synced:
+        from: import
+        app: sonarr
+        profile_id: sonarr:sonarr.arr.svc.cluster.local:8989:5
+        name: Ultra-HD (sonarr)
+        at: "2026-11-29T20:07:51Z"
+  - name: HD - 720p/1080p (sonarr)
+    kinds:
+      - show
+    body:
+      steps:
+        - quality: cam
+          allowed: false
+        - quality: telesync
+          allowed: false
+        - quality: sd_tv
+          allowed: false
+        - quality: sd_dvd
+          allowed: false
+        - quality: 720p_tv
+          allowed: true
+        - quality: 1080p_tv
+          allowed: true
+        - quality: 720p_web
+          allowed: true
+        - quality: 720p_bluray
+          allowed: true
+        - quality: 1080p_web
+          allowed: true
+        - quality: 1080p_bluray
+          allowed: true
+        - quality: 1080p_remux
+          allowed: false
+        - quality: 2160p_web
+          allowed: false
+        - quality: 2160p_bluray
+          allowed: false
+        - quality: 2160p_remux
+          allowed: false
+      good_enough_at: 720p_tv
+      traits: []
+      must_have: []
+      never:
+        - sample
+        - executable
+        - password_protected
+        - disc_image
+        - cam
+        - telesync
+      min_points: 0
+      good_enough_points: 0
+      size_limits: *sonarrSizeLimits
+      protocol:
+        prefer: either
+        wait_minutes_torrent: 0
+        wait_minutes_usenet: 0
+        skip_wait_at_good_enough: false
+      language:
+        wanted:
+          - ar
+          - cs
+          - da
+          - de
+          - el
+          - en
+          - es
+          - fi
+          - fr
+          - he
+          - hi
+          - hu
+          - it
+          - ja
+          - ko
+          - nl
+          - no
+          - pl
+          - pt
+          - ru
+          - sv
+          - th
+          - tr
+          - uk
+          - vi
+          - zh
+        original_ok: true
+      order: quality_then_points
+      upgrade_min_points: 1
+      proper_policy:
+        mode: take_any
+      synced:
+        from: import
+        app: sonarr
+        profile_id: sonarr:sonarr.arr.svc.cluster.local:8989:6
+        name: HD - 720p/1080p (sonarr)
+        at: "2026-11-29T20:07:51Z"
+libraryFolders:
+  - path: /data/movies
+    kind: movie
+    label: movies
+    copies_expected: false
+    new_title_tags: []
+    only_tagged_sources: false
+    new_title_audio: []
+    look_only: false
+    flat: false
+  - path: /data/tv
+    kind: show
+    label: tv
+    copies_expected: false
+    new_title_tags: []
+    only_tagged_sources: false
+    new_title_audio: []
+    look_only: false
+    flat: false
+  - path: /data/music
+    kind: music
+    label: music
+    copies_expected: false
+    new_title_tags: []
+    only_tagged_sources: false
+    new_title_audio: []
+    look_only: false
+    flat: false
+downloaders:
+  - name: SABnzbd
+    kind: sabnzbd
+    url: http://sabnzbd.arr.svc.cluster.local:8080
+    username: ""
+    secret: ${file:/run/secrets/sabnzbd/api-key}
+    category: radarr
+    category_movies: radarr
+    category_shows: sonarr
+    category_music: lidarr
+    priority: 1
+    path_map:
+      - theirs: /data/downloads/usenet/complete
+        ours: /data/downloads/usenet/complete
+    allow_local_network: true
+    writable: true
+    clear_finished: true
+    after_seeding:
+      remove: false
+      ratio: null
+      minutes: null
+      delete_files: false
+    category_after_import: ""
+    after_import_per_type: false
+    category_after_import_movies: ""
+    category_after_import_shows: ""
+    category_after_import_music: ""
+    category_after_replace: ""
+    own_only: false
+    tags: []
+sources:
+  - name: NZB.life
+    protocol: usenet
+    format: newznab
+    url: https://api.nzb.life/api
+    api_key: ${env:NZBLIFE_API_KEY}
+    use_for:
+      feed: true
+      auto_search: true
+      hand_search: true
+    kinds:
+      - movie
+      - tv
+      - music
+    categories:
+      movie:
+        - 2000
+        - 2010
+        - 2040
+        - 2020
+        - 2030
+        - 2045
+      tv:
+        - 5000
+        - 5020
+        - 5040
+        - 5050
+        - 5030
+        - 5045
+    min_seeders: 0
+    limits:
+      window_seconds: 3600
+      timeout_ms: 30000
+    priority: 25
+    state: enabled
+    allow_local_network: false
+    proxy: ""
+    proxy_allow_local_network: false
+    tags: []
+    multi_languages: []
+    no_language_languages: []
+    downloader_id: 0
+  - name: NZBgeek
+    protocol: usenet
+    format: newznab
+    url: https://api.nzbgeek.info
+    api_key: ${env:NZBGEEK_API_KEY}
+    use_for:
+      feed: true
+      auto_search: true
+      hand_search: true
+    kinds:
+      - movie
+      - tv
+    categories:
+      movie:
+        - 2000
+        - 2010
+        - 2020
+        - 2030
+        - 2040
+        - 2045
+        - 2050
+        - 2060
+      tv:
+        - 5000
+        - 5020
+        - 5030
+        - 5040
+        - 5045
+        - 5050
+    min_seeders: 0
+    limits:
+      window_seconds: 3600
+      timeout_ms: 30000
+    priority: 25
+    state: enabled
+    allow_local_network: false
+    proxy: ""
+    proxy_allow_local_network: false
+    tags: []
+    multi_languages: []
+    no_language_languages: []
+    downloader_id: 0
+naming:
+  file_pattern: "{title} ({year}) {quality}"
+  folder_pattern: "{title} ({year})"
+  colon: smart
+  illegal: replace
+  rename_on_import: true
+  group_by_genre: false
+  group_by_letter: false
+  show_group_by_letter: false
+  show_rename_on_import: true
+  show_colon: smart
+  show_illegal: replace
+  music_rename_on_import: true
+  music_colon: smart
+  music_illegal: replace
+  show_folder_pattern: "{title} ({year})"
+  season_folders: true
+  season_folder_pattern: Season {season}
+  specials_folder: Specials
+  episode_pattern: "{title} - {episode} - {episode_title}"
+  daily_pattern: "{title} - {air_date} - {episode_title} {quality}"
+  anime_pattern: "{title} - {episode} - {absolute} - {episode_title} {quality}"
+  multi_episode_style: range
+  air_date_style: dash
+  absolute_digits: 3
+  adopt_scan_limit: 5000
+  music_adopt_scan_limit: 50
+  artist_folder_pattern: "{artist}"
+  album_folder_pattern: "{album} ({year})"
+  track_pattern: "{track} - {track_title}"
+  multi_disc_track_pattern: "{disc}-{track} - {track_title}"
+  disc_folders: false
+  disc_folder_pattern: Disc {disc}
+  music_read_tags: true
+  title_language: ""
+search:
+  feed_check_minutes: 15
+  missing_search_count: 20
+  missing_search_better: false
+  try_next_downloader: true
+  missing_search_shows: true
+  season_pack_upgrade: all
+  season_pack_prefer: rank
+  multi_season_packs: false
+  missing_search_music: true
+  music_discography_packs: false
+  album_track_tolerance: 0
+  album_extra_files: 0
+  artist_search_cap: 200
+  refuse_early_releases: true
+  early_release_grace_hours: 24
+  refuse_tiny_releases: true
+  import_min_video_mb: 0
+  import_min_track_kb: 0
+  import_size_floors: true
+  hold_unknown_releases: false
+  episode_default_minutes: 20
+shows:
+  season_choice: all
+  new_seasons: all
+  episode_order: aired
+  details_source: tmdb
+  keep_specials: false
+  episode_wait_minutes: 0
+music:
+  album_choice: all
+  new_albums: all
+  album_types:
+    - album
+    - ep
+  secondary_types:
+    - studio
+  release_statuses:
+    - official
+  pressing_rule: common
+  musicbrainz_url: ""
+  cache_hours: 24
+  musicbrainz_allow_local_network: false
+releaseGate:
+  release_gate: released
+  gate_delay_days: 0
+  bulk_search_respects_gate: true
+titleDefaults:
+  movie:
+    library_folder_id: 0
+    pick_rules_id: 0
+    keep_up_to_date: true
+    search_on_add: true
+  show:
+    library_folder_id: 0
+    pick_rules_id: 0
+    keep_up_to_date: true
+    search_on_add: true
+files:
+  holding_days: 7
+  min_free_mb: 100
+  skip_free_space_check: false
+  unkeep_deleted_movies: false
+  unkeep_deleted_episodes: false
+  id_files: "off"
+sideFiles:
+  on: false
+  types:
+    - srt
+subtitles:
+  languages: []
+  pass_mark_movie: 70
+  pass_mark_episode: 90
+  use_built_in: true
+  ignore_picture_tracks: false
+  hi_suffix: hi
+  search_hours: 6
+  better: true
+  better_hours: 12
+  better_days: 7
+  batch: 100
+  adaptive: true
+  sync_from_fps: 25
+  sync_to_fps: 23.976
+  sync_step_ms: 500
+  clean:
+    "*":
+      ads: true
+      hi: false
+      tags: false
+      emoji: false
+      ocr: false
+      caps: false
+      spacing: false
+      overlap: false
+proxy:
+  type: ""
+  host: ""
+  port: 0
+  username: ""
+  password: ""
+  bypass: ""
+  bypass_local: true
+healthSettings:
+  every_minutes: 5
+  flap_guard: 2
+  low_space_mb: 1024
+  update_check_url: ""
+  update_check_local: false
+  update_prerelease: false
+  update_check_every_days: 1
+alertSettings:
+  pack_alerts: one
+  each_limit: 25
+asks:
+  movies_per_week: 10
+  shows_per_week: 10
+  music_per_week: 10
+  library_folder_id: 0
+  pick_rules_id: 0
+  search_on_approve: true
+  show_library_folder_id: 0
+  show_pick_rules_id: 0
+  music_library_folder_id: 0
+  music_pick_rules_id: 0
+  four_k_library_folder_id: 0
+  four_k_pick_rules_id: 0
+  show_four_k_library_folder_id: 0
+  show_four_k_pick_rules_id: 0
+  anime_library_folder_id: 0
+  show_anime_library_folder_id: 0
+  plex_watchlists: false
+  plex_watchlists_everyone: false
+  plex_watchlist_add: false
+  plex_friends: false
+  owner_auto_approve: true
+  qualities:
+    movie:
+      - id: standard
+        name: ""
+        label: ""
+        hidden: false
+        pick_rules_id: 0
+        library_folder_id: 0
+        extra: false
+        ready: true
+        folder_id: 0
+        own_copy: false
+      - id: 4k
+        name: ""
+        label: ""
+        hidden: false
+        pick_rules_id: 2
+        library_folder_id: 0
+        extra: true
+        ready: true
+        folder_id: 0
+        own_copy: false
+    show:
+      - id: standard
+        name: ""
+        label: ""
+        hidden: false
+        pick_rules_id: 0
+        library_folder_id: 0
+        extra: false
+        ready: true
+        folder_id: 0
+        own_copy: false
+      - id: 4k
+        name: ""
+        label: ""
+        hidden: false
+        pick_rules_id: 2
+        library_folder_id: 0
+        extra: true
+        ready: true
+        folder_id: 0
+        own_copy: false
+  pick_many: false
+  streaming_region: ""
+  streaming_services: []
+  skip_on_services: false
+downloaderSettings:
+  stalled_after_hours: 6
+  stalled_act_hours: 24
+  remove_failed: true
+  fail_dangerous: true
+  replace_vanished: true
+  grab_spacing_seconds: 2
+  try_next_downloader: true
+  remove_delete_files: true
+  remove_turn_down: false
+  remove_search_again: true
+  downloads_sync: "on"
+  downloads_sab_outside: true
+  downloads_auto_add: false
+  dead_metadata_minutes: 0
+  crawl_kbps: 0
+  crawl_hours: 0
+ui:
+  autoplay_trailers: true
+  signin_library_art: false
+  artwork_cache_gb: 5
+  history_routine_days: 30
+  history_other_days: 0
+  count_install: true
+  log_level: info

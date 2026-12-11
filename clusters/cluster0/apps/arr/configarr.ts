@@ -4,10 +4,14 @@ import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { image } from "@catalyst/versions/images";
 import { readFile } from "@catalyst/core/files";
-import { arrNamespace, restrictedContainer, timezone } from "./common";
+import {
+  arrNamespace,
+  restrictedContainer,
+  sabnzbdApiKeySecret,
+  timezone,
+} from "./common";
 import { buildConfigarrYaml, configarrEnvNames } from "./configarr.config";
 import { API_KEY_SECRET_KEY, apiKeySecretName } from "./servarr";
-import { sabnzbdApiKeySecret } from "./sabnzbd";
 
 const name = "configarr";
 const configMapName = `${name}-config`;

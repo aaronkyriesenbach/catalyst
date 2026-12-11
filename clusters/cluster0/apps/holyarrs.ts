@@ -8,11 +8,21 @@ import { cluster } from "@catalyst/core/cluster";
 import type { WorkloadApp } from "@catalyst/core/types";
 import { oidcCredentialsSecretName } from "@catalyst/platform/auth";
 import { appHostname } from "@catalyst/platform/hostnames";
-import { httpCheck, readiness, startup } from "@catalyst/k8s/probes";
+import { readFile } from "@catalyst/core/files";
+import { buildNamespaceExternalSecret } from "@catalyst/k8s/cross-namespace";
+import {
+  awsRemoteKey,
+  buildAwsExternalSecret,
+  buildGeneratedSecret,
+} from "@catalyst/k8s/secrets";
+import { buildFileConfigMap } from "@catalyst/k8s/workload";
+import { execCheck, httpCheck, readiness, startup } from "@catalyst/k8s/probes";
 import { image } from "@catalyst/versions/images";
 import {
+  arrNamespace,
   mediaMountPath,
   restrictedContainer,
+  sabnzbdApiKeySecret,
   timezone,
   tmpMount,
   tmpVolume,
@@ -26,10 +36,58 @@ const oidcCredentials = oidcCredentialsSecretName(name);
 const oidcSecretDir = "/oidc";
 const oidcSecretFile = "client_secret";
 
+const apiKeySecret = `${name}-api-key`;
+const apiKeyDir = "/run/secrets/holyarrs";
+const apiKeyFile = `${apiKeyDir}/api-key`;
+const sabnzbdSecret = `${name}-sabnzbd`;
+const sabnzbdSecretDir = "/run/secrets/sabnzbd";
+const configName = `${name}-arrconcile`;
+const configDir = "/etc/arrconcile";
+const healthAddr = "127.0.0.1:8080";
+
+const indexers = [
+  { env: "NZBGEEK_API_KEY", secret: "nzbgeek-credentials" },
+  { env: "NZBLIFE_API_KEY", secret: "nzblife-credentials" },
+] as const;
+
 const oidcEnvFromSecret = (envName: string, key: string) => ({
   name: envName,
   valueFrom: { secretKeyRef: { name: oidcCredentials, key } },
 });
+
+const apiKeyMount = { name: "api-key", mountPath: apiKeyDir, readOnly: true };
+
+const arrconcileConfig = buildFileConfigMap(configName, {
+  "config.yaml": await readFile("./holyarrs/arrconcile.yaml", import.meta.url),
+});
+
+const extraResources = [
+  arrconcileConfig,
+  ...buildGeneratedSecret(
+    apiKeySecret,
+    [{ key: "raw", length: 32, encoding: "base64url" }],
+    {
+      template: {
+        engineVersion: "v2",
+        data: { "api-key": 'hak_{{ .raw | trimSuffix "=" }}' },
+      },
+    },
+  ),
+  buildNamespaceExternalSecret(
+    sabnzbdSecret,
+    { namespace: arrNamespace, secretName: sabnzbdApiKeySecret.name },
+    [{ property: sabnzbdApiKeySecret.key, secretKey: "api-key" }],
+  ),
+  ...indexers.map(({ secret }) =>
+    buildAwsExternalSecret(secret, [
+      {
+        remoteKey: awsRemoteKey(arrNamespace, secret),
+        property: "api-key",
+        secretKey: "api-key",
+      },
+    ]),
+  ),
+];
 
 const base: WorkloadApp = {
   kind: "workload",
@@ -69,6 +127,8 @@ const base: WorkloadApp = {
           },
           { name: "HOLYARRS_OIDC_ALLOW_JOIN", value: "true" },
           { name: "HOLYARRS_OIDC_ALLOW_LOCAL_NETWORK", value: "true" },
+          { name: "HOLYARRS_API_KEY_FILE", value: apiKeyFile },
+          { name: "HOLYARRS_API_KEY_SCOPES", value: "all" },
         ],
         livenessProbe: {
           ...httpCheck("/ping", port),
@@ -81,6 +141,40 @@ const base: WorkloadApp = {
         volumeMounts: [
           tmpMount,
           { name: "oidc", mountPath: oidcSecretDir, readOnly: true },
+          apiKeyMount,
+        ],
+      },
+      {
+        name: "arrconcile",
+        image: image("arrconcile"),
+        args: ["watch"],
+        resources: {
+          requests: { cpu: "10m", memory: "16Mi" },
+          limits: { memory: "64Mi" },
+        },
+        env: [
+          { name: "HOLYARRS_URL", value: `http://127.0.0.1:${port}` },
+          { name: "HOLYARRS_API_KEY_FILE", value: apiKeyFile },
+          {
+            name: "ARRCONCILE_CONFIG",
+            value: `${configDir}/config.yaml`,
+          },
+          { name: "GOMEMLIMIT", value: "48MiB" },
+          ...indexers.map(({ env, secret }) => ({
+            name: env,
+            valueFrom: { secretKeyRef: { name: secret, key: "api-key" } },
+          })),
+        ],
+        livenessProbe: {
+          ...execCheck("/arrconcile", "healthcheck", "-addr", healthAddr),
+          periodSeconds: 30,
+          timeoutSeconds: 5,
+        },
+        securityContext: restrictedContainer({ readOnlyRootFilesystem: true }),
+        volumeMounts: [
+          { name: "arrconcile-config", mountPath: configDir, readOnly: true },
+          apiKeyMount,
+          { name: "sabnzbd", mountPath: sabnzbdSecretDir, readOnly: true },
         ],
       },
     ],
@@ -93,10 +187,14 @@ const base: WorkloadApp = {
           items: [{ key: "client_secret", path: oidcSecretFile }],
         },
       },
+      { name: "api-key", secret: { secretName: apiKeySecret } },
+      { name: "sabnzbd", secret: { secretName: sabnzbdSecret } },
+      { name: "arrconcile-config", configMap: { name: configName } },
     ],
   },
   webPort: port,
   progressDeadlineSeconds: 600,
+  extraResources,
 };
 
 export default applyModifiers(
