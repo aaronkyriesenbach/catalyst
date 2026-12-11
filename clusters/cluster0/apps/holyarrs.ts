@@ -63,16 +63,15 @@ const arrconcileConfig = buildFileConfigMap(configName, {
 
 const extraResources = [
   arrconcileConfig,
-  ...buildGeneratedSecret(
-    apiKeySecret,
-    [{ key: "raw", length: 32, encoding: "base64url" }],
-    {
-      template: {
-        engineVersion: "v2",
-        data: { "api-key": 'hak_{{ .raw | trimSuffix "=" }}' },
+  ...buildGeneratedSecret(apiKeySecret, [{ key: "unused", length: 8 }], {
+    template: {
+      engineVersion: "v2",
+      data: {
+        "api-key":
+          'hak_{{ randBytes 32 | replace "+" "-" | replace "/" "_" | trimSuffix "=" }}',
       },
     },
-  ),
+  }),
   buildNamespaceExternalSecret(
     sabnzbdSecret,
     { namespace: arrNamespace, secretName: sabnzbdApiKeySecret.name },
