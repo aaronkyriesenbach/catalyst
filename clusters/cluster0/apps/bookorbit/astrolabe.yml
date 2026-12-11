@@ -1,0 +1,167 @@
+server:
+  url: http://127.0.0.1:3000
+  setupToken:
+    env: SETUP_BOOTSTRAP_TOKEN
+  admin:
+    username: admin
+    name: admin
+    email: admin@lab53.net
+    password:
+      env: BOOKORBIT_ADMIN_PASSWORD
+
+astrolabe:
+  prune: false
+  interval: 5m
+
+settings:
+  general:
+    allow_registration: false
+    opds_enabled: true
+    update_check_enabled: true
+    max_upload_size_mb: 4096
+    audit_retention_days: 90
+    authors_provider_audnexus_enabled: true
+  uploadFilePattern:
+    "<{authors:first}|Unknown Author>/<{series}/><{seriesIndex}. >\
+    <{title}|{originalFilename}>< ({year})>"
+  uploadFilePatternFolder:
+    "<{authors:first}|Unknown Author>/<{series}/><{seriesIndex}. >\
+    <{title}|{originalFilename}>< ({year})>/<{seriesIndex}. >\
+    <{title}|{originalFilename}>< ({year})>"
+  downloadFilePattern: "{originalFilename}"
+  crossPlatformPathSanitization: true
+  invitationLifetimeMinutes: 15
+  startingPermissions: []
+  defaultLibraryAccess: []
+  apiKeys:
+    enabled: true
+    maxLifetimeDays: null
+
+oidcProviders:
+  - slug: authentik
+    displayName: Authentik
+    enabled: true
+    issuerUri: https://auth.lab53.net/application/o/bookorbit/
+    clientId: bookorbit
+    clientSecret:
+      env: OIDC_CLIENT_SECRET
+    scopes: openid profile email
+    claimMapping:
+      name: name
+      email: email
+      groups: groups
+      username: preferred_username
+    autoProvision:
+      enabled: true
+      allowLocalLinking: false
+      defaultPermissionNames: []
+
+libraries:
+  - name: My LIbrary
+    icon: Library
+    folders:
+      - /books
+    watch: true
+    autoScanCronExpression: "0 0 * * *"
+    metadataPrecedence:
+      - embedded
+      - opfFile
+      - regex
+    formatPriority:
+      - epub
+      - epub:readalong
+      - kepub
+      - pdf
+      - cbz
+      - cbr
+      - cb7
+      - mobi
+      - azw3
+      - azw
+      - fb2
+      - djvu
+      - m4b
+      - mp3
+      - m4a
+      - opus
+      - ogg
+      - flac
+    fileWriteEnabled: true
+    fileWriteAllFiles: true
+    fileWriteCbxEnabled: true
+    fileWriteFb2Enabled: true
+    fileWriteKindleEnabled: true
+    fileWriteReadAlongEnabled: true
+    fileRenameEnabled: true
+
+metadata:
+  providers: {}
+  global: {}
+  scoreWeights: {}
+
+autoFetch:
+  global: {}
+
+libraryDock:
+  settings: {}
+
+ai:
+  connections: []
+  slots: {}
+  budget: {}
+  features: {}
+
+bookRequests:
+  automation:
+    autoGrabEnabled: true
+    importFormats: preferred
+    destinations:
+      ebook:
+        libraryId:
+          ref: "library:My LIbrary"
+        folderId:
+          ref: "libraryFolder:My LIbrary:/books"
+    profiles:
+      ebook:
+        - id: cffb91ad-138e-438c-85d9-9693564e06df
+          name: EPUB
+          conditions:
+            formats:
+              - epub
+  indexers:
+    - name: NZB.life
+      color: orange
+      adapterType: newznab
+      baseUrl: https://api.nzb.life/api
+      credential:
+        env: NZBLIFE_API_KEY
+      allowPrivateAddress: false
+      categories:
+        ebook:
+          - 7020
+        audiobook:
+          - 3030
+    - name: NZBgeek
+      color: purple
+      adapterType: newznab
+      baseUrl: https://api.nzbgeek.info/
+      credential:
+        env: NZBGEEK_API_KEY
+      allowPrivateAddress: false
+      categories:
+        ebook:
+          - 7020
+        audiobook:
+          - 3030
+  downloadClients:
+    - name: SABnznd
+      adapterType: sabnzbd
+      baseUrl: http://sabnzbd.arr:8080
+      password:
+        env: SABNZBD_API_KEY
+      allowPrivateAddress: true
+      useHardlinks: true
+      removeCompletedDownloads: true
+      pathMappings:
+        - remotePath: /data/downloads/usenet/complete
+          localPath: /downloads/usenet/complete

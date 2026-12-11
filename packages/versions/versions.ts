@@ -41,6 +41,11 @@ export const images = {
     tag: "0.8.7-pg18",
     mirrored: true,
   },
+  astrolabe: {
+    name: "ghcr.io/aaronkyriesenbach/astrolabe",
+    tag: "1.0.0",
+    mirrored: true,
+  },
   holyarrs: {
     name: "docker.io/holyarrs/holyarrs",
     tag: "1.3.24",
