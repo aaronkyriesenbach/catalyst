@@ -15,8 +15,7 @@ const vlans = {
     host: {
       21: { name: "andromeda", description: "Proxmox VE node." },
       22: { name: "sirius", description: "Proxmox VE node." },
-      // Not racked yet; restore when the hardware arrives.
-      // 23: { name: "cassiopeia", description: "Proxmox VE node." },
+      23: { name: "cassiopeia", description: "Proxmox VE node." },
     },
   },
   20: {
