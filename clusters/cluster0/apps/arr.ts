@@ -130,7 +130,7 @@ const resources: ResourceLike[] = [
   ...buildNamespaceSecretReader({
     sourceNamespace: arrNamespace,
     secretNames: [sabnzbdApiKeySecret.name],
-    consumerNamespaces: ["holyarrs"],
+    consumerNamespaces: ["bookorbit", "holyarrs"],
   }),
   ...routes,
 ];
