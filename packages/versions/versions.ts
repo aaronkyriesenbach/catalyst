@@ -354,7 +354,7 @@ export const helmCharts = {
     kind: "repo",
     repo: "https://open-telemetry.github.io/opentelemetry-helm-charts",
     chart: "opentelemetry-collector",
-    version: "0.184.1",
+    version: "0.184.2",
   },
   cilium: {
     kind: "repo",
