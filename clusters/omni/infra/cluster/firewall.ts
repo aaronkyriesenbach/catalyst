@@ -1,12 +1,17 @@
-import { cidrOf } from "@catalyst/core/network";
+import { cidrOf, labPrefix } from "@catalyst/core/network";
 import type { FirewallRule } from "@catalyst/infra/talos-patches";
 import { site } from "@catalyst/site";
-import { nodes, podSubnet, serviceSubnet } from "../common";
+import { nodes, podSubnet, serviceSubnet, wireguardPort } from "../common";
 
 const clusterSubnet = cidrOf(site.omni.vlan);
 const controlPlaneHosts = nodes.map((node) => `${node.ip}/32`);
 
 const adminAndCluster = [...site.network.adminNetworks, clusterSubnet];
+const gatewayClients = [
+  ...site.network.adminNetworks,
+  `${labPrefix}.0.0/16`,
+  podSubnet,
+];
 
 // Pods reach the API server on the node address, so their subnets need 6443 too.
 export const firewallRules: readonly FirewallRule[] = [
@@ -46,6 +51,18 @@ export const firewallRules: readonly FirewallRule[] = [
     ports: [51871],
     protocol: "udp",
     sources: [clusterSubnet],
+  },
+  {
+    name: "gateway-https",
+    ports: [443],
+    protocol: "tcp",
+    sources: gatewayClients,
+  },
+  {
+    name: "siderolink-wireguard",
+    ports: [wireguardPort],
+    protocol: "udp",
+    sources: gatewayClients,
   },
   {
     name: "cilium-health",
