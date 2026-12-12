@@ -3,3 +3,7 @@ config:
   omni-cluster:sshUser: root
   unifi:apiUrl: https://192.168.1.1
   unifi:allowInsecure: "true"
+  omni-cluster:apiToken:
+    secure: AAABAMr9jfl8bJQNTf8F4lQRmzKOGHxpXnZUCw0Bjv58evooyCp1RuLIXHi5hV8/RJStBgEyvNz3w0yVTzq5jmPYhvMAPua9kSXnRe2DmXCNsjZbckdSfo0K
+  unifi:apiKey:
+    secure: AAABAPgG4Uxk+lZbb7y3FAqGgKUqxcMSqvHdz04mYF7zMQdFkpSwQ/KNNITkHdNG+NUXE7CwdHkMO+2e9eLkcQ==
