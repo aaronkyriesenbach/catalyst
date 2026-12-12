@@ -373,7 +373,21 @@ export function deployOmni(): void {
           toPorts: etcdPorts,
         },
       ],
-      egress: [dnsEgress, { toEntities: ["world", "ingress"] }],
+      egress: [
+        dnsEgress,
+        { toEntities: ["world", "ingress"] },
+        {
+          toEndpoints: [
+            {
+              matchLabels: {
+                "k8s:io.kubernetes.pod.namespace": "dex",
+                "k8s:app.kubernetes.io/name": "dex",
+              },
+            },
+          ],
+          toPorts: [{ ports: [{ port: "5556", protocol: "TCP" }] }],
+        },
+      ],
     },
     parent,
   );
