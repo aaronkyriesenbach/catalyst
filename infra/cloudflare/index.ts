@@ -49,9 +49,13 @@ const tunnel = new cloudflare.ZeroTrustTunnelCloudflared(
 
 const certManagerToken = dnsToken("cluster0-cert-manager");
 const externalDnsToken = dnsToken("cluster0-external-dns");
+const omniCertManagerToken = dnsToken("omni-cert-manager");
 
 export const certManagerApiToken = pulumi.secret(certManagerToken.value);
 export const externalDnsApiToken = pulumi.secret(externalDnsToken.value);
+export const omniCertManagerApiToken = pulumi.secret(
+  omniCertManagerToken.value,
+);
 export const tunnelId = tunnel.id;
 export const tunnelAccountTag = tunnel.accountId;
 export const tunnelCredentialsSecret = pulumi.secret(tunnelSecret.base64);

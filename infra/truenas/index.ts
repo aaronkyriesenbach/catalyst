@@ -172,10 +172,12 @@ const apiKey = (name: string) =>
 
 const clusterApiKey = apiKey("cluster");
 const certAutomationApiKey = apiKey("cert-automation");
+const omniApiKey = apiKey("omni");
 
 export const aaronSmbPassword = pulumi.secret(aaronPassword.result);
 export const clusterApiKeyValue = pulumi.secret(clusterApiKey.key);
 export const certAutomationApiKeyValue = pulumi.secret(
   certAutomationApiKey.key,
 );
+export const omniApiKeyValue = pulumi.secret(omniApiKey.key);
 export const dataMountpoint = data.mountpoint;

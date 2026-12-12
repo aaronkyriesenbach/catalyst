@@ -16,7 +16,7 @@ It needs account permissions API Tokens Edit and Cloudflare Tunnel Edit, and zon
 ## What it owns
 
 - `cluster0` tunnel (`configSrc: local`) and its 32-byte secret. The secret is only readable at creation, so a tunnel cannot be adopted: replacing it means a new `TunnelID`.
-- `cluster0-cert-manager` and `cluster0-external-dns`: account tokens with DNS Write and Zone Read on the `lab53.net` zone only.
+- `cluster0-cert-manager`, `cluster0-external-dns` and `omni-cert-manager`: account tokens with DNS Write and Zone Read on the `lab53.net` zone only. The `omni-platform` stack reads `omni-cert-manager` directly through a stack reference (Omni does not depend on cluster0's AWS Secrets Manager path).
 
 The tunnel is `protect`ed.
 

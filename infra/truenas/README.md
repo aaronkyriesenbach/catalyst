@@ -47,6 +47,7 @@ Pulumi project `lab-truenas` (stack `prod`) declares the TrueNAS host (`site.nas
 6. Copy the new API keys to where the cluster reads them, because TrueNAS shows a key once:
    - `pulumi stack output --show-secrets certAutomationApiKeyValue` into the `truenas-deploy-creds` secret in AWS (`lab53/cluster0/traefik/truenas-deploy-creds`, property `api-key`).
    - `pulumi stack output --show-secrets clusterApiKeyValue` into the `truenas-api-credentials` secret in the `truenas-csi` namespace.
+   - `omniApiKeyValue` needs no copying: `omni-platform` reads it through its `truenasStack` reference and writes the Omni cluster's `truenas-api-credentials` Secret itself.
    - `pulumi stack output --show-secrets aaronSmbPassword` is the new SMB password for `aaron`; passwords are write-only, so it is sent only when the user is created.
 
 ## Adopting the running NAS
