@@ -2,7 +2,7 @@ config:
   omni-platform:clusterStack: pulumi-cinnamon629-passmail-net-org/omni-cluster/prod
   omni-platform:foundationStack: pulumi-cinnamon629-passmail-net-org/lab-aws-foundation/prod
   omni-platform:acmeEmail: aaron@lab53.net
-  omni-platform:omniEnabled: "false"
+  omni-platform:omniEnabled: "true"
   aws:profile: default
   aws:region: us-east-1
   unifi:apiUrl: https://192.168.1.1
