@@ -100,7 +100,24 @@ const vnets = vmVlans.map(
     ),
 );
 
-new proxmox.sdn.Applier("sdn", {}, { ...opts, dependsOn: [zone, ...vnets] });
+const sdnTrigger = JSON.stringify({
+  nodes: nodeNames,
+  vlans: vmVlans.map(({ id, name, description }) => ({
+    id,
+    name,
+    description,
+  })),
+});
+
+new proxmox.sdn.Applier(
+  "sdn",
+  {},
+  {
+    ...opts,
+    dependsOn: [zone, ...vnets],
+    replacementTrigger: sdnTrigger,
+  },
+);
 
 new proxmox.PoolLegacy(poolId, { poolId, comment: "Omni cluster VMs." }, opts);
 

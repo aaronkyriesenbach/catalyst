@@ -87,7 +87,7 @@ const vms = nodes.map((node, index) => {
       node: host.name,
       vmId: site.omni.vlan * 100 + node.octet,
       cores: 4,
-      memoryMb: 8192,
+      memoryMb: 6144,
       diskGb: 60,
       datastore: storageIds.vmDisks,
       imageFileId: image.id,
