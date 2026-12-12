@@ -146,6 +146,7 @@ export function deployOmni(): void {
             },
             initialUsers: [adminEmail],
             initialServiceAccount: {
+              enabled: true,
               name: "automation",
               role: "Admin",
               keyPath: "/initial-key/key",
