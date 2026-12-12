@@ -173,7 +173,7 @@ export const images = {
   },
   stalwartCli: {
     name: "ghcr.io/stalwartlabs/cli",
-    tag: "1.0.14",
+    tag: "2.0.1",
     mirrored: true,
   },
   forscore: {
