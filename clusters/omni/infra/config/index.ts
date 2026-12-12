@@ -154,6 +154,17 @@ ciliumPolicy(
           },
         ],
       },
+      {
+        toEndpoints: [
+          {
+            matchLabels: {
+              "k8s:io.kubernetes.pod.namespace": "omni",
+              "k8s:app.kubernetes.io/name": "omni",
+            },
+          },
+        ],
+        toPorts: [{ ports: [{ port: "8080", protocol: "TCP" }] }],
+      },
     ],
   },
   { ...opts, parent: namespace.namespace },
