@@ -42,6 +42,8 @@ export function talosVm(
       operatingSystem: { type: "l26" },
       agent: { enabled: true },
       cpu: { cores: args.cores, type: "host" },
+      cdrom: { fileId: "none" },
+      bootOrders: ["scsi0"],
       memory: { dedicated: args.memoryMb },
       efiDisk: {
         datastoreId: args.datastore,
