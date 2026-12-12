@@ -81,7 +81,7 @@ export const policyRules: readonly PolicyRule[] = [
     "omni-to-pve-api",
   ),
   ...tcpPorts(
-    [3260, 2049, 111],
+    [443, 3260, 2049, 111],
     { from: "omni", to: "internal", toIps: [site.nas.ip] },
     "omni-to-nas",
   ),
