@@ -10,7 +10,8 @@ Addresses, VLANs and hostnames all come from `site.ts` (`site.network`, `site.om
 | ----- | ---------------------- | ------------------------------ | ------------------------------------------------------ |
 | 1     | `lab-unifi`            | `infra/unifi`                  | Lab VLANs, firewall zones and the inter-zone policies. |
 | 2     | `lab-proxmox`          | `infra/proxmox`                | PVE datacenter config, apt, storage, SDN, users.       |
-| -     | `lab-truenas`          | `infra/truenas`                | TrueNAS host: datasets, shares, services. Independent. |
+| -     | `lab-truenas`          | `infra/truenas`                | TrueNAS host: datasets, shares, services, API keys.    |
+| -     | `lab-cloudflare`       | `infra/cloudflare`             | Cloudflare tunnel and the per-cluster DNS tokens.      |
 | -     | `lab-aws-foundation`   | `infra/aws/foundation`         | KMS key, Omni backup bucket, SES identity, IAM users.  |
 | 3     | `omni-cluster`         | `clusters/omni/infra/cluster`  | Talos VMs, Talos config, Cilium, Gateway API CRDs.     |
 | 4     | `omni-platform`        | `clusters/omni/infra/platform` | LB pool, cert-manager, Gateway, DNS, Dex, CSI, Omni.   |
@@ -27,16 +28,16 @@ pulumi login          # Pulumi Cloud, free plan
 
 Do `infra/proxmox/bootstrap/README.md` first. Then per project, `pulumi stack init prod` and set the secrets:
 
-| Project              | Secret config                                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `lab-unifi`          | `unifi:apiKey` (a new UniFi API key)                                                                               |
-| `lab-aws-foundation` | none (AWS credentials only)                                                                                        |
-| `lab-proxmox`        | `apiToken` (`pulumi@pve!automation=...`)                                                                           |
-| `omni-cluster`       | `apiToken` (same token), `unifi:apiKey`                                                                            |
-| `omni-platform`      | `cloudflareApiToken` (zone-scoped DNS edit), `etcdEncryptionKey`, `truenasApiKey`, `unifi:apiKey`, AWS credentials |
-| `omni-config`        | none                                                                                                               |
+| Project              | Secret config                                        |
+| -------------------- | ---------------------------------------------------- |
+| `lab-unifi`          | `unifi:apiKey` (a new UniFi API key)                 |
+| `lab-aws-foundation` | none (AWS credentials only)                          |
+| `lab-proxmox`        | `apiToken` (`pulumi@pve!automation=...`)             |
+| `omni-cluster`       | `apiToken` (same token), `unifi:apiKey`              |
+| `omni-platform`      | `etcdEncryptionKey`, `unifi:apiKey`, AWS credentials |
+| `omni-config`        | none                                                 |
 
-Replace the `PLACEHOLDER` values in each `Pulumi.prod.yaml` (`aws:profile`, and `<org>` in the `clusterStack`, `foundationStack` and `proxmoxStack` references).
+Replace the `PLACEHOLDER` values in each `Pulumi.prod.yaml` (`aws:profile`, and `<org>` in the `clusterStack`, `foundationStack`, `cloudflareStack`, `truenasStack` and `proxmoxStack` references).
 
 ```sh
 sh clusters/omni/infra/platform/generate-etcd-key.sh |
@@ -45,11 +46,11 @@ sh clusters/omni/infra/platform/generate-etcd-key.sh |
 
 The key also lands in AWS Secrets Manager (`lab53/omni/omni/etcd-encryption-key`). Losing it loses Omni's data, so keep that copy.
 
-`truenasApiKey` is a TrueNAS API key (profile, API Keys) for the CSI driver. Create a dedicated one for Omni rather than reusing cluster0's, so either can be revoked on its own, then `pulumi config set --secret truenasApiKey`.
+`omni-platform` needs no hand-made API tokens. It reads the cert-manager DNS token (`omniCertManagerApiToken`, scoped to DNS Write and Zone Read on `lab53.net`) from `lab-cloudflare` and the CSI driver's API key (`omniApiKeyValue`) from `lab-truenas`, through `cloudflareStack` and `truenasStack`. Both are dedicated to Omni, so either can be rotated or revoked without touching cluster0. Apply those two stacks first; the AWS KMS secrets provider on `lab-cloudflare` needs a live AWS session.
 
 ## Bring-up
 
-1. `lab-unifi`, then `lab-proxmox`, then `lab-aws-foundation` (it needs only AWS credentials, and `omni-platform` reads the backup bucket and key from it).
+1. `lab-unifi`, then `lab-proxmox`, then `lab-aws-foundation` (it needs only AWS credentials, and `omni-platform` reads the backup bucket and key from it). Also `lab-cloudflare` and `lab-truenas`, which hold the Omni DNS token and the CSI API key that `omni-platform` reads.
 2. `omni-cluster`. Talos boots from the factory image, gets its reserved address, and Pulumi applies the config, bootstraps and installs Cilium. Nodes are `NotReady` until Cilium runs.
 3. `omni-platform` with `omniEnabled: "false"`. This brings up the LB pool, cert-manager, the Gateway, DNS, Dex and the TrueNAS CSI driver with its `truenas-iscsi` StorageClass.
 4. Check the driver, then set `omniEnabled: "true"` and run `omni-platform` again: the `truenas-csi` pods are Ready on every node and `kubectl get csidrivers csi.truenas.io` exists. Omni's PVC binds to a new zvol on the NAS. Once the volume works, step 3 and this one could be a single run; they are two so the first-run checks below fail before Omni is waiting on them.

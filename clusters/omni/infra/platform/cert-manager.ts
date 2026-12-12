@@ -1,7 +1,7 @@
 import * as k8s from "@pulumi/kubernetes";
 import { helmRelease } from "@catalyst/infra/helm";
 import { lockedDownNamespace } from "@catalyst/infra/namespace";
-import { config, opts } from "./context";
+import { cloudflareApiToken, config, opts } from "./context";
 import {
   apiServerEgress,
   ciliumPolicy,
@@ -52,7 +52,7 @@ const cloudflareToken = new k8s.core.v1.Secret(
   "cloudflare-api-token",
   {
     metadata: { name: "cloudflare-api-token", namespace: namespace.name },
-    stringData: { "api-token": config.requireSecret("cloudflareApiToken") },
+    stringData: { "api-token": cloudflareApiToken },
   },
   opts,
 );

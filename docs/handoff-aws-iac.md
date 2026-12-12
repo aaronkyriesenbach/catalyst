@@ -154,10 +154,10 @@ No `omni-*` stack exists in Pulumi Cloud. `lab-unifi`, `lab-proxmox`, `lab-truen
 
 1. Replace the placeholders. The org is `pulumi-cinnamon629-passmail-net-org`:
    - `omni-cluster`: nothing to replace; set `apiToken` (the same Proxmox token) and `unifi:apiKey`.
-   - `omni-platform`: `clusterStack`, `foundationStack`, and `aws:profile` (the profile `omni-platform` uses to write its two secrets).
+   - `omni-platform`: `clusterStack`, `foundationStack`, `cloudflareStack`, `truenasStack` and `aws:profile` (the profile `omni-platform` uses to write its two secrets).
    - `omni-config`: `clusterStack` and `proxmoxStack`.
 2. In order, per the README: `omni-cluster`, then `omni-platform` with `omniEnabled: "false"`, then check the TrueNAS CSI driver, then `omniEnabled: "true"`, then `omni-config`.
-3. For `omni-platform`, set `cloudflareApiToken`, `etcdEncryptionKey` (generate it once with `platform/generate-etcd-key.sh`), `truenasApiKey` (a dedicated TrueNAS API key for the CSI driver) and `unifi:apiKey`. AWS credentials must be able to create secrets, because the stack writes `lab53/omni/omni/etcd-encryption-key` and `lab53/omni/omni/dex-admin-password`.
+3. For `omni-platform`, set `etcdEncryptionKey` (generate it once with `platform/generate-etcd-key.sh`) and `unifi:apiKey`. The Cloudflare DNS token and the TrueNAS API key come from the `lab-cloudflare` and `lab-truenas` stacks (apply them first), not from config. AWS credentials must be able to create secrets, because the stack writes `lab53/omni/omni/etcd-encryption-key` and `lab53/omni/omni/dex-admin-password`.
 
 ### Storage: decided
 

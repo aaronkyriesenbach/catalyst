@@ -3,7 +3,7 @@ import { site } from "@catalyst/site";
 import { helmRelease } from "@catalyst/infra/helm";
 import { lockedDownNamespace } from "@catalyst/infra/namespace";
 import { infraVersions } from "@catalyst/versions/versions";
-import { config, opts } from "./context";
+import { opts, truenasApiKey } from "./context";
 import { apiServerEgress, ciliumPolicy, dnsEgress } from "../policies";
 
 const credentialsSecretName = "truenas-api-credentials";
@@ -39,7 +39,7 @@ const credentials = new k8s.core.v1.Secret(
   credentialsSecretName,
   {
     metadata: { name: credentialsSecretName, namespace: namespace.name },
-    stringData: { "api-key": config.requireSecret("truenasApiKey") },
+    stringData: { "api-key": truenasApiKey },
   },
   opts,
 );

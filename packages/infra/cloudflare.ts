@@ -23,3 +23,13 @@ export function cloudflareOutputs(stackName: string): CloudflareOutputs {
     tunnelCredentialsSecret: pulumi.secret(text("tunnelCredentialsSecret")),
   };
 }
+
+export function omniCertManagerApiToken(
+  stackName: string,
+): pulumi.Output<string> {
+  const stack = new pulumi.StackReference(stackName);
+
+  return pulumi.secret(
+    stringOutput(stack, stackName, "omniCertManagerApiToken"),
+  );
+}
