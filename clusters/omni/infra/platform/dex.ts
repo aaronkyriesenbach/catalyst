@@ -66,6 +66,19 @@ const dex = helmRelease(
     namespace: namespace.name,
     values: {
       envFrom: [{ secretRef: { name: env.metadata.name } }],
+      podSecurityContext: {
+        runAsNonRoot: true,
+        runAsUser: 1001,
+        runAsGroup: 1001,
+        seccompProfile: { type: "RuntimeDefault" },
+      },
+      securityContext: {
+        allowPrivilegeEscalation: false,
+        capabilities: { drop: ["ALL"] },
+        readOnlyRootFilesystem: true,
+      },
+      volumes: [{ name: "tmp", emptyDir: {} }],
+      volumeMounts: [{ name: "tmp", mountPath: "/tmp" }],
       ingress: { enabled: false },
       https: { enabled: false },
       config: {
