@@ -83,7 +83,17 @@ export function nodePatch(input: ClusterPatchInput): pulumi.Output<string> {
       machine: {
         install: { image, wipe: false },
         network: { interfaces: [nic] },
-        kubelet: { extraArgs: { "rotate-server-certificates": "true" } },
+        kubelet: {
+          extraArgs: { "rotate-server-certificates": "true" },
+          extraMounts: [
+            {
+              destination: "/etc/iscsi",
+              type: "bind",
+              source: "/etc/iscsi",
+              options: ["bind", "rshared", "rw"],
+            },
+          ],
+        },
       },
       cluster: {
         allowSchedulingOnControlPlanes: true,
