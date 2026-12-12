@@ -1,11 +1,6 @@
 import * as pulumi from "@pulumi/pulumi";
 import { stringify } from "yaml";
 
-type TalosDocument = {
-  readonly apiVersion: "v1alpha1";
-  readonly kind: string;
-} & Readonly<Record<string, unknown>>;
-
 export type Port = number | `${number}-${number}`;
 
 export type FirewallRule = {
@@ -23,16 +18,10 @@ const document = (
   fields: Readonly<Record<string, unknown>>,
 ): string => toYaml({ apiVersion: "v1alpha1", kind, ...fields });
 
-export function disableFlannel(): string {
+export function disableDefaultNetworking(): string {
   return toYaml({
-    apiVersion: "v1alpha1",
-    kind: "KubeFlannelCNIConfig",
-    $patch: "delete",
-  } satisfies TalosDocument);
-}
-
-export function disableKubeProxy(): string {
-  return document("KubeProxyConfig", { enabled: false });
+    cluster: { network: { cni: { name: "none" } }, proxy: { disabled: true } },
+  });
 }
 
 export function ingressFirewall(rules: readonly FirewallRule[]): string[] {
@@ -73,7 +62,7 @@ const podSecurityAdmission = {
     exemptions: {
       usernames: [],
       runtimeClasses: [],
-      namespaces: ["kube-system"],
+      namespaces: [],
     },
   },
 };

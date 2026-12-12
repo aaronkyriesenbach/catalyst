@@ -12,8 +12,7 @@ import { poolId, sdnVnetId, storageIds } from "@catalyst/infra/proxmox-names";
 import { proxmoxProvider } from "@catalyst/infra/proxmox-provider";
 import { TalosCluster } from "@catalyst/infra/talos-cluster";
 import {
-  disableFlannel,
-  disableKubeProxy,
+  disableDefaultNetworking,
   ingressFirewall,
   nodePatch,
 } from "@catalyst/infra/talos-patches";
@@ -118,11 +117,7 @@ const cluster = new TalosCluster(
     talosVersion,
     kubernetesVersion,
     patches: {
-      all: [
-        disableFlannel(),
-        disableKubeProxy(),
-        ...ingressFirewall(firewallRules),
-      ],
+      all: [disableDefaultNetworking(), ...ingressFirewall(firewallRules)],
       controlPlane: [],
       node: (node) =>
         nodePatch({
