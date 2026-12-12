@@ -156,12 +156,12 @@ No `omni-*` stack exists in Pulumi Cloud. `lab-unifi`, `lab-proxmox`, `lab-truen
    - `omni-cluster`: nothing to replace; set `apiToken` (the same Proxmox token) and `unifi:apiKey`.
    - `omni-platform`: `clusterStack`, `foundationStack`, and `aws:profile` (the profile `omni-platform` uses to write its two secrets).
    - `omni-config`: `clusterStack` and `proxmoxStack`.
-2. In order, per the README: `omni-cluster`, then `omni-platform` with `omniEnabled: "false"`, then choose storage, then `omniEnabled: "true"`, then `omni-config`.
-3. For `omni-platform`, set `cloudflareApiToken`, `etcdEncryptionKey` (generate it once with `platform/generate-etcd-key.sh`) and `unifi:apiKey`. AWS credentials must be able to create secrets, because the stack writes `lab53/omni/omni/etcd-encryption-key` and `lab53/omni/omni/dex-admin-password`.
+2. In order, per the README: `omni-cluster`, then `omni-platform` with `omniEnabled: "false"`, then check the TrueNAS CSI driver, then `omniEnabled: "true"`, then `omni-config`.
+3. For `omni-platform`, set `cloudflareApiToken`, `etcdEncryptionKey` (generate it once with `platform/generate-etcd-key.sh`), `truenasApiKey` (a dedicated TrueNAS API key for the CSI driver) and `unifi:apiKey`. AWS credentials must be able to create secrets, because the stack writes `lab53/omni/omni/etcd-encryption-key` and `lab53/omni/omni/dex-admin-password`.
 
-### Open decision: storage
+### Storage: decided
 
-Omni needs one RWO PVC (`persistence`, 16Gi) and the Omni cluster has no storage driver. The README step 4 says to add a module under `platform/`, which does not exist yet. Pick one, add it, set `storageClass`, then enable Omni. This is the main blocker.
+Omni's one RWO PVC (`persistence`, 16Gi) comes from the TrueNAS CSI driver over iSCSI (`clusters/omni/infra/platform/truenas-csi.ts`, StorageClass `truenas-iscsi`, reclaim `Retain`). The Talos image gained the `iscsi-tools` extension, `infra/unifi/policies.ts` allows the `omni` zone to the NAS API on 443, and `omni.ts` reads the class name from the module instead of `storageClass` config. See the Storage section of `clusters/omni/AGENTS.md`. Apply `lab-unifi` before `omni-platform` so the controller can reach the API. This was the main blocker; the first-run checks in the README are the remaining unknowns.
 
 ### Things to do or confirm
 

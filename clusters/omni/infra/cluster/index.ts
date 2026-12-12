@@ -37,7 +37,12 @@ const opts = { provider };
 const schematic = new talos.imagefactory.Schematic("omni", {
   schematic: stringify({
     customization: {
-      systemExtensions: { officialExtensions: ["siderolabs/qemu-guest-agent"] },
+      systemExtensions: {
+        officialExtensions: [
+          "siderolabs/qemu-guest-agent",
+          "siderolabs/iscsi-tools",
+        ],
+      },
     },
   }),
 });

@@ -378,6 +378,12 @@ export const helmCharts = {
     chart: "oci://ghcr.io/siderolabs/charts/omni",
     version: "2.13.3",
   },
+  truenasCsi: {
+    kind: "repo",
+    repo: "https://raw.githubusercontent.com/truenas/truenas-csi/master/charts",
+    chart: "truenas-csi",
+    version: "1.4.0",
+  },
 } as const satisfies Record<string, HelmChartEntry>;
 
 export type InfraVersionEntry = {
@@ -406,6 +412,11 @@ export const infraVersions = {
     source: "github-releases",
     name: "alex1989hu/kubelet-serving-cert-approver",
     version: "v0.12.1",
+  },
+  snapshotterCrds: {
+    source: "github-releases",
+    name: "kubernetes-csi/external-snapshotter",
+    version: "v8.6.0",
   },
 } as const satisfies Record<string, InfraVersionEntry>;
 

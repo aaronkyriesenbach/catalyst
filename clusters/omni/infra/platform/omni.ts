@@ -11,6 +11,7 @@ import { hostnames, wireguardIp, wireguardPort } from "../common";
 import { config, foundation, opts } from "./context";
 import { adminEmail, omniClientId, omniClientSecret } from "./dex";
 import { gateway, gatewayName, gatewayNamespace } from "./gateway";
+import { storageClassName, truenasCsi } from "./truenas-csi";
 import {
   ciliumPolicy,
   dnsEgress,
@@ -85,14 +86,8 @@ function etcdCertificates(namespace: pulumi.Input<string>) {
 }
 
 export function deployOmni(): void {
-  const storageClass = config.get("storageClass");
-
   if (config.getBoolean("omniEnabled") !== true) {
     return;
-  }
-
-  if (storageClass === undefined) {
-    throw new Error("omniEnabled requires the storageClass config value");
   }
 
   const namespace = lockedDownNamespace(
@@ -183,7 +178,7 @@ export function deployOmni(): void {
           { existingSecret: oidcSecret.metadata.name, key: "config.yaml" },
         ],
         etcdEncryptionKey: { existingSecret: gpgKey.metadata.name },
-        persistence: { storageClassName: storageClass, size: "16Gi" },
+        persistence: { storageClassName, size: "16Gi" },
         resources: {
           requests: { cpu: "250m", memory: "512Mi" },
           limits: { cpu: "2", memory: "2Gi" },
@@ -236,7 +231,7 @@ export function deployOmni(): void {
         ],
       },
     },
-    { ...opts, dependsOn: [namespace.namespace, gateway] },
+    { ...opts, dependsOn: [namespace.namespace, gateway, truenasCsi] },
   );
 
   new k8s.core.v1.Service(

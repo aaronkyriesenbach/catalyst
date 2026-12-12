@@ -12,11 +12,11 @@ All addresses come from `site.ts`: VLAN `site.omni.vlan` (`10.53.<vlan>.0/24`), 
 
 ### Cluster
 
-Three combined control-plane and worker Talos nodes, one per PVE node, 4 vCPU, 8 GiB, 60 GiB on `local-lvm`. Talos config (`packages/infra/talos-patches.ts`, `infra/cluster/firewall.ts`):
+Three combined control-plane and worker Talos nodes, one per PVE node, 4 vCPU, 6 GiB, 16 GiB on `local-lvm`. The Talos image carries the `qemu-guest-agent` and `iscsi-tools` extensions (`infra/cluster/index.ts`); the disks hold only the OS, images and Kubernetes etcd, because Omni's own volume lives on the NAS. Talos config (`packages/infra/talos-patches.ts`, `infra/cluster/firewall.ts`):
 
 - Flannel and kube-proxy are off; Cilium replaces both (Talos guide values in `infra/cluster/cilium.ts`).
 - The Talos ingress firewall blocks by default and lists each allowed source; the admin address is `site.network.adminNetworks`.
-- Pod Security defaults to `restricted`; only `kube-system` is exempt. `omni` is the one `privileged` namespace (it needs `NET_ADMIN` for WireGuard).
+- Pod Security defaults to `restricted`; only `kube-system` is exempt. `omni` is a `privileged` namespace (it needs `NET_ADMIN` for WireGuard), and so is `truenas-csi` (the node plugin is privileged and uses the host network and PID namespace).
 - Disks are not encrypted: there is no vTPM and no secure boot.
 
 ### Networking
@@ -31,6 +31,12 @@ Login is Dex with one static user (`aaron@lab53.net`); the password and the OIDC
 
 A CronJob (`omni-etcd-backup`, every 6 hours) runs `etcdctl snapshot save` against Omni's embedded etcd over mTLS and uploads it to a versioned, encrypted S3 bucket with 30-day expiry. The bucket and its IAM user belong to `lab-aws-foundation` (`infra/aws/foundation`); `omni-platform` reads them through a `StackReference` (`foundationStack`). Omni's own `etcdBackup` setting backs up managed clusters, not Omni, so it is not used. The VMs are not backed up: a restored etcd member would be stale, so recovery is a Pulumi rebuild plus the latest snapshot.
 
-### Open decision
+### Storage
 
-The storage driver is not chosen. Omni stays disabled (`omniEnabled: "false"`) until `storageClass` is set.
+Omni's one RWO volume (`persistence`, 16Gi) comes from the TrueNAS CSI driver over iSCSI (`infra/platform/truenas-csi.ts`): the `truenas-csi` chart from `helmCharts`, the VolumeSnapshot CRDs (the controller always runs a snapshotter sidecar), and the `truenas-iscsi` StorageClass. Omni therefore depends on the NAS, as the rest of the lab does, but not on cluster0.
+
+- The StorageClass reclaim policy is `Retain`: deleting the PVC must not delete the zvol that holds Omni's etcd data. A rebuild leaves the old zvol on the NAS to be removed by hand.
+- The API key is the Pulumi secret `truenasApiKey` in `omni-platform`, written to the `truenas-api-credentials` Secret. The driver connects to `wss://<NAS>/api/current` with TLS verification off, as cluster0 does.
+- The Talos nodes need the `iscsi-tools` extension: the node plugin runs the host's `iscsiadm` through `nsenter`, which on Talos lives in `/usr/local/sbin`.
+- The controller reaches the NAS API on 443 and the nodes reach iSCSI on 3260; both are allowed from the `omni` zone by the `omni-to-nas` rules in `infra/unifi/policies.ts`.
+- `omni.ts` depends on the CSI release, so the driver is deployed even while `omniEnabled` is `"false"`.
