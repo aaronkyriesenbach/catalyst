@@ -123,7 +123,7 @@ export const images = {
   },
   typetype: {
     name: "ghcr.io/typetype-video/typetype",
-    tag: "1.22.0",
+    tag: "1.23.0",
     mirrored: true,
   },
   typetypeServer: {
@@ -133,12 +133,12 @@ export const images = {
   },
   typetypeDownloader: {
     name: "ghcr.io/typetype-video/typetype-downloader",
-    tag: "1.22.0",
+    tag: "1.23.0",
     mirrored: true,
   },
   typetypeToken: {
     name: "ghcr.io/typetype-video/typetype-token",
-    tag: "1.22.0",
+    tag: "1.23.0",
     mirrored: true,
   },
   immichPostgres: {
