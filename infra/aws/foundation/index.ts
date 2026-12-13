@@ -4,6 +4,8 @@ import { appriseAccessKey, authentikAccessKey } from "./iam";
 import { pkiKey, pkiKeyAlias } from "./kms";
 import { backupBucket, backupCredentials } from "./omni-backup";
 
+export { irsaIssuers, irsaRoleArns } from "./irsa";
+
 export const backupBucketName = backupBucket.bucket;
 export const backupAccessKeyId = backupCredentials.accessKeyId;
 export const backupSecretAccessKey = backupCredentials.secretAccessKey;

@@ -55,3 +55,9 @@ Use S3 with a public-read bucket policy limited to the two objects per cluster. 
 3. **Bucket name and region** (the issuer URL embeds both and is fixed at cluster creation).
 4. **Publish mechanism:** a `pulumi up` with a `command`, a CI step, or a manual script after cluster creation.
 5. **One role per cluster or one shared role.** Per cluster is what this spike built and keeps `lab53/<cluster>/*` isolation.
+
+## Production setup
+
+Applied in `lab-aws-foundation` (`infra/aws/foundation/irsa.ts`). `site.irsa` in `site.ts` holds the bucket (`lab53-oidc`), the region (`us-east-1`) and the cluster list; `irsaIssuerUrl(cluster)` in `packages/infra/irsa.ts` builds the issuer (`https://lab53-oidc.s3.us-east-1.amazonaws.com/<cluster>`). Per cluster foundation creates the discovery object, the IAM OIDC provider and the role `<cluster>-eso`, and exports `irsaIssuers` and `irsaRoleArns`. The name and region are permanent because the issuer is fixed when the cluster is created.
+
+`keys.json` is published only after the cluster exists: `bun run tools/publish-jwks.ts <cluster> <kubeconfig>` reads `/openid/v1/jwks` with the Omni service-account kubeconfig, stores it as the plain config value `jwks:<cluster>` in the foundation stack and runs `pulumi up`. Run it again after a cluster is rebuilt, and restart ESO afterwards. It refuses an empty key set. To add a cluster, append it to `site.irsa.clusters`.
