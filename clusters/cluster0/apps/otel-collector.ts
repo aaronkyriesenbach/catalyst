@@ -1,6 +1,6 @@
 import { Project } from "@catalyst/core/constants";
 import type { StaticApp } from "@catalyst/core/types";
-import { monitoringNamespace } from "./victoria-metrics/endpoints";
+import { monitoringNamespace } from "@catalyst/shared-apps/victoria-metrics/endpoints";
 
 const config: StaticApp = {
   kind: "static",

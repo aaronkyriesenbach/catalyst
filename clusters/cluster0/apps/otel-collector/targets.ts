@@ -1,4 +1,4 @@
-import { monitoringNamespace } from "../victoria-metrics/endpoints";
+import { monitoringNamespace } from "@catalyst/shared-apps/victoria-metrics/endpoints";
 
 type TargetBase = {
   job: string;

@@ -13,6 +13,7 @@
     "diff-renders": "bun run tools/diff-renders.ts",
     "typecheck": "tsc --noEmit",
     "check-versions": "bun run tools/check-versions.ts",
+    "check-truenas-csi": "bun run tools/check-truenas-csi.ts",
     "validate": "bun run tools/validate.ts",
     "omni-template": "bun run tools/omni-template.ts",
     "test-omni": "bun test packages/omni",
