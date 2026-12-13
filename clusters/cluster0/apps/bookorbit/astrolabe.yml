@@ -156,9 +156,10 @@ bookRequests:
   downloadClients:
     - name: SABnznd
       adapterType: sabnzbd
-      baseUrl: http://sabnzbd.arr:8080
+      baseUrl: http://rustnzb.rustnzb:9090
+      category: bookorbit
       password:
-        env: SABNZBD_API_KEY
+        env: RUSTNZB_API_KEY
       allowPrivateAddress: true
       useHardlinks: true
       removeCompletedDownloads: true

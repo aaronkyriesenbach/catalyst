@@ -10,11 +10,8 @@ import {
 } from "@catalyst/k8s/secrets";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { image } from "@catalyst/versions/images";
-import {
-  arrNamespace,
-  restrictedContainer,
-  sabnzbdApiKeySecret,
-} from "../arr/common";
+import { arrNamespace, restrictedContainer } from "../arr/common";
+import { rustnzbApiKeySecret, rustnzbNamespace } from "../rustnzb/common";
 
 const appName = "bookorbit";
 const name = `${appName}-astrolabe`;
@@ -22,7 +19,7 @@ const configDir = "/config";
 const configVolume = "astrolabe-config";
 const secretsName = `${appName}-secrets`;
 const adminSecretName = `${name}-admin`;
-const sabnzbdSecretName = `${name}-sabnzbd`;
+const rustnzbSecretName = `${name}-rustnzb`;
 
 const indexers = [
   { env: "NZBGEEK_API_KEY", secret: "nzbgeek-credentials" },
@@ -51,7 +48,7 @@ export const astrolabeContainer: IContainer = {
       oidcCredentialsSecretName(appName),
       "client_secret",
     ),
-    secretEnv("SABNZBD_API_KEY", sabnzbdSecretName, "api-key"),
+    secretEnv("RUSTNZB_API_KEY", rustnzbSecretName, "api-key"),
     ...indexers.map(({ env, secret }) => secretEnv(env, secret, "api-key")),
   ],
   securityContext: restrictedContainer({ readOnlyRootFilesystem: true }),
@@ -70,9 +67,9 @@ export const astrolabeResources: ResourceLike[] = [
     { key: "password", length: 32, alphanumeric: true },
   ]),
   buildNamespaceExternalSecret(
-    sabnzbdSecretName,
-    { namespace: arrNamespace, secretName: sabnzbdApiKeySecret.name },
-    [{ property: sabnzbdApiKeySecret.key, secretKey: "api-key" }],
+    rustnzbSecretName,
+    { namespace: rustnzbNamespace, secretName: rustnzbApiKeySecret.name },
+    [{ property: rustnzbApiKeySecret.key, secretKey: "api-key" }],
   ),
   ...indexers.map(({ secret }) =>
     buildAwsExternalSecret(secret, [

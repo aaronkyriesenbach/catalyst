@@ -22,11 +22,11 @@ import {
   arrNamespace,
   mediaMountPath,
   restrictedContainer,
-  sabnzbdApiKeySecret,
   timezone,
   tmpMount,
   tmpVolume,
 } from "./arr/common";
+import { rustnzbApiKeySecret, rustnzbNamespace } from "./rustnzb/common";
 
 const name = "holyarrs";
 const port = 6262;
@@ -39,8 +39,8 @@ const oidcSecretFile = "client_secret";
 const apiKeySecret = `${name}-api-key`;
 const apiKeyDir = "/run/secrets/holyarrs";
 const apiKeyFile = `${apiKeyDir}/api-key`;
-const sabnzbdSecret = `${name}-sabnzbd`;
-const sabnzbdSecretDir = "/run/secrets/sabnzbd";
+const rustnzbSecret = `${name}-rustnzb`;
+const rustnzbSecretDir = "/run/secrets/rustnzb";
 const configName = `${name}-arrconcile`;
 const configDir = "/etc/arrconcile";
 const healthAddr = "127.0.0.1:8080";
@@ -73,9 +73,9 @@ const extraResources = [
     },
   }),
   buildNamespaceExternalSecret(
-    sabnzbdSecret,
-    { namespace: arrNamespace, secretName: sabnzbdApiKeySecret.name },
-    [{ property: sabnzbdApiKeySecret.key, secretKey: "api-key" }],
+    rustnzbSecret,
+    { namespace: rustnzbNamespace, secretName: rustnzbApiKeySecret.name },
+    [{ property: rustnzbApiKeySecret.key, secretKey: "api-key" }],
   ),
   ...indexers.map(({ secret }) =>
     buildAwsExternalSecret(secret, [
@@ -173,7 +173,7 @@ const base: WorkloadApp = {
         volumeMounts: [
           { name: "arrconcile-config", mountPath: configDir, readOnly: true },
           apiKeyMount,
-          { name: "sabnzbd", mountPath: sabnzbdSecretDir, readOnly: true },
+          { name: "rustnzb", mountPath: rustnzbSecretDir, readOnly: true },
         ],
       },
     ],
@@ -187,7 +187,7 @@ const base: WorkloadApp = {
         },
       },
       { name: "api-key", secret: { secretName: apiKeySecret } },
-      { name: "sabnzbd", secret: { secretName: sabnzbdSecret } },
+      { name: "rustnzb", secret: { secretName: rustnzbSecret } },
       { name: "arrconcile-config", configMap: { name: configName } },
     ],
   },

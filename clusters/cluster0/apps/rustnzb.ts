@@ -6,6 +6,7 @@ import {
   buildGeneratedSecret,
 } from "@catalyst/k8s/secrets";
 import { buildNasPersistentVolumePair } from "@catalyst/k8s/storage";
+import { buildNamespaceSecretReader } from "@catalyst/k8s/cross-namespace";
 import { applyModifiers, withIscsiVolumes } from "@catalyst/platform/modifiers";
 import { image } from "@catalyst/versions/images";
 import {
@@ -28,13 +29,19 @@ import {
   usenetProviders,
   type UsenetProvider,
 } from "./arr/usenet";
+import {
+  rustnzbApiKeySecret,
+  rustnzbName,
+  rustnzbNamespace,
+  rustnzbPort,
+} from "./rustnzb/common";
 
-const name = "rustnzb";
-const port = 9090;
+const name = rustnzbName;
+const port = rustnzbPort;
 
 const mediaClaim = `${name}-media`;
 const configSecret = `${name}-config`;
-const apiKeySecret = `${name}-api-key`;
+const apiKeySecret = rustnzbApiKeySecret.name;
 const credentialsSecret = `${name}-credentials`;
 const adminUsername = "admin";
 const apiKeyDir = `/run/secrets/${name}`;
@@ -171,8 +178,13 @@ const base: WorkloadApp = {
       },
     ),
     ...buildGeneratedSecret(apiKeySecret, [
-      { key: "api-key", length: 32, alphanumeric: true },
+      { key: rustnzbApiKeySecret.key, length: 32, alphanumeric: true },
     ]),
+    ...buildNamespaceSecretReader({
+      sourceNamespace: rustnzbNamespace,
+      secretNames: [apiKeySecret],
+      consumerNamespaces: ["bookorbit", "holyarrs"],
+    }),
     buildAwsExternalSecret(
       configSecret,
       usenetProviders.flatMap((provider) =>

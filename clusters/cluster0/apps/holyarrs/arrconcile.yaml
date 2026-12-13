@@ -1082,9 +1082,9 @@ libraryFolders:
 downloaders:
   - name: SABnzbd
     kind: sabnzbd
-    url: http://sabnzbd.arr.svc.cluster.local:8080
+    url: http://rustnzb.rustnzb.svc.cluster.local:9090
     username: ""
-    secret: ${file:/run/secrets/sabnzbd/api-key}
+    secret: ${file:/run/secrets/rustnzb/api-key}
     category: radarr
     category_movies: radarr
     category_shows: sonarr

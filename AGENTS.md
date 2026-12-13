@@ -176,6 +176,7 @@ Constants that more than one app or tool needs live in a module that imports not
 - `apps/cert-manager/common.ts` → `certManagerNamespace`, `internalCaSecretName`
 - `apps/apprise/common.ts` → `appriseName`, `apprisePort`, `appriseUrl`, `appriseNotifiers`
 - `apps/gatus/common.ts` → `gatusUrl`, `heartbeatKey`, `heartbeatSecretName`
+- `apps/rustnzb/common.ts` → `rustnzbName`, `rustnzbNamespace`, `rustnzbPort`, `rustnzbApiKeySecret`
 - `apps/traefik/externalApps.config.ts` → `externalApps`, helper functions
 - `packages/platform/waf.ts` → `wafProfiles`, `resolveWaf`, `buildWafMiddleware`, crowdsec namespace and secret names
 - `packages/platform/auth.ts` → `authentikUrl`, `authentikHostOptions`, `buildForwardAuthMiddleware`, `oidcIssuer`, `oidcSecretName`, `DEFAULT_CLIENT_SECRET_ROTATION`
