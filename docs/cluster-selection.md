@@ -12,7 +12,7 @@ The repo supports more than one cluster directory under `clusters/`, but only `c
 
 **2. Reading the target cluster.** `packages/core/cluster.ts` is `export const cluster = await loadCluster(currentCluster())`, a module-level singleton imported across the codebase:
 
-- Directly: `clusters/cluster0/apps/{kube-vip,cloudflared}.ts`, `apps/arr/common.ts`, `apps/traefik/gateway.ts`, `packages/k8s/secrets.ts`, `packages/platform/waf.ts`, `main.ts`, `tools/render.ts`, `tools/chart-images.ts`.
+- Directly: `clusters/cluster0/apps/{kube-vip,cloudflared}.ts`, `apps/rustnzb.ts`, `apps/traefik/gateway.ts`, `packages/k8s/secrets.ts`, `packages/platform/waf.ts`, `main.ts`, `tools/render.ts`, `tools/chart-images.ts`.
 - Fields read: `name`, `network.{podCidr,serviceCidr,vips}`, `edge.cloudflareTunnelId`, `gitops.*`.
 - Transitively: `secrets.ts` and `waf.ts` compute module-level constants from it at import time (`PUSH_SECRET_PREFIX`, `TRUSTED_PROXY_CIDRS`). Their consumers are `awsRemoteKey` (14 files), `buildGeneratedSecret` (12 files) and the WAF helpers (5 files).
 

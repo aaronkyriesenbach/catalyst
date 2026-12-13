@@ -61,11 +61,6 @@ export const images = {
     tag: "5.5.2",
     mirrored: true,
   },
-  curl: {
-    name: "docker.io/curlimages/curl",
-    tag: "8.23.0",
-    mirrored: true,
-  },
   linkwarden: {
     name: "ghcr.io/linkwarden/linkwarden",
     tag: "v2.17.0",
@@ -151,11 +146,6 @@ export const images = {
     tag: "14-vectorchord0.4.3-pgvectors0.2.0",
     mirrored: true,
   },
-  gluetun: {
-    name: "docker.io/qmcgaw/gluetun",
-    tag: "v3.41.3",
-    mirrored: true,
-  },
   qbittorrent: {
     name: "docker.io/linuxserver/qbittorrent",
     tag: "5.3.0",
@@ -211,49 +201,9 @@ export const images = {
     tag: "0.34.1",
     mirrored: true,
   },
-  radarr: {
-    name: "ghcr.io/home-operations/radarr",
-    tag: "6.4.4.10685",
-    mirrored: true,
-  },
-  sonarr: {
-    name: "ghcr.io/home-operations/sonarr",
-    tag: "4.0.20.3012",
-    mirrored: true,
-  },
-  lidarr: {
-    name: "ghcr.io/home-operations/lidarr",
-    tag: "3.1.6.5078",
-    mirrored: true,
-  },
-  prowlarr: {
-    name: "ghcr.io/home-operations/prowlarr",
-    tag: "2.7.0.5723",
-    mirrored: true,
-  },
-  sabnzbd: {
-    name: "ghcr.io/home-operations/sabnzbd",
-    tag: "5.1.3",
-    mirrored: true,
-  },
   rustnzb: {
     name: "ghcr.io/thedancingdeveloper-org/rustnzbd",
     tag: "v1.7.0",
-    mirrored: true,
-  },
-  flaresolverr: {
-    name: "ghcr.io/flaresolverr/flaresolverr",
-    tag: "v3.5.2",
-    mirrored: true,
-  },
-  qbittorrentNox: {
-    name: "docker.io/qbittorrentofficial/qbittorrent-nox",
-    tag: "5.3.1-1",
-    mirrored: true,
-  },
-  configarr: {
-    name: "ghcr.io/raydak-labs/configarr",
-    tag: "1.41.1",
     mirrored: true,
   },
   omniInfraProviderProxmox: {

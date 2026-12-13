@@ -5,7 +5,7 @@ import { buildNamespaceExternalSecret } from "@catalyst/k8s/cross-namespace";
 import { ROTATING_CONSUMER_REFRESH_INTERVAL } from "@catalyst/k8s/secrets";
 import { authentikNamespace, oidcSecretName } from "@catalyst/platform/auth";
 import { image } from "@catalyst/versions/images";
-import { restrictedContainer } from "../arr/common";
+import { restrictedContainer } from "@catalyst/k8s/security";
 import { jellyfinName } from "./common";
 import { buildJellarrYaml } from "./jellarr.config";
 
