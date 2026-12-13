@@ -11,7 +11,9 @@ const omniGateway = ipOf(vlans, omniVlan, "loadBalancer", 50);
 const omniWireguard = ipOf(vlans, omniVlan, "loadBalancer", 51);
 const omniApi = ipOf(vlans, omniVlan, "vip", 10);
 
-export type ZoneRef = "internal" | "external" | "lab-mgmt" | "omni";
+type LabZone = (typeof vlans)[keyof typeof vlans]["name"];
+
+export type ZoneRef = "internal" | "external" | LabZone;
 
 export type PolicyRule = {
   readonly name: string;
@@ -51,6 +53,39 @@ const tcpPorts = (
     port,
   }));
 
+const managedClusterRules = (
+  vlan: (typeof site.omni.managedVlans)[number],
+): PolicyRule[] => {
+  const zone = vlans[vlan].name;
+
+  return [
+    ...tcpPorts(
+      [6443, 50000],
+      { from: "internal", to: zone, fromIps: adminIps },
+      `admin-to-${zone}`,
+    ),
+    ...tcpPorts(
+      [443],
+      { from: zone, to: "omni", toIps: [omniGateway] },
+      `${zone}-to-omni-gateway`,
+    ),
+    {
+      name: `${zone}-to-omni-wireguard-50180`,
+      from: zone,
+      to: "omni",
+      toIps: [omniWireguard],
+      protocol: "udp",
+      port: 50180,
+    },
+    {
+      name: `${zone}-to-internet`,
+      from: zone,
+      to: "external",
+      protocol: "all",
+    },
+  ];
+};
+
 export const policyRules: readonly PolicyRule[] = [
   ...tcpPorts(
     [8006, 22],
@@ -86,6 +121,7 @@ export const policyRules: readonly PolicyRule[] = [
     "omni-to-nas",
   ),
   { name: "omni-to-internet", from: "omni", to: "external", protocol: "all" },
+  ...site.omni.managedVlans.flatMap(managedClusterRules),
   {
     name: "lab-mgmt-to-internet",
     from: "lab-mgmt",

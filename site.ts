@@ -7,6 +7,7 @@ import type { ImageRegistry } from "@catalyst/versions/versions";
 
 const proxmoxVlan = 10;
 const omniVlan = 20;
+const sandboxVlan = 30;
 
 const vlans = {
   10: {
@@ -45,6 +46,10 @@ const vlans = {
       },
     },
   },
+  30: {
+    name: "sandbox",
+    description: "Sandbox Talos cluster provisioned by Omni.",
+  },
 } as const satisfies NetworkPlan;
 
 export const site = {
@@ -56,7 +61,7 @@ export const site = {
     vlans,
     adminNetworks: ["192.168.1.40/32"] as const satisfies readonly Ipv4Host[],
   },
-  omni: { vlan: omniVlan },
+  omni: { vlan: omniVlan, managedVlans: [sandboxVlan] },
   proxmox: {
     vlan: proxmoxVlan,
     nodes: allocationsOf(vlans, proxmoxVlan, "host").map(({ name, ip }) => ({

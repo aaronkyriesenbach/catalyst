@@ -84,7 +84,9 @@ const zone = new proxmox.sdn.zone.Vlan(
 
 // On a VLAN-aware bridge a vnet takes vmbr0.<tag> as its uplink, which would capture the hosts' own vmbr0.10.
 const vmVlans = vlansOf(site.network.vlans).filter(
-  (vlan) => vlan.id === site.omni.vlan,
+  (vlan) =>
+    vlan.id === site.omni.vlan ||
+    site.omni.managedVlans.some((id) => id === vlan.id),
 );
 
 const vnets = vmVlans.map(
