@@ -11,6 +11,12 @@ const omniGateway = ipOf(vlans, omniVlan, "loadBalancer", 50);
 const omniWireguard = ipOf(vlans, omniVlan, "loadBalancer", 51);
 const omniApi = ipOf(vlans, omniVlan, "vip", 10);
 
+const platformVlan = 30;
+const platformZone = vlans[platformVlan].name;
+const platformGatewayInternal = ipOf(vlans, platformVlan, "loadBalancer", 50);
+const platformGatewayExternal = ipOf(vlans, platformVlan, "loadBalancer", 51);
+const workloadZones = [vlans[40].name, vlans[50].name];
+
 type LabZone = (typeof vlans)[keyof typeof vlans]["name"];
 
 export type ZoneRef = "internal" | "external" | LabZone;
@@ -121,6 +127,27 @@ export const policyRules: readonly PolicyRule[] = [
     "omni-to-nas",
   ),
   { name: "omni-to-internet", from: "omni", to: "external", protocol: "all" },
+  ...tcpPorts(
+    [443, 3260, 2049, 111],
+    { from: platformZone, to: "internal", toIps: [site.nas.ip] },
+    "platform-to-nas",
+  ),
+  ...tcpPorts(
+    [80, 443],
+    {
+      from: "internal",
+      to: platformZone,
+      toIps: [platformGatewayInternal, platformGatewayExternal],
+    },
+    "lan-to-platform-gateways",
+  ),
+  ...workloadZones.flatMap((zone) =>
+    tcpPorts(
+      [443],
+      { from: zone, to: platformZone, toIps: [platformGatewayInternal] },
+      `${zone}-to-platform-gateway`,
+    ),
+  ),
   ...site.omni.managedVlans.flatMap(managedClusterRules),
   {
     name: "lab-mgmt-to-internet",
