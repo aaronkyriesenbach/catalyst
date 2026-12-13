@@ -100,6 +100,7 @@ const base: WorkloadApp = {
   name,
   webPort: port,
   podSpec: {
+    enableServiceLinks: false,
     securityContext: podSecurityContext,
     containers: [
       {
