@@ -40,6 +40,8 @@ export const suppliedSecrets: readonly SecretId[] = [
   { namespace: "arr", name: "vpn-credentials" },
   { namespace: "authentik", name: "authentik-secret-key" },
   { namespace: "jellyfin", name: "jellarr-credentials" },
+  { namespace: "rustnzb", name: "eweka-credentials" },
+  { namespace: "rustnzb", name: "newshosting-credentials" },
   { namespace: "traefik", name: "proxmox-deploy-creds" },
   { namespace: "traefik", name: "truenas-deploy-creds" },
   { namespace: "traefik", name: "unifi-deploy-creds" },
