@@ -145,12 +145,6 @@ export function deployOmni(): void {
               scopes: ["openid", "profile", "email"],
             },
             initialUsers: [adminEmail],
-            initialServiceAccount: {
-              enabled: true,
-              name: "automation",
-              role: "Admin",
-              keyPath: "/initial-key/key",
-            },
           },
           services: {
             api: { advertisedURL: advertised(hostnames.omni) },
@@ -201,34 +195,9 @@ export function deployOmni(): void {
             name: "etcd-tls",
             secret: { secretName: certificates.server.metadata.name },
           },
-          { name: "initial-key", emptyDir: {} },
-        ],
-        extraContainers: [
-          {
-            name: "key-reader",
-            image: image("awsCli"),
-            command: ["/bin/sh", "-c", "sleep infinity"],
-            resources: {
-              requests: { cpu: "1m", memory: "8Mi" },
-              limits: { cpu: "50m", memory: "32Mi" },
-            },
-            securityContext: {
-              allowPrivilegeEscalation: false,
-              capabilities: { drop: ["ALL"] },
-              readOnlyRootFilesystem: true,
-            },
-            volumeMounts: [
-              {
-                name: "initial-key",
-                mountPath: "/initial-key",
-                readOnly: true,
-              },
-            ],
-          },
         ],
         extraVolumeMounts: [
           { name: "etcd-tls", mountPath: "/etcd-tls", readOnly: true },
-          { name: "initial-key", mountPath: "/initial-key" },
         ],
       },
     },
