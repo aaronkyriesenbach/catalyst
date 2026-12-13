@@ -39,6 +39,8 @@ const port = 9090;
 const mediaClaim = `${name}-media`;
 const configSecret = `${name}-config`;
 const apiKeySecret = `${name}-api-key`;
+const credentialsSecret = `${name}-credentials`;
+const adminUsername = "admin";
 const apiKeyDir = `/run/secrets/${name}`;
 const configDir = "/config";
 const stateDir = "/state";
@@ -133,6 +135,12 @@ const base: WorkloadApp = {
         volumeMounts: [
           { name: "config", mountPath: configDir, readOnly: true },
           { name: "api-key", mountPath: apiKeyDir, readOnly: true },
+          {
+            name: "credentials",
+            mountPath: `${stateDir}/credentials.json`,
+            subPath: "credentials.json",
+            readOnly: true,
+          },
           tmpMount,
           mediaMount,
         ],
@@ -144,11 +152,25 @@ const base: WorkloadApp = {
         secret: { secretName: configSecret, defaultMode: 0o440 },
       },
       { name: "api-key", secret: { secretName: apiKeySecret } },
+      { name: "credentials", secret: { secretName: credentialsSecret } },
       tmpVolume,
       mediaVolume(mediaClaim),
     ],
   },
   extraResources: [
+    ...buildGeneratedSecret(
+      credentialsSecret,
+      [{ key: "password", length: 32, alphanumeric: true }],
+      {
+        template: {
+          engineVersion: "v2",
+          data: {
+            "credentials.json": `{"username":"${adminUsername}","password":"{{ .password }}"}`,
+            password: "{{ .password }}",
+          },
+        },
+      },
+    ),
     ...buildGeneratedSecret(apiKeySecret, [
       { key: "api-key", length: 32, alphanumeric: true },
     ]),
