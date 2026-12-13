@@ -6,11 +6,7 @@ import {
   buildGeneratedSecret,
 } from "@catalyst/k8s/secrets";
 import { buildNasPersistentVolumePair } from "@catalyst/k8s/storage";
-import {
-  applyModifiers,
-  withForwardAuth,
-  withIscsiVolumes,
-} from "@catalyst/platform/modifiers";
+import { applyModifiers, withIscsiVolumes } from "@catalyst/platform/modifiers";
 import { image } from "@catalyst/versions/images";
 import {
   arrNamespace,
@@ -62,13 +58,16 @@ const generalTable = [
   `trusted_proxies = ${tomlStrings([podCidr])}`,
 ].join("\n");
 
-const categoryTables = ["Default", ...usenetCategories].map((category) =>
-  [
-    "[[categories]]",
-    `name = ${tomlString(category)}`,
-    ...(category === "Default" ? [] : [`output_dir = ${tomlString(category)}`]),
-    "post_processing = 3",
-  ].join("\n"),
+const categoryTables = ["Default", ...usenetCategories, "bookorbit"].map(
+  (category) =>
+    [
+      "[[categories]]",
+      `name = ${tomlString(category)}`,
+      ...(category === "Default"
+        ? []
+        : [`output_dir = ${tomlString(category)}`]),
+      "post_processing = 3",
+    ].join("\n"),
 );
 
 const serverTables = usenetProviders.map((provider) =>
@@ -200,5 +199,4 @@ export default applyModifiers(
   withIscsiVolumes({
     main: [{ name: "state", mountPath: stateDir, storageRequest: "5Gi" }],
   }),
-  withForwardAuth(),
 );
