@@ -55,9 +55,21 @@ jobs:
       - name: Validate app catalog
         run: bun run validate
 
+      - name: Test the Flux renderer
+        run: bun test packages/flux
+
       - name: Render all apps
         id: render-head
         run: bun run render-all "$HEAD_RENDER_DIR"
+
+      - name: Render Flux artifacts twice and compare
+        run: |
+          for cluster in $(bun run --silent flux-clusters); do
+            bun run render-flux "$cluster" "$RUNNER_TEMP/flux-a-$cluster"
+            bun run render-flux "$cluster" "$RUNNER_TEMP/flux-b-$cluster"
+            diff -r "$RUNNER_TEMP/flux-a-$cluster" \
+              "$RUNNER_TEMP/flux-b-$cluster"
+          done
 
       - name: Setup Helm
         if: ${{ !cancelled() }}
