@@ -1,0 +1,173 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: domain
+  namespace: app
+spec:
+  parentRefs:
+    - name: wl
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - wl-domain.spike.test
+    - wl-other.spike.test
+  rules:
+    - filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authentik-platform
+              port: 443
+            http:
+              path: /outpost.goauthentik.io/auth/envoy
+              allowedHeaders:
+                - cookie
+              allowedResponseHeaders:
+                - set-cookie
+                - x-authentik-username
+                - x-authentik-groups
+      backendRefs:
+        - name: httpbin
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: plain
+  namespace: app
+spec:
+  parentRefs:
+    - name: wl
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - wl-plain.spike.test
+  rules:
+    - backendRefs:
+        - name: httpbin
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: delay5
+  namespace: app
+spec:
+  parentRefs:
+    - name: wl
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - wl-delay5.spike.test
+  rules:
+    - filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: httpbin
+              port: 8080
+            http:
+              path: /delay
+      backendRefs:
+        - name: httpbin
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: delay12
+  namespace: app
+spec:
+  parentRefs:
+    - name: wl
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - wl-delay12.spike.test
+  rules:
+    - filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: httpbin
+              port: 8080
+            http:
+              path: /delay
+      backendRefs:
+        - name: httpbin
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: two
+  namespace: app
+spec:
+  parentRefs:
+    - name: wl
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - wl-two.spike.test
+  rules:
+    - filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authentik-platform
+              port: 443
+            http:
+              path: /outpost.goauthentik.io/auth/envoy
+              allowedHeaders:
+                - cookie
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: httpbin
+              port: 8080
+            http:
+              path: /status/403
+      backendRefs:
+        - name: httpbin
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: tworev
+  namespace: app
+spec:
+  parentRefs:
+    - name: wl
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - wl-tworev.spike.test
+  rules:
+    - filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: httpbin
+              port: 8080
+            http:
+              path: /status/403
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authentik-platform
+              port: 443
+            http:
+              path: /outpost.goauthentik.io/auth/envoy
+              allowedHeaders:
+                - cookie
+      backendRefs:
+        - name: httpbin
+          port: 8080

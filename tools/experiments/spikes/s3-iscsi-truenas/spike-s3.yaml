@@ -1,0 +1,20 @@
+kind: Cluster
+name: spike-s3
+kubernetes:
+  version: v1.37.4
+  manifests:
+    - name: cilium
+      mode: full
+      file: cilium-plain.yaml
+talos:
+  version: v1.14.5
+---
+kind: ControlPlane
+machineClass:
+  name: sandbox-small
+  size: 1
+systemExtensions:
+  - siderolabs/iscsi-tools
+patches:
+  - name: cilium-cni
+    file: cilium-cni.yaml

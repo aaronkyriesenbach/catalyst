@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: crane
+  namespace: app
+spec:
+  hostAliases:
+    - ip: 10.53.30.201
+      hostnames:
+        - zot.spike.test
+  containers:
+    - name: crane
+      image: gcr.io/go-containerregistry/crane:debug
+      command: ["sleep", "36000"]
+      env:
+        - name: SSL_CERT_FILE
+          value: /ca/ca.crt
+      volumeMounts:
+        - name: ca
+          mountPath: /ca
+        - name: scratch
+          mountPath: /scratch
+  volumes:
+    - name: ca
+      configMap:
+        name: spike-ca-bundle
+    - name: scratch
+      emptyDir:
+        sizeLimit: 8Gi

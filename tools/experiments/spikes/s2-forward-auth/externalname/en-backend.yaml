@@ -1,0 +1,15 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: en-backend
+  namespace: app
+spec:
+  parentRefs:
+    - name: en
+      namespace: gateway
+  hostnames:
+    - en-backend.spike.test
+  rules:
+    - backendRefs:
+        - name: authz-http
+          port: 8080

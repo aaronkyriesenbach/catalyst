@@ -1,0 +1,45 @@
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: aws-irsa
+spec:
+  provider:
+    aws:
+      service: SecretsManager
+      region: us-east-1
+      auth:
+        jwt:
+          serviceAccountRef:
+            name: external-secrets
+            namespace: external-secrets
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: irsa-test
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: allowed
+  namespace: irsa-test
+spec:
+  refreshInterval: 1m
+  secretStoreRef: { kind: ClusterSecretStore, name: aws-irsa }
+  target: { name: allowed }
+  data:
+    - secretKey: hello
+      remoteRef: { key: spike-lab53/spike-plat/test, property: hello }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: forbidden
+  namespace: irsa-test
+spec:
+  refreshInterval: 1m
+  secretStoreRef: { kind: ClusterSecretStore, name: aws-irsa }
+  target: { name: forbidden }
+  data:
+    - secretKey: hello
+      remoteRef: { key: spike-lab53/spike-other/test, property: hello }

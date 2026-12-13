@@ -1,0 +1,30 @@
+kind: Cluster
+name: spike-s7
+kubernetes:
+  version: v1.37.4
+  manifests:
+    - name: cilium
+      mode: full
+      file: cilium-plain.yaml
+    - name: flux-operator
+      mode: full
+      file: flux-operator.yaml
+    - name: flux-instance
+      mode: full
+      file: flux-instance.yaml
+talos:
+  version: v1.14.5
+features:
+  backupConfiguration:
+    interval: 1h
+---
+kind: ControlPlane
+machineClass:
+  name: sandbox-small
+  size: 1
+bootstrapSpec:
+  clusterUUID: 2852d70d-63c9-4126-bdd5-ac7fe38ead1f
+  snapshot: FFFFFFFF94E106CD.snapshot
+patches:
+  - name: cilium-cni
+    file: cilium-cni.yaml

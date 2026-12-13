@@ -1,0 +1,3 @@
+name: spike-s1-irsa
+description: Throwaway S1 spike - S3-hosted OIDC discovery and JWKS for IRSA.
+runtime: bun

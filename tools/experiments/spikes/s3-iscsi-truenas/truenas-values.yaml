@@ -1,0 +1,16 @@
+truenas:
+  url: wss://192.168.53.120/api/current
+  defaultPool: tank
+  iscsiPortal: 192.168.53.120:3260
+  insecureSkipTLS: true
+  existingSecret: truenas-api-credentials
+storageClasses:
+  - name: truenas-iscsi
+    reclaimPolicy: Retain
+    allowVolumeExpansion: true
+    volumeBindingMode: Immediate
+    parameters:
+      protocol: iscsi
+      compression: LZ4
+      volblocksize: 16K
+      iscsi.blocksize: "4096"

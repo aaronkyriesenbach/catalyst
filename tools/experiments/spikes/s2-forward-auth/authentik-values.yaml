@@ -1,0 +1,37 @@
+global:
+  env:
+    - name: AUTHENTIK_BOOTSTRAP_PASSWORD
+      value: spike-admin-pass
+    - name: AUTHENTIK_BOOTSTRAP_TOKEN
+      value: spike-bootstrap-token-0123456789abcdef
+
+authentik:
+  secret_key: spike-secret-key-not-for-production
+  postgresql:
+    host: authentik-postgres
+    name: authentik
+    user: authentik
+    password: authentik
+
+server:
+  replicas: 1
+  pdb:
+    enabled: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1280Mi
+
+worker:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 768Mi
+
+blueprints:
+  configMaps:
+    - authentik-blueprints

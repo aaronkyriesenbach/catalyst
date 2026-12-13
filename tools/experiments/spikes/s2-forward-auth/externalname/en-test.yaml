@@ -1,0 +1,244 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: app
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway
+---
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: spike-en
+spec:
+  blocks:
+    - start: 10.53.30.220
+      stop: 10.53.30.229
+---
+apiVersion: cilium.io/v2alpha1
+kind: CiliumL2AnnouncementPolicy
+metadata:
+  name: spike-en
+spec:
+  loadBalancerIPs: true
+  externalIPs: false
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: en
+  namespace: gateway
+spec:
+  gatewayClassName: cilium
+  addresses:
+    - type: IPAddress
+      value: 10.53.30.220
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: httpbin
+  namespace: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: httpbin
+  template:
+    metadata:
+      labels:
+        app: httpbin
+    spec:
+      containers:
+        - name: httpbin
+          image: docker.io/mccutchen/go-httpbin:v2.15.0
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: httpbin
+  namespace: app
+spec:
+  selector:
+    app: httpbin
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: httpbin-tls
+  namespace: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: httpbin-tls
+  template:
+    metadata:
+      labels:
+        app: httpbin-tls
+    spec:
+      containers:
+        - name: httpbin
+          image: docker.io/mccutchen/go-httpbin:v2.15.0
+          env:
+            - name: HTTPS_CERT_FILE
+              value: /tls/tls.crt
+            - name: HTTPS_KEY_FILE
+              value: /tls/tls.key
+            - name: PORT
+              value: "8443"
+          ports:
+            - containerPort: 8443
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+      volumes:
+        - name: tls
+          secret:
+            secretName: httpbin-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: httpbin-tls
+  namespace: app
+spec:
+  selector:
+    app: httpbin-tls
+  ports:
+    - name: https
+      port: 8443
+      targetPort: 8443
+      appProtocol: https
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: authz-http
+  namespace: app
+spec:
+  type: ExternalName
+  externalName: httpbin.app.svc.cluster.local
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: authz-https
+  namespace: app
+spec:
+  type: ExternalName
+  externalName: httpbin-tls.app.svc.cluster.local
+  ports:
+    - name: https
+      port: 8443
+      targetPort: 8443
+      appProtocol: https
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: authz-https
+  namespace: app
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: authz-https
+  validation:
+    hostname: auth.spike.test
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: authz-ca
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: en-http
+  namespace: app
+spec:
+  parentRefs:
+    - name: en
+      namespace: gateway
+  hostnames:
+    - en-http.spike.test
+  rules:
+    - filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authz-http
+              port: 8080
+            http:
+              path: /status
+      backendRefs:
+        - name: httpbin
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: en-https
+  namespace: app
+spec:
+  parentRefs:
+    - name: en
+      namespace: gateway
+  hostnames:
+    - en-https.spike.test
+  rules:
+    - filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authz-https
+              port: 8443
+            http:
+              path: /status
+      backendRefs:
+        - name: httpbin
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: en-ref
+  namespace: app
+spec:
+  parentRefs:
+    - name: en
+      namespace: gateway
+  hostnames:
+    - en-ref.spike.test
+  rules:
+    - filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: httpbin
+              port: 8080
+            http:
+              path: /status
+      backendRefs:
+        - name: httpbin
+          port: 8080

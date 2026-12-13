@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: flux-app
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flux-marker
+  namespace: flux-app
+data:
+  owner: flux
+  note: recreated by flux after a restore if it is missing
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flux-hello
+  namespace: flux-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flux-hello
+  template:
+    metadata:
+      labels:
+        app: flux-hello
+    spec:
+      containers:
+        - name: hello
+          image: docker.io/library/busybox:1.37
+          command: ["sh", "-c", "sleep 36000"]

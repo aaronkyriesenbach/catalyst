@@ -1,0 +1,29 @@
+kind: Cluster
+name: spike-wl
+kubernetes:
+  version: v1.37.4
+  manifests:
+    - name: gateway-api-crds
+      mode: full
+      file: gateway-api-crds.yaml
+    - name: cilium
+      mode: full
+      file: cilium.yaml
+talos:
+  version: v1.14.5
+patches:
+  - name: registry-mirrors
+    file: registry-mirrors.yaml
+---
+kind: ControlPlane
+machineClass:
+  name: sandbox-small
+  size: 1
+patches:
+  - name: cilium-cni
+    file: cilium-cni.yaml
+---
+kind: Workers
+machineClass:
+  name: sandbox-small
+  size: 1

@@ -1,0 +1,129 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: app
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: httpbin
+  namespace: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: httpbin }
+  template:
+    metadata:
+      labels: { app: httpbin }
+    spec:
+      containers:
+        - name: httpbin
+          image: docker.io/mccutchen/go-httpbin:v2.15.0
+          ports: [{ containerPort: 8080 }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: httpbin
+  namespace: app
+spec:
+  selector: { app: httpbin }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: internal
+  namespace: gateway
+  annotations:
+    cert-manager.io/cluster-issuer: spike-ca
+spec:
+  gatewayClassName: cilium
+  addresses:
+    - type: IPAddress
+      value: 10.53.30.200
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes: { namespaces: { from: All } }
+    - name: https-shim
+      port: 443
+      protocol: HTTPS
+      hostname: shim.spike.test
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: shim-spike-test-tls
+      allowedRoutes: { namespaces: { from: All } }
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-spike-test
+  namespace: gateway
+spec:
+  secretName: wildcard-spike-test-tls
+  dnsNames: ["*.spike.test"]
+  privateKey: { algorithm: ECDSA, size: 256 }
+  issuerRef: { name: spike-ca, kind: ClusterIssuer }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: external
+  namespace: gateway
+spec:
+  gatewayClassName: cilium
+  addresses:
+    - type: IPAddress
+      value: 10.53.30.201
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes: { namespaces: { from: All } }
+    - name: https
+      port: 443
+      protocol: HTTPS
+      hostname: "*.spike.test"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: wildcard-spike-test-tls
+      allowedRoutes: { namespaces: { from: All } }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: redirect-internal
+  namespace: gateway
+spec:
+  parentRefs:
+    - { name: internal, sectionName: http }
+    - { name: external, sectionName: http }
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: httpbin
+  namespace: app
+spec:
+  parentRefs:
+    - { name: internal, namespace: gateway, sectionName: https-shim }
+    - { name: external, namespace: gateway, sectionName: https }
+  hostnames: [shim.spike.test, bin.spike.test]
+  rules:
+    - backendRefs:
+        - { name: httpbin, port: 8080 }

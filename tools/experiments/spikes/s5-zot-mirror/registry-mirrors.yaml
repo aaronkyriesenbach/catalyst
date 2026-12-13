@@ -1,0 +1,55 @@
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: docker.io
+endpoints:
+  - url: https://zot.spike.test/v2/docker
+    overridePath: true
+---
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: ghcr.io
+endpoints:
+  - url: https://zot.spike.test/v2/ghcr
+    overridePath: true
+---
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: quay.io
+endpoints:
+  - url: https://zot.spike.test/v2/quay
+    overridePath: true
+---
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: registry.k8s.io
+endpoints:
+  - url: https://zot.spike.test/v2/k8s
+    overridePath: true
+---
+apiVersion: v1alpha1
+kind: RegistryMirrorConfig
+name: docker.dragonflydb.io
+endpoints:
+  - url: https://zot.spike.test/v2/dragonfly
+    overridePath: true
+---
+apiVersion: v1alpha1
+kind: RegistryTLSConfig
+name: zot.spike.test
+ca: |-
+  -----BEGIN CERTIFICATE-----
+  MIIBfDCCASKgAwIBAgIUW/dZcTMww3QHYZP9vmzpnGCmsrowCgYIKoZIzj0EAwIw
+  HDEaMBgGA1UEAxMRc3Bpa2UtaW50ZXJuYWwtY2EwHhcNMjYxMjEzMTc0NTM1WhcN
+  MzYxMjEwMTc0NTM1WjAcMRowGAYDVQQDExFzcGlrZS1pbnRlcm5hbC1jYTBZMBMG
+  ByqGSM49AgEGCCqGSM49AwEHA0IABJ+8lVXOnhxYRaW3B9ZRtepmwPGvbyGBjj/Y
+  36bWjPg1LmL2hJuuxSfBdbaLNw/tOsV6SmZm13iSn6tuxMo7ANOjQjBAMA4GA1Ud
+  DwEB/wQEAwICpDAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBSPLn8s2YP8uKxs
+  J75sILA0PJ7mHjAKBggqhkjOPQQDAgNIADBFAiAkYOZSRZTn0lcw8nRfdI/M6Naa
+  syx0kxLGI/BM0HYxnwIhAIACAPEJ5fqY9BDqNA12gxZDOdQ/ya8eBXoxfejRVrEB
+  -----END CERTIFICATE-----
+---
+apiVersion: v1alpha1
+kind: StaticHostConfig
+name: 10.53.30.201
+hostnames:
+  - zot.spike.test

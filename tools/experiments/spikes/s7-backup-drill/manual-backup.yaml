@@ -1,0 +1,8 @@
+metadata:
+  namespace: ephemeral
+  type: EtcdManualBackups.omni.sidero.dev
+  id: spike-s7
+spec:
+  backupat:
+    seconds: 1797191987
+    nanos: 0

@@ -1,0 +1,97 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: authentik-platform
+  namespace: app
+spec:
+  ports:
+    - name: https
+      port: 443
+      targetPort: 443
+      protocol: TCP
+      appProtocol: https
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: authentik-platform
+  namespace: app
+  labels:
+    kubernetes.io/service-name: authentik-platform
+addressType: IPv4
+ports:
+  - name: https
+    port: 443
+    protocol: TCP
+endpoints:
+  - addresses:
+      - 10.53.30.201
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: authentik-platform
+  namespace: app
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: authentik-platform
+  validation:
+    hostname: auth.spike.test
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: spike-ca-bundle
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: single
+  namespace: app
+spec:
+  parentRefs:
+    - name: wl
+      namespace: gateway
+      sectionName: https
+  hostnames:
+    - wl-single.spike.test
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /outpost.goauthentik.io/
+      backendRefs:
+        - name: authentik-platform
+          port: 443
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExternalAuth
+          externalAuth:
+            protocol: HTTP
+            backendRef:
+              name: authentik-platform
+              port: 443
+            http:
+              path: /outpost.goauthentik.io/auth/envoy
+              allowedHeaders:
+                - cookie
+              allowedResponseHeaders:
+                - set-cookie
+                - x-authentik-username
+                - x-authentik-groups
+                - x-authentik-email
+                - x-authentik-name
+                - x-authentik-uid
+                - x-authentik-jwt
+                - x-authentik-meta-jwks
+                - x-authentik-meta-outpost
+                - x-authentik-meta-provider
+                - x-authentik-meta-app
+                - x-authentik-meta-version
+      backendRefs:
+        - name: httpbin
+          port: 8080

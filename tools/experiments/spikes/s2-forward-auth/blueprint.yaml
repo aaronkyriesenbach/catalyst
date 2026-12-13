@@ -1,0 +1,108 @@
+version: 1
+metadata:
+  name: spike-apps
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Provider authorization flow (implicit consent)
+      required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Invalidation flow
+      required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: authentik Bootstrap
+      required: true
+  - model: authentik_core.group
+    id: group
+    identifiers:
+      name: spike-users
+    attrs: {}
+  - model: authentik_core.user
+    identifiers:
+      username: spiketest
+    attrs:
+      name: Spike Test
+      email: spiketest@spike.test
+      is_active: true
+      groups:
+        - !KeyOf group
+  - model: authentik_providers_proxy.proxyprovider
+    id: provider-single
+    identifiers:
+      name: spike-single
+    attrs:
+      authorization_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, default-provider-authorization-implicit-consent],
+        ]
+      invalidation_flow:
+        !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+      mode: forward_single
+      access_token_validity: minutes=15
+      external_host: https://wl-single.spike.test
+      skip_path_regex: "^/anything/public$"
+  - model: authentik_providers_proxy.proxyprovider
+    id: provider-domain
+    identifiers:
+      name: spike-domain
+    attrs:
+      authorization_flow:
+        !Find [
+          authentik_flows.flow,
+          [slug, default-provider-authorization-implicit-consent],
+        ]
+      invalidation_flow:
+        !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+      mode: forward_domain
+      access_token_validity: minutes=15
+      external_host: https://auth.spike.test
+      cookie_domain: spike.test
+  - model: authentik_core.application
+    id: app-single
+    identifiers:
+      slug: spike-single
+    attrs:
+      name: spike-single
+      provider: !KeyOf provider-single
+      meta_launch_url: https://wl-single.spike.test
+  - model: authentik_core.application
+    id: app-domain
+    identifiers:
+      slug: spike-domain
+    attrs:
+      name: spike-domain
+      provider: !KeyOf provider-domain
+      meta_launch_url: https://wl-domain.spike.test
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf app-single
+      order: 0
+    attrs:
+      group: !KeyOf group
+      enabled: true
+      negate: false
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf app-domain
+      order: 0
+    attrs:
+      group: !KeyOf group
+      enabled: true
+      negate: false
+  - model: authentik_outposts.outpost
+    identifiers:
+      managed: goauthentik.io/outposts/embedded
+    attrs:
+      name: authentik Embedded Outpost
+      type: proxy
+      providers:
+        - !KeyOf provider-single
+        - !KeyOf provider-domain
+      config:
+        authentik_host: https://auth.spike.test

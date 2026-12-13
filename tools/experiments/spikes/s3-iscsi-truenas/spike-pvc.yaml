@@ -1,0 +1,48 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: spike-truenas-iscsi
+provisioner: csi.truenas.io
+parameters:
+  protocol: iscsi
+  compression: LZ4
+  volblocksize: 16K
+  iscsi.blocksize: "4096"
+reclaimPolicy: Delete
+volumeBindingMode: Immediate
+allowVolumeExpansion: true
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: spike-pvc
+  namespace: probe
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: spike-truenas-iscsi
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: spike-pvc-pod
+  namespace: probe
+spec:
+  containers:
+    - name: w
+      image: docker.io/library/busybox:1.37
+      command:
+        [
+          "sh",
+          "-c",
+          "echo spike-iscsi-ok > /data/hello && cat /data/hello && df -h /data && sleep 600",
+        ]
+      volumeMounts:
+        - name: d
+          mountPath: /data
+  volumes:
+    - name: d
+      persistentVolumeClaim:
+        claimName: spike-pvc

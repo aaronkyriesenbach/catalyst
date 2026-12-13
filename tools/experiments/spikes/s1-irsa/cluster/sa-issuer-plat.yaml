@@ -1,0 +1,9 @@
+apiVersion: v1alpha1
+kind: KubeServiceAccountConfig
+issuer:
+  issuerURL: https://spike-irsa-623332323319.s3.us-east-1.amazonaws.com/spike-plat
+---
+apiVersion: v1alpha1
+kind: KubeAPIServerConfig
+extraArgs:
+  service-account-jwks-uri: https://spike-irsa-623332323319.s3.us-east-1.amazonaws.com/spike-plat/keys.json

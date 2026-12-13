@@ -1,0 +1,129 @@
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: spike-wl
+spec:
+  blocks:
+    - start: 10.53.30.210
+      stop: 10.53.30.219
+---
+apiVersion: cilium.io/v2alpha1
+kind: CiliumL2AnnouncementPolicy
+metadata:
+  name: spike-wl
+spec:
+  loadBalancerIPs: true
+  externalIPs: false
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: spike-ca
+spec:
+  ca:
+    secretName: spike-ca
+---
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: spike-ca-bundle
+spec:
+  sources:
+    - secret:
+        name: spike-ca
+        key: ca.crt
+  target:
+    configMap:
+      key: ca.crt
+    namespaceSelector:
+      matchLabels:
+        spike/trust: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: app
+  labels:
+    spike/trust: "true"
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-spike-test
+  namespace: gateway
+spec:
+  secretName: wildcard-spike-test-tls
+  dnsNames: ["*.spike.test"]
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: spike-ca
+    kind: ClusterIssuer
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: wl
+  namespace: gateway
+spec:
+  gatewayClassName: cilium
+  addresses:
+    - type: IPAddress
+      value: 10.53.30.210
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https
+      port: 443
+      protocol: HTTPS
+      hostname: "*.spike.test"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: wildcard-spike-test-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: httpbin
+  namespace: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: httpbin
+  template:
+    metadata:
+      labels:
+        app: httpbin
+    spec:
+      containers:
+        - name: httpbin
+          image: docker.io/mccutchen/go-httpbin:v2.15.0
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: httpbin
+  namespace: app
+spec:
+  selector:
+    app: httpbin
+  ports:
+    - port: 8080
+      targetPort: 8080
