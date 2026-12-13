@@ -6,29 +6,28 @@ import {
   HelmRepository,
   OCIRepository,
 } from "@kubernetes-models/flux-cd/source.toolkit.fluxcd.io/v1";
-import { appNamespace, loadAppConfig } from "@catalyst/core/apps";
+import { appNamespace, loadAllAppConfigs } from "@catalyst/core/apps";
+import { loadCluster } from "@catalyst/core/clusters";
+import { runInCluster } from "@catalyst/core/context";
 import { renderApp } from "@catalyst/core/render";
-import type { AppConfig, HelmRelease as AppHelmRelease } from "@catalyst/core/types";
+import type {
+  AppConfig,
+  HelmRelease as AppHelmRelease,
+} from "@catalyst/core/types";
 import { parse } from "yaml";
 import { toYaml } from "@catalyst/core/yaml";
 import { helmCharts } from "@catalyst/versions/versions";
 
-const [outDirArg, ...names] = process.argv.slice(2);
-
-if (!outDirArg || names.length === 0) {
-  console.error(
-    "Usage: bun run tools/experiments/flux-render.ts <outdir> <app>...",
-  );
-  process.exit(1);
-}
-
-const outDir: string = outDirArg;
+let outDir = "";
+let PREFIX = ".";
 const unmirror = (text: string) =>
-  text
-    .replaceAll("zot.int.lab53.net/docker/", "docker.io/")
-    .replaceAll("zot.int.lab53.net/ghcr/", "ghcr.io/")
-    .replaceAll("zot.int.lab53.net/quay/", "quay.io/")
-    .replaceAll("zot.int.lab53.net/k8s/", "registry.k8s.io/");
+  process.env.UNMIRROR === undefined
+    ? text
+    : text
+        .replaceAll("zot.int.lab53.net/docker/", "docker.io/")
+        .replaceAll("zot.int.lab53.net/ghcr/", "ghcr.io/")
+        .replaceAll("zot.int.lab53.net/quay/", "quay.io/")
+        .replaceAll("zot.int.lab53.net/k8s/", "registry.k8s.io/");
 
 type Container = Record<string, unknown> | unknown[];
 
@@ -41,7 +40,7 @@ function coerce(value: string): string | number | boolean | null {
 
 function setPath(root: Record<string, unknown>, path: string, value: string) {
   const tokens = [...path.matchAll(/([^.[\]]+)|\[(\d+)\]/g)].map((m) =>
-    m[2] !== undefined ? Number(m[2]) : (m[1] as string),
+    m[2] === undefined ? (m[1] as string) : Number(m[2]),
   );
   let node: Container = root;
 
@@ -138,8 +137,6 @@ function chartObjects(release: AppHelmRelease, namespace: string) {
     }),
   };
 }
-
-const PREFIX = process.env.PREFIX ?? ".";
 
 const CLUSTER_SCOPED = new Set([
   "Namespace",
@@ -272,11 +269,28 @@ async function renderOne(config: AppConfig) {
   }
 
   mkdirSync(join(outDir, "flux"), { recursive: true });
-  writeFileSync(join(outDir, "flux", `${config.name}.yaml`), flux.join("---\n"));
+  writeFileSync(
+    join(outDir, "flux", `${config.name}.yaml`),
+    flux.join("---\n"),
+  );
 }
 
-for (const name of names) {
-  await renderOne(await loadAppConfig(`${name}.ts`));
-}
+export async function renderCluster(
+  clusterName: string,
+  dir: string,
+): Promise<string[]> {
+  const definition = await loadCluster(clusterName);
 
-console.log(`rendered ${names.length} apps into ${outDir}`);
+  outDir = dir;
+  PREFIX = ".";
+
+  return runInCluster(definition, async () => {
+    const configs = await loadAllAppConfigs(clusterName);
+
+    for (const config of configs) {
+      await renderOne(config);
+    }
+
+    return configs.map((config) => config.name);
+  });
+}

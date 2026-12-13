@@ -6,10 +6,18 @@ const missing = new Map<string, Map<string, number>>();
 const explicitNs = new Map<string, Set<string>>();
 
 for (const file of readdirSync(dir)) {
-  if (!file.startsWith("render-") || file.startsWith("render-argo") || !file.endsWith(".out")) continue;
+  if (
+    !file.startsWith("render-") ||
+    file.startsWith("render-argo") ||
+    !file.endsWith(".out")
+  )
+    continue;
   const app = file.slice("render-".length, -".out".length);
   for (const doc of parseAllDocuments(readFileSync(`${dir}/${file}`, "utf8"))) {
-    const json = doc.toJSON() as { kind?: string; metadata?: { namespace?: string } } | null;
+    const json = doc.toJSON() as {
+      kind?: string;
+      metadata?: { namespace?: string };
+    } | null;
     if (!json?.kind) continue;
     if (json.metadata?.namespace === undefined) {
       const kinds = missing.get(json.kind) ?? new Map<string, number>();

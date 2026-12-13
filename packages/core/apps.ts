@@ -5,6 +5,7 @@ import {
   listClusters,
   loadCluster,
 } from "./clusters";
+import { runInCluster } from "./context";
 import type { AppConfig, Catalog, CatalogEntry, DeriveContext } from "./types";
 
 export function clusterAppsDir(cluster: string = currentCluster()): string {
@@ -19,9 +20,13 @@ function listAppFiles(cluster: string): string[] {
 }
 
 async function importApp(cluster: string, file: string): Promise<AppConfig> {
-  const mod = await import(`${clusterAppsDir(cluster)}${file}`);
+  const definition = await loadCluster(cluster);
 
-  return mod.default;
+  return runInCluster(definition, async () => {
+    const mod = await import(`${clusterAppsDir(cluster)}${file}`);
+
+    return mod.default;
+  });
 }
 
 function createCatalog(entries: readonly CatalogEntry[]): Catalog {
@@ -102,18 +107,25 @@ async function loadResolved(cluster: string, file: string): Promise<AppConfig> {
     return config;
   }
 
-  return resolveApp(config, {
+  const definition = await loadCluster(cluster);
+  const context: DeriveContext = {
     catalog: await loadCatalog(),
-    cluster: await loadCluster(cluster),
-  });
+    cluster: definition,
+  };
+
+  return runInCluster(definition, () => resolveApp(config, context));
 }
 
-export function loadAppConfig(file: string): Promise<AppConfig> {
-  return loadResolved(currentCluster(), file);
+export function loadAppConfig(
+  file: string,
+  cluster: string = currentCluster(),
+): Promise<AppConfig> {
+  return loadResolved(cluster, file);
 }
 
-export async function loadAllAppConfigs(): Promise<AppConfig[]> {
-  const cluster = currentCluster();
+export async function loadAllAppConfigs(
+  cluster: string = currentCluster(),
+): Promise<AppConfig[]> {
   const configs: AppConfig[] = [];
 
   for (const file of listAppFiles(cluster)) {
