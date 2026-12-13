@@ -167,7 +167,7 @@ Omni's one RWO PVC (`persistence`, 16Gi) comes from the TrueNAS CSI driver over 
 
 - Consider dropping the `dex-admin-password` AWS secret from `platform/aws.ts`. It regenerates on a rebuild and is also a stack output (`dexAdminPasswordOutput`). Keep the etcd key: losing it loses Omni's data.
 - Omni's backup bucket and IAM user are protected resources in foundation. Do not recreate them from `omni-platform`.
-- The README's first-run checks (Talos ingress firewall, Cilium TPROXY, Gateway address, etcd listener, `kubelet-serving-cert-approver` namespace, the generated SDK note) are all still unverified because nothing has been applied.
+- The README's first-run checks were all verified on the first bring-up; see "Verify on first run" in `clusters/omni/infra/README.md` for what each one turned out to need.
 
 ## 3. Optional follow-ups
 

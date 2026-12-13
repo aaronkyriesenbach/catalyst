@@ -61,4 +61,4 @@ cd infra/truenas
 pulumi package add terraform-provider truenas/truenas <version>
 ```
 
-Then in `sdks/truenas/package.json` set `typescript` and `@types/node` to the versions the omni SDK uses (`clusters/omni/infra/config/sdks/omni/package.json`), and keep `@pulumi/truenas` in the root `package.json` pointing at `file:infra/truenas/sdks/truenas` (the generator writes a path relative to the project).
+Then in `sdks/truenas/package.json` set `typescript` and `@types/node` to the versions in the root `package.json`, and keep `@pulumi/truenas` in the root `package.json` pointing at `file:infra/truenas/sdks/truenas` (the generator writes a path relative to the project).
