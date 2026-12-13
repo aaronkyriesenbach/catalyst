@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse } from "yaml";
+import { splitClusterLabel } from "./cluster-jobs";
 
 const usage = `Usage: bun run diff-renders <base-dir> <head-dir>
 
@@ -38,13 +39,16 @@ function statusOf(inBase: boolean, inHead: boolean): Change["status"] {
 }
 
 function groupFor(label: string): string | null {
+  const { cluster, rest } = splitClusterLabel(label);
+
   for (const [prefix, group] of labelPrefixes) {
-    if (label.startsWith(prefix)) {
-      return group(label.slice(prefix.length));
+    if (rest.startsWith(prefix)) {
+      const name = group(rest.slice(prefix.length));
+
+      return cluster === undefined ? name : `${cluster}/${name}`;
     }
   }
 
-  // `main` repeats every Application already in the render-argo-app-* outputs.
   return null;
 }
 
