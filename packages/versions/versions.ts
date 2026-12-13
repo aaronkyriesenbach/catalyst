@@ -263,7 +263,7 @@ export const images = {
   },
   awsCli: {
     name: "docker.io/amazon/aws-cli",
-    tag: "2.43.2",
+    tag: "2.43.3",
     mirrored: false,
   },
 } as const satisfies Record<string, ImageEntry>;
