@@ -1,19 +1,21 @@
-import type {
-  IPodSecurityContext,
-  ISecurityContext,
-  IVolume,
-  IVolumeMount,
-} from "kubernetes-models/v1";
+import type { IVolume, IVolumeMount } from "kubernetes-models/v1";
 import { cluster } from "@catalyst/core/cluster";
 import { buildNasPersistentVolumePair } from "@catalyst/k8s/storage";
+import { site } from "@catalyst/site";
+
+export {
+  nonRootId,
+  podSecurityContext,
+  restrictedContainer,
+  tmpMount,
+  tmpVolume,
+} from "@catalyst/k8s/security";
 
 export const arrNamespace = "arr";
 
 export const sabnzbdApiKeySecret = { name: "sabnzbd-api-key", key: "api-key" };
 
-export const timezone = "America/New_York";
-export const nonRootId = 1000;
-// Pod CIDR of the cluster; qBittorrent and SABnzbd trust it because forward auth guards the route.
+export const timezone = site.timezone;
 export const podCidr = cluster.network.podCidr;
 
 // Every app mounts the same export at the same path, so a hardlink or atomic move between
@@ -29,33 +31,6 @@ export const mediaPaths = {
   usenetComplete: `${mediaMountPath}/downloads/usenet/complete`,
   usenetIncomplete: `${mediaMountPath}/downloads/usenet/incomplete`,
 } as const;
-
-export const podSecurityContext: IPodSecurityContext = {
-  runAsNonRoot: true,
-  runAsUser: nonRootId,
-  runAsGroup: nonRootId,
-  fsGroup: nonRootId,
-  fsGroupChangePolicy: "OnRootMismatch",
-  seccompProfile: { type: "RuntimeDefault" },
-};
-
-// The Pod Security `restricted` profile, plus a read-only root for images that support one.
-export function restrictedContainer(
-  overrides?: Pick<ISecurityContext, "readOnlyRootFilesystem">,
-): ISecurityContext {
-  return {
-    runAsNonRoot: true,
-    runAsUser: nonRootId,
-    runAsGroup: nonRootId,
-    allowPrivilegeEscalation: false,
-    capabilities: { drop: ["ALL"] },
-    seccompProfile: { type: "RuntimeDefault" },
-    ...overrides,
-  };
-}
-
-export const tmpVolume: IVolume = { name: "tmp", emptyDir: {} };
-export const tmpMount: IVolumeMount = { name: "tmp", mountPath: "/tmp" };
 
 export const mediaMount: IVolumeMount = {
   name: "media",

@@ -8,36 +8,40 @@ import {
 import { buildNasPersistentVolumePair } from "@catalyst/k8s/storage";
 import { buildNamespaceSecretReader } from "@catalyst/k8s/cross-namespace";
 import { applyModifiers, withIscsiVolumes } from "@catalyst/platform/modifiers";
-import { image } from "@catalyst/versions/images";
+import { cluster } from "@catalyst/core/cluster";
 import {
-  arrNamespace,
-  mediaMount,
-  mediaNfsPath,
-  mediaPaths,
-  mediaVolume,
-  podCidr,
   podSecurityContext,
   restrictedContainer,
-  timezone,
   tmpMount,
   tmpVolume,
-} from "./arr/common";
-import {
-  providerProperties,
-  providerSecret,
-  usenetCategories,
-  usenetProviders,
-  type UsenetProvider,
-} from "./arr/usenet";
+} from "@catalyst/k8s/security";
+import { site } from "@catalyst/site";
+import { image } from "@catalyst/versions/images";
 import {
   rustnzbApiKeySecret,
   rustnzbName,
   rustnzbNamespace,
   rustnzbPort,
 } from "./rustnzb/common";
+import {
+  providerProperties,
+  providerSecretName,
+  usenetProviders,
+  type UsenetProvider,
+} from "./rustnzb/providers";
 
 const name = rustnzbName;
 const port = rustnzbPort;
+
+const categories = ["Default", "radarr", "sonarr", "lidarr", "bookorbit"];
+
+const mediaMountPath = "/data";
+const mediaNfsPath = "/mnt/tank/data/media";
+const usenetPaths = {
+  incomplete: `${mediaMountPath}/downloads/usenet/incomplete`,
+  complete: `${mediaMountPath}/downloads/usenet/complete`,
+};
+const mediaMount = { name: "media", mountPath: mediaMountPath };
 
 const mediaClaim = `${name}-media`;
 const configSecret = `${name}-config`;
@@ -59,22 +63,19 @@ const generalTable = [
   "[general]",
   'listen_addr = "0.0.0.0"',
   `port = ${port}`,
-  `incomplete_dir = ${tomlString(mediaPaths.usenetIncomplete)}`,
-  `complete_dir = ${tomlString(mediaPaths.usenetComplete)}`,
+  `incomplete_dir = ${tomlString(usenetPaths.incomplete)}`,
+  `complete_dir = ${tomlString(usenetPaths.complete)}`,
   `data_dir = ${tomlString(stateDir)}`,
-  `trusted_proxies = ${tomlStrings([podCidr])}`,
+  `trusted_proxies = ${tomlStrings([cluster.network.podCidr])}`,
 ].join("\n");
 
-const categoryTables = ["Default", ...usenetCategories, "bookorbit"].map(
-  (category) =>
-    [
-      "[[categories]]",
-      `name = ${tomlString(category)}`,
-      ...(category === "Default"
-        ? []
-        : [`output_dir = ${tomlString(category)}`]),
-      "post_processing = 3",
-    ].join("\n"),
+const categoryTables = categories.map((category) =>
+  [
+    "[[categories]]",
+    `name = ${tomlString(category)}`,
+    ...(category === "Default" ? [] : [`output_dir = ${tomlString(category)}`]),
+    "post_processing = 3",
+  ].join("\n"),
 );
 
 const serverTables = usenetProviders.map((provider) =>
@@ -122,7 +123,7 @@ const base: WorkloadApp = {
           stateDir,
         ],
         env: [
-          { name: "TZ", value: timezone },
+          { name: "TZ", value: site.timezone },
           { name: "HOME", value: "/tmp" },
           { name: "RUSTNZB_CONFIG_MANAGED", value: "1" },
           {
@@ -160,7 +161,7 @@ const base: WorkloadApp = {
       { name: "api-key", secret: { secretName: apiKeySecret } },
       { name: "credentials", secret: { secretName: credentialsSecret } },
       tmpVolume,
-      mediaVolume(mediaClaim),
+      { name: "media", persistentVolumeClaim: { claimName: mediaClaim } },
     ],
   },
   extraResources: [
@@ -189,7 +190,10 @@ const base: WorkloadApp = {
       configSecret,
       usenetProviders.flatMap((provider) =>
         providerProperties.map((property) => ({
-          remoteKey: awsRemoteKey(arrNamespace, providerSecret(provider)),
+          remoteKey: awsRemoteKey(
+            rustnzbNamespace,
+            providerSecretName(provider),
+          ),
           property,
           secretKey: `${provider.name}_${property}`,
         })),

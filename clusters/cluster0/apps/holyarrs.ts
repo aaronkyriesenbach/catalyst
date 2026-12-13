@@ -19,14 +19,15 @@ import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { execCheck, httpCheck, readiness, startup } from "@catalyst/k8s/probes";
 import { image } from "@catalyst/versions/images";
 import {
-  arrNamespace,
-  mediaMountPath,
   restrictedContainer,
-  timezone,
   tmpMount,
   tmpVolume,
-} from "./arr/common";
+} from "@catalyst/k8s/security";
+import { site } from "@catalyst/site";
 import { rustnzbApiKeySecret, rustnzbNamespace } from "./rustnzb/common";
+
+const indexerSecretsNamespace = "arr";
+const mediaMountPath = "/data";
 
 const name = "holyarrs";
 const port = 6262;
@@ -80,7 +81,7 @@ const extraResources = [
   ...indexers.map(({ secret }) =>
     buildAwsExternalSecret(secret, [
       {
-        remoteKey: awsRemoteKey(arrNamespace, secret),
+        remoteKey: awsRemoteKey(indexerSecretsNamespace, secret),
         property: "api-key",
         secretKey: "api-key",
       },
@@ -104,7 +105,7 @@ const base: WorkloadApp = {
         },
         ports: [{ name: "http", containerPort: port }],
         env: [
-          { name: "TZ", value: timezone },
+          { name: "TZ", value: site.timezone },
           {
             name: "HOLYARRS_ALLOWED_HOSTS",
             value: appHostname(name, hostOptions),

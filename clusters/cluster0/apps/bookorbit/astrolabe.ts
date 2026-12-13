@@ -10,8 +10,10 @@ import {
 } from "@catalyst/k8s/secrets";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { image } from "@catalyst/versions/images";
-import { arrNamespace, restrictedContainer } from "../arr/common";
+import { restrictedContainer } from "@catalyst/k8s/security";
 import { rustnzbApiKeySecret, rustnzbNamespace } from "../rustnzb/common";
+
+const indexerSecretsNamespace = "arr";
 
 const appName = "bookorbit";
 const name = `${appName}-astrolabe`;
@@ -74,7 +76,7 @@ export const astrolabeResources: ResourceLike[] = [
   ...indexers.map(({ secret }) =>
     buildAwsExternalSecret(secret, [
       {
-        remoteKey: awsRemoteKey(arrNamespace, secret),
+        remoteKey: awsRemoteKey(indexerSecretsNamespace, secret),
         property: "api-key",
         secretKey: "api-key",
       },

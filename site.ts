@@ -55,6 +55,7 @@ const vlans = {
 export const site = {
   domain: "lab53.net",
   awsSecretsPrefix: "lab53",
+  timezone: "America/New_York",
   lanCidr: "192.168.0.0/16",
   nas: { ip: "192.168.53.120", path: "/mnt/tank/data" },
   network: {

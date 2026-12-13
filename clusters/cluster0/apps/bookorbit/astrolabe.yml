@@ -114,6 +114,7 @@ ai:
 bookRequests:
   automation:
     autoGrabEnabled: true
+    autoGrabMinScore: 50
     importFormats: preferred
     destinations:
       ebook:
