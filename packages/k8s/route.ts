@@ -230,7 +230,7 @@ function buildCiliumRoute(
     namespace: gateway.namespace,
     sectionName: "https",
   }));
-  const backendRefs = [{ name: serviceName ?? name, port, namespace }];
+  const backendRefs = () => [{ name: serviceName ?? name, port, namespace }];
   const metadata = { name, namespace };
   const apiVersion = "gateway.networking.k8s.io/v1";
 
@@ -239,7 +239,11 @@ function buildCiliumRoute(
       apiVersion,
       kind: "HTTPRoute",
       metadata,
-      spec: { parentRefs, hostnames: [hostname], rules: [{ backendRefs }] },
+      spec: {
+        parentRefs,
+        hostnames: [hostname],
+        rules: [{ backendRefs: backendRefs() }],
+      },
     };
   }
 
@@ -255,7 +259,7 @@ function buildCiliumRoute(
         },
       },
     ],
-    backendRefs,
+    backendRefs: backendRefs(),
   }));
 
   return {
@@ -275,7 +279,7 @@ function buildCiliumRoute(
           backendRefs: [remoteOrLocalOutpostBackend(routing)],
         },
         ...skipRules,
-        { filters: [externalAuthFilter(routing)], backendRefs },
+        { filters: [externalAuthFilter(routing)], backendRefs: backendRefs() },
       ],
     },
   };
