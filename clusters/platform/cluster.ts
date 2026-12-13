@@ -25,7 +25,7 @@ const cluster: ClusterDefinition = {
       gateway: site.platform.gateways.internal,
     },
   },
-  edge: { cloudflareTunnelId: "00000000-0000-0000-0000-000000000000" },
+  edge: { cloudflareTunnelId: "0b9d52e7-a24a-4311-87bf-a15f8674fb8b" },
   gitops: {
     projects: {
       [Project.SYSTEM]: {

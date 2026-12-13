@@ -83,6 +83,10 @@ export function resolveWaf(
   externallyAccessible: boolean | undefined,
   waf: WafSetting | undefined,
 ): ResolvedWaf | undefined {
+  if (cluster.routing.kind !== "traefik") {
+    return undefined;
+  }
+
   if (!externallyAccessible) {
     if (waf !== undefined) {
       throw new Error(

@@ -1,10 +1,17 @@
 import { HTTPRoute } from "@kubernetes-models/gateway-api/gateway.networking.k8s.io/v1";
+import { cluster } from "@catalyst/core/cluster";
+import type { Routing } from "@catalyst/core/types";
 import {
   authentikNamespace,
   authentikServiceName,
   authentikServicePort,
+  FORWARD_AUTH_ALLOWED_RESPONSE_HEADERS,
+  FORWARD_AUTH_IDENTITY_HEADERS,
   FORWARD_AUTH_MIDDLEWARE_NAME,
+  OUTPOST_ENVOY_CHECK_PATH,
   OUTPOST_PATH_PREFIX,
+  REMOTE_OUTPOST_SERVICE_NAME,
+  REMOTE_OUTPOST_SERVICE_PORT,
 } from "@catalyst/platform/auth";
 import { appHostname } from "@catalyst/platform/hostnames";
 import {
@@ -18,10 +25,48 @@ type RouteOptions = {
   serviceName?: string;
   namespace?: string;
   externallyAccessible?: boolean;
-  /** Forward auth through the authentik outpost; the `forward-auth` Middleware must exist in the route's namespace. */
   authentikForwardAuth?: boolean;
-  /** Required for externally accessible routes. The `crowdsec-appsec` Middleware must exist in the route's namespace unless exempt. */
+  skipPathRegex?: readonly string[];
   waf?: WafSetting;
+};
+
+type CiliumRouting = Extract<Routing, { kind: "cilium" }>;
+
+type ExternalAuthFilter = {
+  type: "ExternalAuth";
+  externalAuth: {
+    protocol: "HTTP";
+    backendRef: { name: string; namespace?: string; port: number };
+    http: {
+      path: string;
+      allowedHeaders: string[];
+      allowedResponseHeaders: string[];
+    };
+  };
+};
+
+type RequestHeaderModifierFilter = {
+  type: "RequestHeaderModifier";
+  requestHeaderModifier: { remove: string[] };
+};
+
+type BackendRef = { name: string; namespace?: string; port: number };
+
+export type CiliumHttpRoute = {
+  apiVersion: "gateway.networking.k8s.io/v1";
+  kind: "HTTPRoute";
+  metadata: { name: string; namespace?: string };
+  spec: {
+    parentRefs: { name: string; namespace: string; sectionName: string }[];
+    hostnames: string[];
+    rules: {
+      matches?: {
+        path: { type: "PathPrefix" | "RegularExpression"; value: string };
+      }[];
+      filters?: (ExternalAuthFilter | RequestHeaderModifierFilter)[];
+      backendRefs: BackendRef[];
+    }[];
+  };
 };
 
 export function extensionRefFilter(middlewareName: string) {
@@ -36,6 +81,18 @@ export function extensionRefFilter(middlewareName: string) {
 }
 
 export function buildRoute(
+  name: string,
+  port: number,
+  options?: RouteOptions,
+): HTTPRoute | CiliumHttpRoute {
+  const routing = cluster.routing;
+
+  return routing.kind === "traefik"
+    ? buildTraefikRoute(name, port, options)
+    : buildCiliumRoute(name, port, routing, options);
+}
+
+function buildTraefikRoute(
   name: string,
   port: number,
   options?: RouteOptions,
@@ -58,14 +115,14 @@ export function buildRoute(
   const wafEnabled = resolveWaf(name, externallyAccessible, waf) !== undefined;
   const hostname = appHostname(name, { subDomain, externallyAccessible });
 
+  const { internal, external } = cluster.routing;
   const parentRefs = externallyAccessible
     ? [
-        { name: "traefik-external", namespace: "traefik" },
-        { name: "traefik-internal", namespace: "traefik" },
+        { name: external.name, namespace: external.namespace },
+        { name: internal.name, namespace: internal.namespace },
       ]
-    : [{ name: "traefik-internal", namespace: "traefik" }];
+    : [{ name: internal.name, namespace: internal.namespace }];
 
-  // WAF first so attacks are rejected before the OIDC redirect.
   const wafFilters = wafEnabled
     ? [extensionRefFilter(WAF_MIDDLEWARE_NAME)]
     : [];
@@ -76,7 +133,6 @@ export function buildRoute(
       : []),
   ];
 
-  // Login redirects and callbacks land on the app's own host, so the outpost must be routable there.
   const outpostRule = authentikForwardAuth
     ? [
         {
@@ -120,4 +176,107 @@ export function buildRoute(
       ],
     },
   });
+}
+
+function remoteOrLocalOutpostBackend(routing: CiliumRouting): BackendRef {
+  return routing.forwardAuth.kind === "local"
+    ? {
+        name: authentikServiceName,
+        namespace: authentikNamespace,
+        port: authentikServicePort,
+      }
+    : {
+        name: REMOTE_OUTPOST_SERVICE_NAME,
+        port: REMOTE_OUTPOST_SERVICE_PORT,
+      };
+}
+
+function externalAuthFilter(routing: CiliumRouting): ExternalAuthFilter {
+  return {
+    type: "ExternalAuth",
+    externalAuth: {
+      protocol: "HTTP",
+      backendRef: remoteOrLocalOutpostBackend(routing),
+      http: {
+        path: OUTPOST_ENVOY_CHECK_PATH,
+        allowedHeaders: ["cookie"],
+        allowedResponseHeaders: [...FORWARD_AUTH_ALLOWED_RESPONSE_HEADERS],
+      },
+    },
+  };
+}
+
+function buildCiliumRoute(
+  name: string,
+  port: number,
+  routing: CiliumRouting,
+  options?: RouteOptions,
+): CiliumHttpRoute {
+  const {
+    subDomain,
+    serviceName,
+    namespace,
+    externallyAccessible,
+    authentikForwardAuth,
+    skipPathRegex,
+  } = options ?? {};
+
+  const hostname = appHostname(name, { subDomain, externallyAccessible });
+  const gateways = externallyAccessible
+    ? [routing.internal, routing.external]
+    : [routing.internal];
+  const parentRefs = gateways.map((gateway) => ({
+    name: gateway.name,
+    namespace: gateway.namespace,
+    sectionName: "https",
+  }));
+  const backendRefs = [{ name: serviceName ?? name, port, namespace }];
+  const metadata = { name, namespace };
+  const apiVersion = "gateway.networking.k8s.io/v1";
+
+  if (!authentikForwardAuth) {
+    return {
+      apiVersion,
+      kind: "HTTPRoute",
+      metadata,
+      spec: { parentRefs, hostnames: [hostname], rules: [{ backendRefs }] },
+    };
+  }
+
+  const skipRules = (skipPathRegex ?? []).map((regex) => ({
+    matches: [{ path: { type: "RegularExpression" as const, value: regex } }],
+    filters: [
+      {
+        type: "RequestHeaderModifier" as const,
+        requestHeaderModifier: {
+          remove: FORWARD_AUTH_IDENTITY_HEADERS.map((header) =>
+            header.toLowerCase(),
+          ),
+        },
+      },
+    ],
+    backendRefs,
+  }));
+
+  return {
+    apiVersion,
+    kind: "HTTPRoute",
+    metadata,
+    spec: {
+      parentRefs,
+      hostnames: [hostname],
+      rules: [
+        {
+          matches: [
+            {
+              path: { type: "PathPrefix" as const, value: OUTPOST_PATH_PREFIX },
+            },
+          ],
+          backendRefs: [remoteOrLocalOutpostBackend(routing)],
+        },
+        ...skipRules,
+        { filters: [externalAuthFilter(routing)], backendRefs },
+      ],
+    },
+  };
 }
