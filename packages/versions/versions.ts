@@ -93,7 +93,7 @@ export const images = {
   },
   radicale: {
     name: "docker.io/11notes/radicale",
-    tag: "3.9.2",
+    tag: "3.9.3",
     mirrored: true,
   },
   bun: {
