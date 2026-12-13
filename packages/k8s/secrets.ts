@@ -39,10 +39,8 @@ type GeneratedSecretOptions = {
 export const ROTATING_CONSUMER_REFRESH_INTERVAL = "1m";
 export const STATIC_CONSUMER_REFRESH_INTERVAL = "1h";
 
-const AWS_KEY_PREFIX = `${site.awsSecretsPrefix}/${cluster.name}`;
-
 export function awsRemoteKey(namespace: string, name: string): string {
-  return `${AWS_KEY_PREFIX}/${namespace}/${name}`;
+  return `${site.awsSecretsPrefix}/${cluster.name}/${namespace}/${name}`;
 }
 
 export const AWS_STORE: ISecretStoreRef = {
