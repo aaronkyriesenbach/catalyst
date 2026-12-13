@@ -6,7 +6,6 @@ import {
   HelmRepository,
   OCIRepository,
 } from "@kubernetes-models/flux-cd/source.toolkit.fluxcd.io/v1";
-import { isRecord } from "@catalyst/core/yaml";
 import type { HelmRelease } from "@catalyst/core/types";
 import { helmCharts, type HelmChartEntry } from "@catalyst/versions/versions";
 import { FLUX_NAMESPACE } from "./layout";
@@ -236,8 +235,4 @@ export function buildHelmObjects(
       },
     }),
   };
-}
-
-export function isEmptyValues(value: unknown): boolean {
-  return isRecord(value) && Object.keys(value).length === 0;
 }

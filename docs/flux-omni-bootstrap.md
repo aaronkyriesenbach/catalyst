@@ -132,7 +132,7 @@ The first experiments bootstrapped Cilium and flux-operator with Talos inline ma
 
 ## Rendering and delivery
 
-Flux Kustomizations read plain YAML; there is no equivalent of the CMP plugin. The renderer runs in CI and Flux reads its output. The prototype (`tools/experiments/flux-render.ts` in the tag `archive/flux-exp-code`) renders each app with `renderApp`, writes `flux/<app>.yaml` (Kustomizations) and `apps/<app>/` (resources and Helm objects), and the typed models come from `@kubernetes-models/flux-cd` 4.0.0.
+Flux Kustomizations read plain YAML; there is no equivalent of the CMP plugin. The renderer runs in CI and Flux reads its output. The renderer is now real (`packages/flux/`, `bun run render-flux <cluster> <outdir>`, described in `docs/flux-delivery.md`); it grew out of the prototype (`tools/experiments/flux-render.ts` in the tag `archive/flux-exp-code`): it renders each app with `renderApp`, writes `flux/<app>.yaml` (Kustomizations) and `apps/<app>/` (resources and Helm objects), and the typed models come from `@kubernetes-models/flux-cd` 4.0.0.
 
 | Delivery                                                                                                        | Result                                                                                                                                                                                                                                                                                                                                                      |
 | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -196,9 +196,9 @@ Settled: delivery is an OCI artifact per cluster (branch is the tested fallback)
 2. **Per-cluster resolution.** The `cluster` singleton is read at import time in `packages/k8s/secrets.ts` (the AWS key prefix) and `packages/platform/waf.ts` (trusted CIDRs), plus a handful of apps; image source, gateway reference and hostnames are not yet per cluster.
 3. **Cross-cluster derivation.** `authentik` already derives from `catalog.entries` across all clusters; `gatus` and `limit-ranges` read one cluster. What aggregates across clusters and what does not.
 4. **Hostname and DNS ownership** across clusters, and a cross-cluster uniqueness check (`validate` checks one cluster).
-5. **Dependencies** between Kustomizations: derived or declared.
-6. **Publishing:** artifact layout and tags, change detection, promotion channels, signing, and what runs where given that Omni is not reachable from GitHub-hosted runners.
-7. **Verification:** PR rendering and diffs for N clusters, and a render check for the Omni manifests too.
+5. **Dependencies** between Kustomizations: declared (`BaseApp.dependsOn`, validated for existence and cycles by the renderer).
+6. **Publishing:** done in `.github/workflows/publish.yml` and `tools/publish-flux.ts` (see `docs/flux-delivery.md`; the ghcr.io push is untested until the workflow first runs). Promotion channels and signing remain open, and so does what applies the Omni templates given that Omni is not reachable from GitHub-hosted runners.
+7. **Verification:** `render-all`, `render-charts` and `validate` iterate every cluster and `verify.yml` runs the Flux checks. A render check for the Omni manifests is still open.
 
 ## Not tested
 

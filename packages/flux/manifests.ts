@@ -1,6 +1,6 @@
 import { parseAllDocuments } from "yaml";
 import { isRecord } from "@catalyst/core/yaml";
-import { apiGroupOf, scopeOf } from "./scope";
+import { scopeOf, type ObjectScope } from "./scope";
 
 export type Manifest = {
   apiVersion: string;
@@ -60,10 +60,6 @@ export function manifestName(manifest: Manifest): string {
   return manifest.metadata?.name ?? "(unnamed)";
 }
 
-export function apiGroup(manifest: Manifest): string {
-  return apiGroupOf(manifest.apiVersion);
-}
-
 export function withDefaultNamespace(
   app: string,
   manifests: readonly Manifest[],
@@ -71,7 +67,7 @@ export function withDefaultNamespace(
 ): { manifests: Manifest[]; uses: NamespaceUse[] } {
   const uses: NamespaceUse[] = [];
   const scoped = manifests.map((manifest): Manifest => {
-    let scope;
+    let scope: ObjectScope;
 
     try {
       scope = scopeOf(manifest.apiVersion, manifest.kind);
