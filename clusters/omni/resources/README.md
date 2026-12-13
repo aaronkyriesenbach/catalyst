@@ -21,7 +21,7 @@ omnictl get infraproviders   # opens the browser once to register a key for your
 
 ## Adding a managed cluster
 
-1. Add a VLAN to `site.ts` and list its id in `site.omni.managedVlans`. `infra/unifi` creates the network, zone and policies (SideroLink to the Omni Gateway, internet, admin access) and `infra/proxmox` creates the SDN vnet, named by `sdnVnetId` (the VLAN name without dashes, eight characters at most). Apply both.
+1. Add a VLAN to `site.ts` and list its id in `site.omni.managedVlans` (today `platform` 30, `internal-cluster` 40 and `external-cluster` 50). `infra/unifi` creates the network, zone and policies (SideroLink to the Omni Gateway, internet, admin access) and `infra/proxmox` creates the SDN vnet, named by `sdnVnetId` (the VLAN name without dashes, eight characters at most, so the vnets are `platform`, `internal` and `external`). The vnet tag is the VLAN id on the VLAN-aware `vmbr0`, which is why a machine class uses `vlan: 0`. Apply both. Replacing a VLAN's name while keeping its id (as `sandbox` became `platform`) needs the old network and vnet deleted before the new one is created, because UniFi and Proxmox both reject a duplicate VLAN tag.
 2. Create `clusters/<name>/machine-class.yaml` with `network_bridge` set to that vnet id and `vlan: 0`, and `clusters/<name>/omni-cluster.yaml` naming the class.
 3. `omnictl apply`, then `omnictl cluster template sync`.
 
@@ -41,4 +41,4 @@ omnictl get infraproviders   # opens the browser once to register a key for your
 
 ## Verified on the sandbox cluster
 
-A one-control-plane, one-worker `sandbox` cluster comes up from a template on its own VLAN (`10.53.30.0/24`): the VMs are created on the `sandbox` vnet, both machines connect over SideroLink across VLANs (443 and WireGuard `50180/udp` to the Omni Gateway) and the cluster reaches `ready`. Deleting it removes the VMs, ISOs and pools. Not yet checked: `kubectl` through the Kubernetes proxy at `omni-k8s.int.lab53.net`, which needs an interactive OIDC login.
+A one-control-plane, one-worker `sandbox` cluster (since deleted; its VLAN 30 is now `platform`) came up from a template on its own VLAN (`10.53.30.0/24`): the VMs were created on the `sandbox` vnet (now `platform`), both machines connected over SideroLink across VLANs (443 and WireGuard `50180/udp` to the Omni Gateway) and the cluster reached `ready`. Deleting it removed the VMs, ISOs and pools. Not yet checked: `kubectl` through the Kubernetes proxy at `omni-k8s.int.lab53.net`, which needs an interactive OIDC login.

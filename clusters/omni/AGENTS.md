@@ -38,5 +38,5 @@ Omni's one RWO volume (`persistence`, 16Gi) comes from the TrueNAS CSI driver ov
 - The StorageClass reclaim policy is `Retain`: deleting the PVC must not delete the zvol that holds Omni's etcd data. A rebuild leaves the old zvol on the NAS to be removed by hand.
 - The API key is the `omni` key that `lab-truenas` creates (`omniApiKeyValue`), read through the `truenasStack` reference in `omni-platform` and written to the `truenas-api-credentials` Secret. The driver connects to `wss://<NAS>/api/current` with TLS verification off, as cluster0 does. Like the other keys it is owned by the admin user, so it carries that user's full privileges.
 - The Talos nodes need the `iscsi-tools` extension: the node plugin runs the host's `iscsiadm` through `nsenter`, which on Talos lives in `/usr/local/sbin`.
-- The controller reaches the NAS API on 443 and the nodes reach iSCSI on 3260; both are allowed from the `omni` zone by the `omni-to-nas` rules in `infra/unifi/policies.ts`.
+- The controller reaches the NAS API on 443 and the nodes reach iSCSI on 3260; both are allowed from the `omni` zone by the `omni-to-nas` rules in `infra/unifi/policies.ts` (the `platform` zone has the same ports through `platform-to-nas`).
 - `omni.ts` depends on the CSI release, so the driver is deployed even while `omniEnabled` is `"false"`.
