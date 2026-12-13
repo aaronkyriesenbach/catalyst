@@ -11,12 +11,15 @@ eval "$(aws configure export-credentials --format env)"
 pulumi config set --secret cloudflare:apiToken
 ```
 
-It needs account permissions API Tokens Edit and Cloudflare Tunnel Edit, and zone permissions DNS Edit and Zone Read on `lab53.net`. Cloudflare only lets a token grant permissions it holds itself.
+It needs account permissions API Tokens Edit and Cloudflare Tunnel Edit, and zone permissions DNS Edit, Zone Read and Zone WAF Edit on `lab53.net`. Cloudflare only lets a token grant permissions it holds itself.
 
 ## What it owns
 
 - `cluster0` tunnel (`configSrc: local`) and its 32-byte secret. The secret is only readable at creation, so a tunnel cannot be adopted: replacing it means a new `TunnelID`.
 - `cluster0-cert-manager`, `cluster0-external-dns` and `omni-cert-manager`: account tokens with DNS Write and Zone Read on the `lab53.net` zone only. The `omni-platform` stack reads `omni-cert-manager` directly through a stack reference (Omni does not depend on cluster0's AWS Secrets Manager path).
+- `custom-rules` (`waf.ts`): the zone's custom-rules entrypoint (phase `http_request_firewall_custom`), which holds one rule, `block-non-us`, blocking every request whose source country is not `US`. It was created by hand and imported: `pulumi import cloudflare:index/ruleset:Ruleset custom-rules zones/<zone id>/<ruleset id>`. The ruleset is `protect`ed because deleting it removes the geo-block.
+
+The zone is on the Free plan. Its other protection is not an object in this stack: the Cloudflare Free Managed Ruleset is deployed by default on Free plans (Cloudflare WAF docs, "Get started"), and no managed-rules or rate-limiting entrypoint exists in the zone. Every zone setting except `ipv6` is at its Cloudflare default. Bot management could not be read with this token.
 
 The tunnel is `protect`ed.
 
