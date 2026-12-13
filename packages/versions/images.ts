@@ -1,4 +1,5 @@
 import { site } from "@catalyst/site";
+import { cluster } from "@catalyst/core/cluster";
 import {
   images,
   postgresImages,
@@ -8,6 +9,10 @@ import {
 } from "./versions";
 
 export function mirrorRepository(name: ImageEntry["name"]): string {
+  if (cluster.imageSource === "upstream") {
+    return name;
+  }
+
   for (const [registry, prefix] of Object.entries(site.mirror.prefixes)) {
     if (name.startsWith(`${registry}/`)) {
       return `${site.mirror.host}/${prefix}/${name.slice(registry.length + 1)}`;
@@ -18,7 +23,8 @@ export function mirrorRepository(name: ImageEntry["name"]): string {
 }
 
 function renderImage(entry: ImageEntry): string {
-  const repository = entry.mirrored ? mirrorRepository(entry.name) : entry.name;
+  const mirrored = cluster.imageSource === "mirror" && entry.mirrored;
+  const repository = mirrored ? mirrorRepository(entry.name) : entry.name;
 
   return `${repository}:${entry.tag}`;
 }
