@@ -3,6 +3,7 @@ import type { ClusterDefinition } from "@catalyst/core/types";
 
 const cluster: ClusterDefinition = {
   kind: "standalone",
+  imageSource: "mirror",
   network: {
     podCidr: "10.42.0.0/16",
     serviceCidr: "10.43.0.0/16",

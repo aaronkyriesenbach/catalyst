@@ -110,6 +110,10 @@ export function assertChartImagesMirrored(
   release: string,
   manifests: string,
 ): void {
+  if (cluster.imageSource === "upstream") {
+    return;
+  }
+
   const unmirrored = findUnmirroredImages(release, manifests);
 
   if (unmirrored.length > 0) {

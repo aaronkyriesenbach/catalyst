@@ -136,6 +136,7 @@ export type UnmirroredChartImage = {
 export type Cluster = {
   name: string;
   kind: "standalone";
+  imageSource: "upstream" | "mirror";
   network: {
     podCidr: string;
     serviceCidr: string;
