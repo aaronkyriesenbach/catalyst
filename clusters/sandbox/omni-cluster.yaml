@@ -7,10 +7,10 @@ talos:
 ---
 kind: ControlPlane
 machineClass:
-  name: proxmox-small
+  name: sandbox-small
   size: 1
 ---
 kind: Workers
 machineClass:
-  name: proxmox-small
+  name: sandbox-small
   size: 1

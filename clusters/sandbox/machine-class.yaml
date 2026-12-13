@@ -1,7 +1,7 @@
 metadata:
   namespace: default
   type: MachineClasses.omni.sidero.dev
-  id: proxmox-small
+  id: sandbox-small
 spec:
   autoprovision:
     providerid: proxmox
@@ -11,7 +11,7 @@ spec:
       memory: 4096
       disk_size: 20
       storage_selector: 'name == "local-lvm"'
-      network_bridge: omni
+      network_bridge: sandbox
       vlan: 0
       network_firewall: false
       cpu_type: host
