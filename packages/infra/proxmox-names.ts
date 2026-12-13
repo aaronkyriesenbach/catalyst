@@ -11,9 +11,13 @@ export function sdnVnetId(vlanName: string): string {
   return vlanName.replaceAll("-", "").slice(0, 8);
 }
 
+export const omniInfraRootPrivileges = ["Sys.Audit", "Sys.Modify"] as const;
+
 export const omniInfraPrivileges = [
   "Datastore.AllocateSpace",
+  "Datastore.AllocateTemplate",
   "Datastore.Audit",
+  "Pool.Allocate",
   "Pool.Audit",
   "SDN.Use",
   "Sys.Audit",

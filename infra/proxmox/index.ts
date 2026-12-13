@@ -5,6 +5,7 @@ import { cidrOf, vlansOf } from "@catalyst/core/network";
 import { site } from "@catalyst/site";
 import {
   omniInfraPrivileges,
+  omniInfraRootPrivileges,
   poolId,
   sdnVnetId,
   storageIds,
@@ -127,6 +128,12 @@ const omniInfraRole = new proxmox.RoleLegacy(
   opts,
 );
 
+const omniInfraRootRole = new proxmox.RoleLegacy(
+  "omni-infra-root",
+  { roleId: "OmniInfraRoot", privileges: [...omniInfraRootPrivileges] },
+  opts,
+);
+
 const omniInfraPassword = new random.RandomPassword("omni-infra-password", {
   length: 32,
   special: false,
@@ -154,6 +161,17 @@ for (const path of ["/vms", "/storage", "/sdn/zones", "/nodes", "/pool"]) {
     opts,
   );
 }
+
+new proxmox.Acl(
+  "omni-infra-root",
+  {
+    path: "/",
+    roleId: omniInfraRootRole.roleId,
+    userId: omniInfraUser.userId,
+    propagate: false,
+  },
+  opts,
+);
 
 if (config.getBoolean("enableFirewall") === true) {
   const adminSources = site.network.adminNetworks.map((cidr) =>
