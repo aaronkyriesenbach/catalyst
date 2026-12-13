@@ -12,7 +12,7 @@
         "@kubernetes-models/traefik": "^2.0.0",
         "@muhlba91/pulumi-proxmoxve": "8.7.0",
         "@pulumi/aws": "7.55.0",
-        "@pulumi/cloudflare": "6.24.0",
+        "@pulumi/cloudflare": "6.25.0",
         "@pulumi/command": "1.3.0",
         "@pulumi/kubernetes": "4.35.1",
         "@pulumi/pulumi": "3.279.0",
@@ -119,7 +119,7 @@
 
     "@pulumi/aws": ["@pulumi/aws@7.55.0", "", { "dependencies": { "@pulumi/pulumi": "^3.269.0", "mime": "^2.0.0" } }, "sha512-lrCwgPGi6o10FR70UZrtvAkqYi9mgoK72z77iStfntHK1V+MH+R3+ZhlWMjpriKwtRADlffUwnmp6bQsNpSa4w=="],
 
-    "@pulumi/cloudflare": ["@pulumi/cloudflare@6.24.0", "", { "dependencies": { "@pulumi/pulumi": "^3.269.0" } }, "sha512-UsgQbHLExQgIFLoGjACgpTeRp359khU6wCNyQ7CNqK6hzgRgyOWKRXg1GqZYOKLEXmA/nKv32p+2S3gM0Va1Vg=="],
+    "@pulumi/cloudflare": ["@pulumi/cloudflare@6.25.0", "", { "dependencies": { "@pulumi/pulumi": "^3.269.0" } }, "sha512-5hhE7GqskZD0gXAPpFehRDiJlFE6DBhjrb2b2YdpUEPtt2hsOgITtWG5qg4CpX6UNcqkyjyZCumbgQ0REngtZw=="],
 
     "@pulumi/command": ["@pulumi/command@1.3.0", "", { "dependencies": { "@pulumi/pulumi": "^3.269.0" } }, "sha512-KrRVG/CmN9yCYJ1Rqn5mkond5wbeLNbgrclityNNN8hgltjSVZ2xwlxAw84fApNk9Bu3AV1bwN5Q/XD56Kisvg=="],
 
