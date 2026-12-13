@@ -1,5 +1,6 @@
 import {
   allocationsOf,
+  ipOf,
   type Ipv4Host,
   type NetworkPlan,
 } from "@catalyst/core/network";
@@ -92,6 +93,14 @@ export const site = {
   omni: {
     vlan: omniVlan,
     managedVlans: [platformVlan, internalClusterVlan, externalClusterVlan],
+  },
+  platform: {
+    vlan: platformVlan,
+    apiVip: ipOf(vlans, platformVlan, "vip", 10),
+    gateways: {
+      internal: ipOf(vlans, platformVlan, "loadBalancer", 50),
+      external: ipOf(vlans, platformVlan, "loadBalancer", 51),
+    },
   },
   proxmox: {
     vlan: proxmoxVlan,
