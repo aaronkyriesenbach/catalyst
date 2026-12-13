@@ -2,42 +2,39 @@
 
 Status: research, verified by experiment on Omni v1.13.3 / Talos v1.14.5 / Kubernetes v1.37.3 / Flux v2.10.2 (flux-operator v0.65.0) / Cilium 1.20.4, 2026-12-13. "Tested" means it ran on a real Omni-managed cluster; "untested" means read from docs only.
 
-Throwaway artifacts: `tools/experiments/` (Flux renderer prototype, final bootstrap template and generator in `plat2/`). The experiment clusters (`fluxtest`, `plattest`, `plat2`) and the AWS IAM objects used for the IRSA test were deleted; `sandbox` was not touched.
+Throwaway artifacts live in `tools/experiments/` (Flux renderer prototype, bootstrap templates and generators). Every experiment cluster and the AWS IAM objects used for the IRSA test were deleted; `sandbox` was restored to its template.
 
-## Verdict
+## Decision
 
-The whole chain works with no manual step: `omnictl cluster template sync` creates three Talos control-plane VMs, Talos applies Cilium, flux-operator and a `FluxInstance` from inline manifests, Flux pulls this repo and reconciles it, and Flux then takes over Cilium and flux-operator as Helm releases. `plat2` reached all-Ready about four minutes after the nodes joined (about nine minutes from `sync`), with zero `kubectl` interventions.
+Omni owns what Flux needs in order to run; Flux owns everything else.
 
-The one piece that does not carry over unchanged is rendering. Flux has no plugin system, so the Bun renderer must run in CI and Flux must read its output.
+| Owner                                       | Objects                                                                                                        |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Omni (`kubernetes.manifests`, `mode: full`) | Cilium, flux-operator, the `FluxInstance`, and the Gateway API CRDs Cilium's gateway controller reads at start |
+| Flux                                        | Everything else, including Cilium's custom resources (IP pools, L2 policies, Gateways)                         |
+
+Reasons:
+
+- A broken Cilium or flux-operator change cannot fix itself through Flux, because Flux needs pod networking. Omni applies through the Kubernetes API, not through pod networking. (Reasoned, not simulated.)
+- One owner per object removes the Talos-to-Flux adoption steps found in the first experiments (matching Helm selectors, identical values, Cilium roll-out flags).
+- It stays declarative: a template in git, applied with `omnictl cluster template sync`, reconciled by Omni.
+
+Flux is therefore not a `HelmRelease` for Cilium or flux-operator, and the rendered per-cluster output must not contain them.
 
 ## The tested design
 
 ```text
-omnictl cluster template sync            (git: clusters/<name>/omni-cluster.yaml + generated patches)
-  -> Omni creates VMs, Talos boots
-  -> Talos applies inline manifests: cilium, flux-operator, FluxInstance
-  -> FluxInstance sync -> GitRepository (this repo, public, no credentials)
-  -> Kustomizations + HelmReleases -> everything else
-  -> HelmReleases "cilium" and "flux-operator" adopt the bootstrap objects
+omnictl cluster template sync            (git: clusters/<name>/omni-cluster.yaml + shared patch + generated manifests)
+  -> Omni creates VMs, Talos boots with no Flannel and no kube-proxy
+  -> Omni applies kubernetes.manifests once the API is up: cilium, flux-operator, FluxInstance (+ Gateway API CRDs)
+  -> FluxInstance sync -> rendered per-cluster artifact -> Kustomizations + HelmReleases for everything else
 ```
 
-### Omni template (all tested)
+A fresh three-node cluster reached all-Ready about four minutes after the nodes joined and nine minutes after `sync`, with no `kubectl` step.
 
-Cluster-wide patch (`network.yaml`), applies to every machine:
+### Why a patch is still needed
 
-```yaml
-apiVersion: v1alpha1
-kind: KubeNetworkConfig
-podSubnets: [10.70.0.0/16]
-serviceSubnets: [10.71.0.0/16]
----
-apiVersion: v1alpha1
-kind: KubeServiceAccountConfig
-issuer:
-  issuerURL: https://oidc.lab53.net/plat2
-```
-
-Control-plane patch (`controlplane.yaml`), on the `ControlPlane` section of the template:
+Flannel and kube-proxy come from Talos, not Omni: every generated control-plane config contained `KubeFlannelCNIConfig` and `KubeProxyConfig` documents, and the template schema has no `cni:` field. Cilium is not built in because it needs choices Talos cannot default. A cluster that should start with Cilium therefore opts out of the Talos defaults. That is one small static file shared by every template (`patches: - file:`), not a switch-out: with the document deleted, no Flannel pod ever exists.
 
 ```yaml
 apiVersion: v1alpha1
@@ -56,113 +53,153 @@ taints:
 labels:
   node.kubernetes.io/exclude-from-external-load-balancers:
     $patch: delete
+```
+
+These documents are control-plane only, so the file goes on the `ControlPlane` section. The last document lets the control-plane nodes run workloads (needed for three combined nodes); it was verified on a live node without a reboot. The other, generated part is only the manifest files: Cilium and flux-operator are `helm template` output (68 KB and 121 KB) rendered from the chart versions in `versions.ts` and a Cilium values file.
+
+### Template shape
+
+```yaml
+kind: Cluster
+name: <cluster>
+kubernetes:
+  version: v1.37.3
+  manifests:
+    - name: cilium
+      mode: full
+      file: cilium.yaml
+    - name: flux-operator
+      mode: full
+      file: flux-operator.yaml
+    - name: flux-instance
+      mode: full
+      file: flux-instance.yaml
+talos:
+  version: v1.14.5
+patches:
+  - name: network
+    file: network.yaml
 ---
-apiVersion: v1alpha1
-kind: KubeInlineManifestConfig
-name: 01-cilium
-manifest: |
-  ...helm template output...
+kind: ControlPlane
+machineClass:
+  name: <class>
+  size: 3
+patches:
+  - name: cilium-cni
+    file: cilium-cni.yaml
 ```
 
-(plus `02-flux-operator` and `03-flux-instance`). `tools/experiments/plat2/gen.ts` writes these.
+Examples: `tools/experiments/ownertest/`, `tools/experiments/cnitest/`.
 
-### Why the details matter (each was hit while testing)
+## Omni manifest sync: tested behaviour
 
-- **Talos 1.14 does not accept the legacy fields next to Omni's generated config.** Omni emits the new documents (`KubeNetworkConfig`, `KubeNodeConfig`, `KubeFlannelCNIConfig`, ...). A patch using `cluster.network`, `cluster.proxy`, `cluster.allowSchedulingOnControlPlanes` is rejected with "already set in the v1alpha1 config". `cluster.inlineManifests` happened to work in the first experiment, but the new `KubeInlineManifestConfig` is the supported form. The Pulumi-built Omni cluster still uses the legacy fields because the Talos Pulumi provider bundles Talos 1.13.
-- **Control-plane-only documents must be on the control-plane machine set.** `KubeProxyConfig` in a cluster-wide patch fails on workers ("only allowed on control plane machines").
-- **`$patch: delete` on `KubeFlannelCNIConfig` is how CNI is turned off.** There is no `cni: none` in the new model. Verified: no flannel pods, nodes go Ready once Cilium starts.
-- **Taint removal works on a live node** without a reboot (`$patch: delete` on the taint key, as in the Talos docs). `taints: {}` does nothing, and Omni does not remove the taint for a control-plane-only cluster by itself.
-- **Config patches can be edited on a running cluster** (Omni updates the machine config in place; no reboot for these documents). Edits made by hand to the `FluxInstance` were not reverted by Talos: inline manifests are applied at config change, not continuously.
-- **Size is not a problem.** A 200 KB control-plane patch (Cilium 68 KB, flux-operator with CRDs 121 KB) was accepted. Gateway API CRDs (1.2 MB) would not be; they must come from Flux.
-- **The service-account issuer cannot be changed on a live cluster.** Changing `issuerURL` made every existing token invalid (`Unauthorized` from Cilium, Flux, CoreDNS) until pods were restarted. Set it in the template at creation, never edit it. If it ever must change, add the old issuer under `accepted.issuers` first.
+| Test                                 | `one-time`                                                                  | `full`                                                                         |
+| ------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Applied on a cluster with no CNI     | yes (waits for the API, not for Ready nodes; node Ready 36 s after)         | yes                                                                            |
+| Manifest added to a running cluster  | applied (a `FluxInstance` needing the operator's CRDs worked; Omni retries) | applied                                                                        |
+| Content edited later                 | updated in Omni, not applied                                                | applied; in-place Cilium change (Hubble, operator replicas) rolled out cleanly |
+| Live field edited by hand            | kept                                                                        | reverted within 2 minutes; fields the manifest does not set are left alone     |
+| Live object deleted by hand          | not recreated                                                               | not recreated within 4 minutes; recreated on the next template change          |
+| Object removed from manifest         | not tested                                                                  | pruned                                                                         |
+| Whole manifest removed from template | not tested                                                                  | everything it applied is deleted (CRDs and ConfigMaps confirmed)               |
+| Size                                 | 121 KB accepted                                                             | 1.2 MB (Gateway API CRDs) accepted and applied                                 |
 
-### Handing Cilium and flux-operator from Talos to Flux (tested)
+Status per object: `omnictl get clusterkubernetesmanifestsstatuses <cluster>`. Limits from the Omni docs: raw YAML only (no Helm, no Kustomize, no remote URLs).
 
-helm-controller takes ownership of existing objects, so a `HelmRelease` named `cilium` / `flux-operator` adopts what Talos applied. Two conditions:
+Hazards of `full`:
 
-1. **Render the bootstrap with `helm template` from the same chart and release name** that the `HelmRelease` uses. The flux-operator `install.yaml` from GitHub does not work: its Deployment selector differs from the chart's, so the upgrade fails with "spec.selector ... field is immutable". With a `helm template` render (plus `--include-crds` and a `Namespace`) the adoption was clean.
-2. **Make the bootstrap values differ from the final values only where unavoidable, and set `operator.rollOutPods: true` and `rollOutCiliumPods: true`.** Gateway API CRDs cannot ride in the inline manifest, so the bootstrap Cilium has `gatewayAPI` off. When Flux later enabled it, the Cilium agent waited forever for CRDs the operator had not registered, because the operator Deployment does not restart on a ConfigMap change. With the roll-out flags (config checksum annotations) it converged on its own and the `GatewayClass` became `Accepted`. Without them it needed a manual `rollout restart`.
+- Removing an entry deletes what it applied. Deleting the Cilium entry removes Cilium; deleting a CRD entry removes every resource of that kind (the Gateway API CRDs would take every Gateway and HTTPRoute with them).
+- A hand-deleted object stays deleted until the next template change.
+- Omni is internal (`omni.int.lab53.net`). GitHub-hosted runners cannot run `omnictl sync`. Applying after a merge needs a self-hosted runner or a tunnel; otherwise a Renovate bump to Cilium reaches clusters only when someone syncs.
 
-Also seen: with two control-plane replicas of `cilium-operator` and one node, a rollout deadlocks on anti-affinity. Not a problem with three nodes.
+## Talos 1.14 facts that shaped the templates
 
-### Flux bootstrap choices
+- **Omni emits the new Talos documents** (`KubeNetworkConfig`, `KubeNodeConfig`, `KubeFlannelCNIConfig`, ...). Patches using legacy fields (`cluster.network`, `cluster.proxy`, `cluster.allowSchedulingOnControlPlanes`) are rejected with "already set in the v1alpha1 config". The Pulumi-built Omni cluster still uses the legacy fields because the Talos Pulumi provider bundles Talos 1.13.
+- **Control-plane-only documents must be on the control-plane machine set.** `KubeProxyConfig` in a cluster-wide patch fails on workers.
+- **CNI off is `$patch: delete` on `KubeFlannelCNIConfig`.** Verified: no flannel pods.
+- **Taint removal needs `$patch: delete` on the key.** `taints: {}` does nothing, and Omni does not remove the taint on a control-plane-only cluster.
+- **Config patches can be edited on a running cluster** and Omni updates machine config in place.
+- **The service-account issuer cannot be changed on a live cluster.** Changing `KubeServiceAccountConfig.issuer.issuerURL` invalidated every token (`Unauthorized` from Cilium, Flux, CoreDNS) until pods restarted. Set it in the template at creation. To change it later, list the old issuer under `accepted.issuers` first.
+- **Talos inline manifests (`KubeInlineManifestConfig`)** are applied once, when the name first appears: later content edits, manual edits and deletions are neither reverted nor recreated. They worked (a 200 KB patch was accepted) but give no status and no reconciliation, so Omni `kubernetes.manifests` is preferred.
 
-- **flux-operator + `FluxInstance`** is the declarative path (tested). It needs no CLI and no deploy key because the repo is public. `FluxInstance.spec.sync.path` selects the cluster directory. Editing the `FluxInstance` live worked, so it can later be managed from git.
-- A private repo would need a `pullSecret`. That secret has the same chicken-and-egg problem as ESO credentials below.
-- `fluxcd/flux2` `flux bootstrap` was not tried; it needs a CLI and write access to the repo and offers nothing the operator does not.
+## Superseded: Flux owning Cilium and flux-operator
 
-## Rendering: where this repo differs from stock Flux
+The first experiments bootstrapped Cilium and flux-operator with Talos inline manifests and had Flux adopt them as `HelmRelease`s. It worked (all Ready in under four minutes) but only under conditions that disappear when Omni owns them:
 
-Flux Kustomizations only read plain YAML (or kustomize overlays). The CMP plugin has no equivalent. Tested: a prototype (`tools/experiments/flux-render.ts`) renders each app with the existing `renderApp` and writes the result to a separate branch that `FluxInstance.sync` points at. It works and Flux reconciled new commits within the poll interval (or immediately with a `reconcile.fluxcd.io/requestedAt` annotation).
+- The bootstrap had to be `helm template` output of the same chart and release name. flux-operator's `install.yaml` fails adoption (immutable `spec.selector`).
+- Cilium needed `operator.rollOutPods` and `rollOutCiliumPods`, because enabling Gateway API after the CRDs arrived left the agent waiting for CRDs the operator had not registered.
+- On one node, two `cilium-operator` replicas deadlock a rollout on anti-affinity.
 
-Layout used, per cluster directory on the rendered branch:
+## Rendering and delivery
 
-```text
-<cluster>/flux/<app>.yaml        Kustomization(s), dependsOn
-<cluster>/apps/<app>/...         resources.yaml and/or helm.yaml (HelmRepository|OCIRepository + HelmRelease)
-```
+Flux Kustomizations read plain YAML; there is no equivalent of the CMP plugin. The renderer runs in CI and Flux reads its output. The prototype (`tools/experiments/flux-render.ts`) renders each app with `renderApp`, writes `flux/<app>.yaml` (Kustomizations) and `apps/<app>/` (resources and Helm objects), and the typed models come from `@kubernetes-models/flux-cd` 4.0.0.
 
-Options for delivery:
+| Delivery                                                                                                        | Result                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rendered branch, `FluxInstance.sync.kind: GitRepository`                                                        | tested; reconciles on new commits                                                                                                                                                                                                                                                                                                                           |
+| OCI artifact, `sync.kind: OCIRepository` (pushed with `flux push artifact` to an anonymous `ttl.sh` repository) | tested; synced without credentials, a new push reached the cluster within the 1-minute poll, apps removed from the artifact were pruned. Pushes are not content-deterministic (the digest differs for identical content), so CI must compare a content hash and skip the push when nothing changed. App Kustomizations must reference `kind: OCIRepository` |
+| OCI push to ghcr.io from GitHub Actions; cosign `verify`                                                        | untested (local `gh` token lacks `write:packages`)                                                                                                                                                                                                                                                                                                          |
 
-| Option                                                  | Status   | Notes                                                                                                                                                                |
-| ------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rendered branch pushed by CI                            | tested   | Debuggable with `git diff`; needs a bot commit per master push; Flux can lag master.                                                                                 |
-| OCI artifact pushed by CI to ghcr.io                    | untested | `FluxInstance.sync.kind: OCIRepository` exists; no bot commits, digest-pinned revisions. The local `gh` token lacks `write:packages`, so only Actions could test it. |
-| In-cluster generator (source-watcher ArtifactGenerator) | untested | Composes artifacts but cannot execute Bun; not a replacement.                                                                                                        |
-
-Rendering per cluster works with `ARGOCD_ENV_CLUSTER=<name>` set. With two catalyst clusters present, `bun run render`/`validate` without the variable fail ("Set ARGOCD_ENV_CLUSTER"), as `docs/cluster-selection.md` predicted; with it set they pass. Since CI would set it explicitly for each cluster, the singleton problem does not block a Flux renderer. A cluster directory still needs `apps/` and `cluster.ts` to count as a catalyst cluster.
+Rendering per cluster works with `ARGOCD_ENV_CLUSTER=<name>`. With two catalyst clusters present, commands without it fail ("Set ARGOCD_ENV_CLUSTER"), as `docs/cluster-selection.md` predicted; with it they pass.
 
 ### Argo to Flux mapping
 
-| Argo behaviour (today)                                                    | Flux equivalent                                                                                                                         | Tested                                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `helmReleases` become Helm sources                                        | `HelmRepository`/`OCIRepository` + `HelmRelease`                                                                                        | yes (repo and OCI charts, and chartRef)                                                                                                                                                                                            |
-| `parameters` (`--set`)                                                    | nested `values`; needs `--set` type coercion (`"true"` to bool, ints, `null`)                                                           | yes; uncoerced strings failed chart schema validation                                                                                                                                                                              |
-| Destination namespace defaults for resources with no `metadata.namespace` | none: Flux requires explicit namespaces                                                                                                 | yes; renderer must inject the app namespace on namespaced kinds. Deployments, Services, HTTPRoutes and ExternalSecrets in 22 to 26 of 41 apps rely on this. A cluster-scoped kind list is needed (about 20 kinds seen in the repo) |
-| `CreateNamespace=true`                                                    | emit a `Namespace`; `install.createNamespace` for charts                                                                                | yes                                                                                                                                                                                                                                |
-| App with chart + CRs of the chart's CRDs                                  | split into `<app>-chart` and `<app>` Kustomizations with `dependsOn`; one Kustomization fails dry-run because the CRDs do not exist yet | yes (external-secrets)                                                                                                                                                                                                             |
-| Argo retry/backoff, ordering by luck                                      | explicit `dependsOn` between Kustomizations (apps using ESO need `external-secrets`, apps with routes need the Gateway API CRDs)        | yes                                                                                                                                                                                                                                |
-| `selfHeal: false`                                                         | Flux corrects drift by default for Kustomizations; HelmRelease drift detection is opt-in                                                | partly                                                                                                                                                                                                                             |
-| `ignoreDifferences`                                                       | `HelmRelease.spec.driftDetection.ignore`; for Kustomizations, annotations like `kustomize.toolkit.fluxcd.io/ssa: IfNotPresent`          | untested                                                                                                                                                                                                                           |
-| `Prune=false,Delete=false` annotations on CRDs/kube-vip                   | `kustomize.toolkit.fluxcd.io/prune: disabled`                                                                                           | untested                                                                                                                                                                                                                           |
-| `autoSync: false`                                                         | `spec.suspend: true`                                                                                                                    | untested                                                                                                                                                                                                                           |
-| ServerSideApply                                                           | default in Flux                                                                                                                         | yes                                                                                                                                                                                                                                |
+| Argo behaviour (today)                                                    | Flux equivalent                                                                                                             | Tested                                                                                         |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `helmReleases` become Helm sources                                        | `HelmRepository`/`OCIRepository` + `HelmRelease`                                                                            | yes                                                                                            |
+| `parameters` (`--set`)                                                    | nested `values` with `--set` type coercion (`"true"`, integers, `null`)                                                     | yes; uncoerced strings failed chart schema validation                                          |
+| Destination namespace defaults for resources with no `metadata.namespace` | none: Flux requires explicit namespaces; the renderer injects the app namespace on namespaced kinds                         | yes. Most apps rely on this; a cluster-scoped kind list (about 20 kinds in the repo) is needed |
+| `CreateNamespace=true`                                                    | emit a `Namespace`; `install.createNamespace` for charts                                                                    | yes                                                                                            |
+| App with a chart plus resources using the chart's CRDs                    | split into `<app>-chart` and `<app>` Kustomizations with `dependsOn`                                                        | yes (external-secrets)                                                                         |
+| Argo retry/backoff                                                        | explicit `dependsOn`; `retryInterval: 1m`                                                                                   | yes                                                                                            |
+| `selfHeal: false`                                                         | Flux corrects Kustomization drift by default; HelmRelease drift detection is opt-in                                         | partly                                                                                         |
+| `ignoreDifferences`                                                       | `HelmRelease.spec.driftDetection.ignore`; Kustomization annotations such as `kustomize.toolkit.fluxcd.io/ssa: IfNotPresent` | untested                                                                                       |
+| `Prune=false,Delete=false`                                                | `kustomize.toolkit.fluxcd.io/prune: disabled`                                                                               | untested                                                                                       |
+| `autoSync: false`                                                         | `spec.suspend: true`                                                                                                        | untested                                                                                       |
+| ServerSideApply                                                           | default                                                                                                                     | yes                                                                                            |
 
-Operational difference seen: a Kustomization with `wait: true` that is blocked on an unhealthy `HelmRelease` does not apply the fix until its `timeout` expires (5 min in the test). Use a short `timeout` (2 to 3 min) on chart Kustomizations, and `retryInterval: 1m`.
-
-A typed model package exists: `@kubernetes-models/flux-cd` 4.0.0 (`Kustomization`, `HelmRelease`, `HelmRepository`, `OCIRepository`), so the builders can keep the repo's typed style.
+A Kustomization with `wait: true` that is blocked on an unhealthy `HelmRelease` does not apply the fix until its `timeout` expires (5 minutes in the test). Use a 2 to 3 minute timeout on chart Kustomizations.
 
 ## Secrets: ESO credentials without a stored key
 
-Today `aws-sm-credentials` is a hand-made static IAM key. Tested alternative, end to end on an Omni-managed cluster:
+Tested end to end on an Omni-managed cluster, replacing the static IAM key in `aws-sm-credentials`:
 
-1. Omni template sets the service-account issuer to `https://<host>/<cluster>`.
-2. The cluster's JWKS (`kubectl get --raw /openid/v1/jwks`) and discovery document are published at that URL. Any HTTPS static host works; the test used a raw GitHub URL, production would use something under `lab53.net`.
+1. The template sets the service-account issuer to `https://<host>/<cluster>` at creation.
+2. The cluster's JWKS (`kubectl get --raw /openid/v1/jwks`) and an OIDC discovery document are published at that URL (any HTTPS static host; the test used a raw GitHub URL).
 3. AWS: an IAM OIDC provider for that URL and a role trusted for `system:serviceaccount:external-secrets:external-secrets`.
-4. ESO: annotate the `external-secrets` ServiceAccount with `eks.amazonaws.com/role-arn`, and use a `ClusterSecretStore` with `auth.jwt.serviceAccountRef` pointing at it.
+4. ESO: annotate the `external-secrets` ServiceAccount with `eks.amazonaws.com/role-arn` and use a `ClusterSecretStore` with `auth.jwt.serviceAccountRef`.
 
-Result: the store became `Valid` and an `ExternalSecret` synced a value from Secrets Manager with no secret in the cluster. Two traps: the store must not also set `provider.aws.role` (that triggers a second `AssumeRole` on the same role, which AWS denies), and the pod-identity webhook from `irsa.md` is not needed with ESO's `jwt` auth.
+Result: the store became `Valid` and an `ExternalSecret` synced from Secrets Manager with no secret in the cluster. The store must not also set `provider.aws.role` (it triggers a second `AssumeRole` that AWS denies); the pod-identity webhook from `irsa.md` is not needed with ESO's `jwt` auth. Fallback: a static key written by Pulumi using `omnictl kubeconfig --service-account --ttl 24h` (the non-interactive kubeconfig works with `kubectl` through `omni-k8s.int.lab53.net`; not tried with the Pulumi Kubernetes provider).
 
-The JWKS is stable for the cluster's life, so Pulumi can publish it and create the IAM objects after cluster creation. It changes if the Kubernetes CA/keys are rotated through Omni (untested).
+## Image sources
 
-Fallback if IRSA is rejected: a static key written by Pulumi using a short-lived Omni service-account kubeconfig (tested: `omnictl kubeconfig --service-account --ttl 24h` gives a non-interactive kubeconfig that works with `kubectl` through `omni-k8s.int.lab53.net`; not tried with the Pulumi Kubernetes provider).
+Everything upstream of and including the platform cluster (omni and platform) pulls directly from upstream registries. Everything downstream uses zot, which will live on the platform cluster.
+
+- `mirrored` in `versions.ts` is global today; it must become a per-cluster setting in `cluster.ts`, resolved by `image()` and `mirrorRepository()`.
+- `gitops.unmirroredChartImages` mostly disappears: what zot needs is upstream by definition.
+- The bootstrap generator must apply the same rule to the Cilium and flux-operator manifests and to `FluxInstance.spec.distribution.registry`.
+- Downstream VLANs need a firewall policy to the platform zot. Verified: the sandbox VLAN resolves `zot.int.lab53.net` (to the cluster0 gateway VIP) but the connection times out.
+- Talos's own images (kubelet, etcd) need a registry mirror setting on downstream clusters; untested.
+- Rendered artifacts belong on ghcr.io, not zot, so the platform cluster never pulls its own configuration from itself.
 
 ## Other facts
 
-- `omnictl` works non-interactively with a one-time browser registration. `omnictl kubeconfig --service-account --user <name> --ttl <d>` resolves the item in `clusters/omni/resources/README.md` that said kubectl through the proxy was unchecked: it works.
-- Omni-managed clusters need `factory.talos.dev` and the GHCR/Docker Hub registries from their VLAN. Once, a control plane's maintenance-mode install timed out pulling the installer; it recovered on re-sync. The sandbox VLAN has no path to `zot.int.lab53.net`, so renders for new clusters must either set `mirrored: false` or give the mirror a route (the prototype rewrote mirror hosts back to upstream).
-- Two clusters can share a machine class and VLAN; they just draw more IPs. Three small control-plane VMs (2 vCPU, 4 GiB) ran Cilium, Flux, ESO and Reloader comfortably.
-- Timing: nodes join about 5 to 8 minutes after `sync`; Flux and Cilium converge within four minutes of that.
+- `omnictl` works non-interactively after a one-time browser registration; keys expire and re-register through the browser. `omnictl kubeconfig --service-account --user <name> --ttl <d>` gives a non-interactive kubeconfig; `kubectl` through the Omni proxy works, which closes the "not yet checked" item in `clusters/omni/resources/README.md`.
+- Two clusters can share a machine class and VLAN. Three small control-plane VMs (2 vCPU, 4 GiB) ran Cilium, Flux, ESO and Reloader comfortably.
+- Once, a control plane's maintenance-mode install timed out pulling the installer from `factory.talos.dev`; it recovered on re-sync.
 
-## Recommendation
+## Open design questions (rendering and shared apps)
 
-1. Use flux-operator with a `FluxInstance` syncing this repo, as tested. Keep Flux bootstrap and Cilium in the Omni template and adopt both with `HelmRelease`s.
-2. Generate the three inline manifests and the control-plane patch with a repo script from `versions.ts` (chart versions) and one shared Cilium values file, at `omnictl sync` time, so the bootstrap and the `HelmRelease` can never drift. Do not commit the 200 KB generated patch.
-3. Replace `packages/argocd` with a `packages/flux` builder using the mapping above. Split chart and resources Kustomizations, inject namespaces, coerce `parameters`, and derive `dependsOn` from what an app uses (ESO, Gateway API CRDs, Gateway). Render per cluster with `ARGOCD_ENV_CLUSTER` set; give each cluster its own `flux/` and `apps/` directories.
-4. Deliver rendered output through a CI-published rendered branch first (tested). Switch to an OCI artifact later by changing `FluxInstance.sync` only, once it has been tried in Actions.
-5. Put the issuer URL and the IRSA wiring in the platform cluster template from day one (it cannot be added to a live cluster without breaking tokens). Publish JWKS and create the IAM provider/role from Pulumi.
-6. Decide before building: whether the platform cluster pulls through zot (which lives on cluster0 today and must not stay a dependency) or direct from upstream registries.
+Settled: delivery is an OCI artifact per cluster (branch is the tested fallback); Omni owns Cilium, flux-operator, the `FluxInstance` and the Gateway API CRDs. Still open:
+
+1. **Shared apps.** Placement is the directory today, so an app lives in one cluster. Besides Cilium, cert-manager, ESO, reloader and the CSI will exist on several clusters.
+2. **Per-cluster resolution.** The `cluster` singleton is read at import time in `packages/k8s/secrets.ts` (the AWS key prefix) and `packages/platform/waf.ts` (trusted CIDRs), plus a handful of apps; image source, gateway reference and hostnames are not yet per cluster.
+3. **Cross-cluster derivation.** `authentik` already derives from `catalog.entries` across all clusters; `gatus` and `limit-ranges` read one cluster. What aggregates across clusters and what does not.
+4. **Hostname and DNS ownership** across clusters, and a cross-cluster uniqueness check (`validate` checks one cluster).
+5. **Dependencies** between Kustomizations: derived or declared.
+6. **Publishing:** artifact layout and tags, change detection, promotion channels, signing, and what runs where given that Omni is not reachable from GitHub-hosted runners.
+7. **Verification:** PR rendering and diffs for N clusters, and a render check for the Omni manifests too.
 
 ## Not tested
 
-OCI artifact delivery; Pulumi writing to a cluster through an Omni kubeconfig; `ignoreDifferences` equivalents; `suspend` for `autoSync: false`; Flux notifications to Apprise; Kubernetes CA rotation and its effect on published JWKS; upgrading Talos or Kubernetes on a cluster that carries these patches; a private repository.
+OCI push from GitHub Actions and cosign verification; Pulumi writing to a cluster through an Omni kubeconfig; `ignoreDifferences`, `Prune=false` and `suspend` equivalents; Flux notifications to Apprise; Kubernetes CA rotation and its effect on published JWKS; upgrading Talos or Kubernetes on a cluster carrying these patches; a replacement control-plane node; a deliberately broken Cilium upgrade recovered through Omni; a private repository; Talos registry mirrors.
