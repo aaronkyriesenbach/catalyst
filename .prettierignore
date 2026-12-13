@@ -4,5 +4,4 @@ bun.lock
 bun.lockb
 .sisyphus/
 .omo/
-clusters/omni/infra/config/sdks/
 infra/truenas/sdks/

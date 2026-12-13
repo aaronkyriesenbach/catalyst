@@ -1,9 +1,8 @@
-import * as command from "@pulumi/command";
+import { createHash } from "node:crypto";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
-import * as omni from "@pulumi/omni";
 import { stringify } from "yaml";
-import { kubeconfigOf, kubernetesProvider } from "@catalyst/infra/kubeconfig";
+import { kubernetesProvider } from "@catalyst/infra/kubeconfig";
 import { lockedDownNamespace } from "@catalyst/infra/namespace";
 import { image } from "@catalyst/versions/images";
 import { hostnames } from "../common";
@@ -16,58 +15,42 @@ const proxmoxStack = new pulumi.StackReference(config.require("proxmoxStack"));
 const kubernetes = kubernetesProvider("omni", clusterStack);
 const opts = { provider: kubernetes };
 
-const initialKey = new command.local.Command("initial-service-account-key", {
-  create: "sh ./read-initial-key.sh",
-  dir: import.meta.dirname,
-  environment: { KUBECONFIG_DATA: kubeconfigOf(clusterStack) },
-  logging: "none",
-});
-
-const omniProvider = new omni.Provider("omni", {
-  endpoint: `https://${hostnames.omni}`,
-  serviceAccountKey: pulumi.secret(
-    initialKey.stdout.apply((out) => out.trim()),
-  ),
-});
-
-const proxmoxInfra = new omni.InfraProvider(
-  "proxmox",
-  { name: "proxmox", ttl: "2160h" },
-  { provider: omniProvider },
-);
-
 const namespace = lockedDownNamespace(
   "omni-infra-provider",
   { podSecurity: "restricted" },
   opts,
 );
 
+const omniKey = config.requireSecret("infraProviderKey");
 const proxmoxUrl = proxmoxStack.requireOutput("proxmoxUrl");
-const proxmoxPassword = proxmoxStack.requireOutput("omniInfraUserPassword");
+const proxmoxTokenId = proxmoxStack.requireOutput("omniInfraTokenId");
+const proxmoxTokenSecret = proxmoxStack.requireOutput("omniInfraTokenSecret");
 
 const credentials = new k8s.core.v1.Secret(
   "omni-infra-provider-proxmox",
   {
     metadata: { name: "proxmox-provider", namespace: namespace.name },
     stringData: {
-      OMNI_SERVICE_ACCOUNT_KEY: proxmoxInfra.key,
+      OMNI_SERVICE_ACCOUNT_KEY: omniKey,
       "config.yaml": pulumi
-        .all([proxmoxUrl, proxmoxPassword])
-        .apply(([url, password]) =>
+        .all([proxmoxUrl, proxmoxTokenId, proxmoxTokenSecret])
+        .apply(([url, tokenID, tokenSecret]) =>
           stringify({
-            proxmox: {
-              url,
-              username: "omni-infra",
-              password,
-              realm: "pve",
-              insecureSkipVerify: true,
-            },
+            proxmox: { url, tokenID, tokenSecret, insecureSkipVerify: true },
           }),
         ),
     },
   },
   opts,
 );
+
+const credentialsChecksum = pulumi
+  .all([omniKey, proxmoxUrl, proxmoxTokenId, proxmoxTokenSecret])
+  .apply(([key, url, id, secret]) =>
+    createHash("sha256")
+      .update(`${key}\n${url}\n${id}\n${secret}`)
+      .digest("hex"),
+  );
 
 const labels = { "app.kubernetes.io/name": "omni-infra-provider-proxmox" };
 
@@ -79,7 +62,10 @@ new k8s.apps.v1.Deployment(
       replicas: 1,
       selector: { matchLabels: labels },
       template: {
-        metadata: { labels },
+        metadata: {
+          labels,
+          annotations: { "checksum/credentials": credentialsChecksum },
+        },
         spec: {
           automountServiceAccountToken: false,
           securityContext: {
@@ -171,5 +157,3 @@ ciliumPolicy(
   },
   { ...opts, parent: namespace.namespace },
 );
-
-export const infraProviderServiceAccount = proxmoxInfra.serviceAccountId;
