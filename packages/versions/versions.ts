@@ -416,7 +416,7 @@ export const infraVersions = {
   snapshotterCrds: {
     source: "github-releases",
     name: "kubernetes-csi/external-snapshotter",
-    version: "v8.6.0",
+    version: "v8.7.1",
   },
 } as const satisfies Record<string, InfraVersionEntry>;
 
