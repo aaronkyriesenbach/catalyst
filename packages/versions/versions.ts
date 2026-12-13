@@ -48,7 +48,7 @@ export const images = {
   },
   holyarrs: {
     name: "docker.io/holyarrs/holyarrs",
-    tag: "1.3.24",
+    tag: "1.3.28",
     mirrored: true,
   },
   arrconcile: {
