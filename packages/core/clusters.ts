@@ -17,6 +17,8 @@ export function listClusters(): string[] {
     .sort((a, b) => a.localeCompare(b));
 }
 
+export const ARGO_CLUSTER = "cluster0";
+
 export function currentCluster(): string {
   const requested = process.env.ARGOCD_ENV_CLUSTER;
   const clusters = listClusters();
@@ -33,13 +35,17 @@ export function currentCluster(): string {
 
   const [only, ...others] = clusters;
 
-  if (only === undefined || others.length > 0) {
-    throw new Error(
-      `Set ARGOCD_ENV_CLUSTER to one of: ${clusters.join(", ") || "(none)"}`,
-    );
+  if (only !== undefined && others.length === 0) {
+    return only;
   }
 
-  return only;
+  if (clusters.includes(ARGO_CLUSTER)) {
+    return ARGO_CLUSTER;
+  }
+
+  throw new Error(
+    `Set ARGOCD_ENV_CLUSTER to one of: ${clusters.join(", ") || "(none)"}`,
+  );
 }
 
 export async function loadCluster(name: string): Promise<Cluster> {

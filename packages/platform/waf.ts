@@ -106,14 +106,14 @@ export function resolveWaf(
 }
 
 // Trusted clients skip every check, so a misread forwarded header can't ban cloudflared's pod IP.
-const TRUSTED_CLIENT_CIDRS = [
-  cluster.network.podCidr,
-  cluster.network.serviceCidr,
-  site.lanCidr,
-];
+function trustedClientCidrs(): string[] {
+  return [cluster.network.podCidr, cluster.network.serviceCidr, site.lanCidr];
+}
 
 // Must match `entryPoints.https.forwardedHeaders.trustedIPs` in apps/traefik/values.yaml.
-const TRUSTED_PROXY_CIDRS = [cluster.network.podCidr];
+function trustedProxyCidrs(): string[] {
+  return [cluster.network.podCidr];
+}
 
 // Fails open on AppSec/LAPI errors so a restarting AppSec pod can't take every public app down.
 export function buildWafMiddleware({
@@ -140,8 +140,8 @@ export function buildWafMiddleware({
           ...(bodyLimit !== undefined && {
             crowdsecAppsecBodyLimit: bodyLimit,
           }),
-          forwardedHeadersTrustedIps: TRUSTED_PROXY_CIDRS,
-          clientTrustedIps: TRUSTED_CLIENT_CIDRS,
+          forwardedHeadersTrustedIps: trustedProxyCidrs(),
+          clientTrustedIps: trustedClientCidrs(),
         },
       },
     },
