@@ -26,7 +26,6 @@ import {
 import { site } from "@catalyst/site";
 import { rustnzbApiKeySecret, rustnzbNamespace } from "./rustnzb/common";
 
-const indexerSecretsNamespace = "arr";
 const mediaMountPath = "/data";
 
 const name = "holyarrs";
@@ -81,7 +80,7 @@ const extraResources = [
   ...indexers.map(({ secret }) =>
     buildAwsExternalSecret(secret, [
       {
-        remoteKey: awsRemoteKey(indexerSecretsNamespace, secret),
+        remoteKey: awsRemoteKey(name, secret),
         property: "api-key",
         secretKey: "api-key",
       },
