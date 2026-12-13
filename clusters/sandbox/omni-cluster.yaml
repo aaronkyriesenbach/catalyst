@@ -1,0 +1,16 @@
+kind: Cluster
+name: sandbox
+kubernetes:
+  version: v1.37.3
+talos:
+  version: v1.14.5
+---
+kind: ControlPlane
+machineClass:
+  name: proxmox-small
+  size: 1
+---
+kind: Workers
+machineClass:
+  name: proxmox-small
+  size: 1
