@@ -11,4 +11,5 @@ export default {
     "reloader",
   ],
   healthTimeout: "15m",
+  resourcesFirst: true,
 };

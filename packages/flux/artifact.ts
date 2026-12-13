@@ -150,9 +150,11 @@ export async function renderFluxApp(
   const kustomizations: Kustomization[] = [];
   const helmRepositories: HelmRepository[] = [];
   const base = `apps/${name}`;
-  const firstDirectory = hasHelm && hasResources ? `${base}/chart` : base;
+  const split = hasHelm && hasResources;
+  const resourcesFirst = split && config.resourcesFirst === true;
   const dependsOn = config.dependsOn ?? [];
-  const chartName = hasResources ? `${name}-chart` : name;
+  const names = stageNames(name, split, resourcesFirst);
+  const firstDirectory = stageDirectory(base, split, resourcesFirst);
 
   if (emitNamespace) {
     files.set(
@@ -191,9 +193,9 @@ export async function renderFluxApp(
     files.set(`${firstDirectory}/helm.yaml`, joinDocuments(documents));
     kustomizations.push(
       buildKustomization({
-        name: chartName,
-        path: firstDirectory,
-        dependsOn,
+        name: names.chart,
+        path: resourcesFirst ? `${base}/chart` : firstDirectory,
+        dependsOn: resourcesFirst ? [names.resources] : dependsOn,
         timeout: config.healthTimeout ?? CHART_HEALTH_TIMEOUT,
         suspend,
       }),
@@ -206,9 +208,9 @@ export async function renderFluxApp(
     files.set(`${directory}/resources.yaml`, joinDocuments(manifests));
     kustomizations.push(
       buildKustomization({
-        name,
+        name: names.resources,
         path: directory,
-        dependsOn: hasHelm ? [chartName] : dependsOn,
+        dependsOn: resourcesDependsOn(split, resourcesFirst, names, dependsOn),
         timeout: config.healthTimeout ?? RESOURCES_HEALTH_TIMEOUT,
         suspend,
       }),
@@ -233,6 +235,33 @@ export async function renderFluxApp(
     uses,
     fluxObjects,
   };
+}
+
+function stageNames(name: string, split: boolean, resourcesFirst: boolean) {
+  if (!split) {
+    return { chart: name, resources: name };
+  }
+
+  return resourcesFirst
+    ? { chart: name, resources: `${name}-resources` }
+    : { chart: `${name}-chart`, resources: name };
+}
+
+function stageDirectory(base: string, split: boolean, resourcesFirst: boolean) {
+  if (!split) {
+    return base;
+  }
+
+  return resourcesFirst ? `${base}/resources` : `${base}/chart`;
+}
+
+function resourcesDependsOn(
+  split: boolean,
+  resourcesFirst: boolean,
+  names: { chart: string },
+  dependsOn: readonly string[],
+): readonly string[] {
+  return split && !resourcesFirst ? [names.chart] : dependsOn;
 }
 
 function mergeHelmRepositories(

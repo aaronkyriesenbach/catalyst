@@ -71,6 +71,7 @@ type BaseApp = {
   dependsOn?: readonly string[];
   namespaceLabels?: Readonly<Record<string, string>>;
   healthTimeout?: string;
+  resourcesFirst?: boolean;
   /** Charts are installed into the app's destination namespace. */
   helmReleases?: HelmRelease[];
   /** For fields written at runtime (e.g. webhook `caBundle`). */
