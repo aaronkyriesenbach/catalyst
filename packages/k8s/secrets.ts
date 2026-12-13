@@ -71,14 +71,17 @@ type AwsExternalSecretEntry = {
 export function buildAwsExternalSecret(
   name: string,
   entries: AwsExternalSecretEntry[],
-  options?: { namespace?: string },
+  options?: { namespace?: string; template?: IExternalSecretTemplate },
 ): ExternalSecret {
   return new ExternalSecret({
     metadata: { name, namespace: options?.namespace },
     spec: {
       refreshInterval: entries[0]?.refreshInterval ?? "1h",
       secretStoreRef: AWS_STORE,
-      target: { name },
+      target: {
+        name,
+        ...(options?.template && { template: options.template }),
+      },
       data: entries.map((e) => ({
         secretKey: e.secretKey ?? e.remoteKey.split("/").pop()!,
         remoteRef: {

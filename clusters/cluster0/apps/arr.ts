@@ -30,6 +30,7 @@ import {
 import { sabnzbdName, sabnzbdPort, sabnzbdResources } from "./arr/sabnzbd";
 import { buildServarr, type ServarrSpec } from "./arr/servarr";
 import { torrentName, torrentPort, torrentResources } from "./arr/torrent";
+import { buildUsenetProviderSecrets } from "./arr/usenet";
 
 const name = "arr";
 
@@ -123,6 +124,7 @@ const resources: ResourceLike[] = [
   mediaPv,
   mediaPvc,
   ...servarrApps.flatMap(buildServarr),
+  ...buildUsenetProviderSecrets(),
   ...sabnzbdResources,
   ...flaresolverrResources,
   ...torrentResources,

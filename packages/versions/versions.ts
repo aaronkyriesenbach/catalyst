@@ -236,6 +236,11 @@ export const images = {
     tag: "5.1.3",
     mirrored: true,
   },
+  rustnzb: {
+    name: "ghcr.io/thedancingdeveloper-org/rustnzbd",
+    tag: "v1.7.0",
+    mirrored: true,
+  },
   flaresolverr: {
     name: "ghcr.io/flaresolverr/flaresolverr",
     tag: "v3.5.2",

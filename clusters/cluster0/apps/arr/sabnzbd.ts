@@ -1,10 +1,6 @@
 import { readiness, startup, tcpCheck } from "@catalyst/k8s/probes";
 import type { ResourceLike } from "@catalyst/core/types";
-import {
-  awsRemoteKey,
-  buildAwsExternalSecret,
-  buildGeneratedSecret,
-} from "@catalyst/k8s/secrets";
+import { buildGeneratedSecret } from "@catalyst/k8s/secrets";
 import {
   buildDeployment,
   buildFileConfigMap,
@@ -28,27 +24,20 @@ import {
   tmpMount,
   tmpVolume,
 } from "./common";
+import {
+  providerEnv,
+  usenetCategories,
+  usenetProviderNames,
+  usenetProviders,
+} from "./usenet";
 
 export const sabnzbdName = "sabnzbd";
 export const sabnzbdPort = 8080;
-export const sabnzbdCategories = ["radarr", "sonarr", "lidarr"] as const;
 
 const pvcName = `${sabnzbdName}-config`;
 const initScriptName = `${sabnzbdName}-init`;
 const apiKeySecret = sabnzbdApiKeySecret.name;
 const nzbKeySecret = `${sabnzbdName}-nzb-key`;
-
-const usenetProviders = [
-  { name: "newshosting", port: 563, connections: 30 },
-  { name: "eweka", port: 563, connections: 30 },
-] as const;
-
-type UsenetProvider = (typeof usenetProviders)[number];
-
-const providerSecret = (provider: UsenetProvider) =>
-  `${provider.name}-credentials`;
-const providerEnvPrefix = (provider: UsenetProvider) =>
-  provider.name.toUpperCase();
 
 const initScript = buildFileConfigMap(initScriptName, {
   "sabnzbd-init.sh": await readFile("./sabnzbd-init.sh", import.meta.url),
@@ -63,31 +52,6 @@ const hostWhitelist = [
   `${sabnzbdName}.${arrNamespace}.svc.cluster.local`,
 ].join(", ");
 
-const usenetEnv = (provider: UsenetProvider, property: string) => ({
-  name: `${providerEnvPrefix(provider)}_${property.toUpperCase()}`,
-  valueFrom: {
-    secretKeyRef: {
-      name: providerSecret(provider),
-      key: property,
-      optional: true,
-    },
-  },
-});
-
-const providerProperties = ["host", "username", "password"] as const;
-
-const providerEnv = (provider: UsenetProvider) => [
-  {
-    name: `${providerEnvPrefix(provider)}_PORT`,
-    value: String(provider.port),
-  },
-  {
-    name: `${providerEnvPrefix(provider)}_CONNECTIONS`,
-    value: String(provider.connections),
-  },
-  ...providerProperties.map((property) => usenetEnv(provider, property)),
-];
-
 const secretEnv = (name: string, secret: string, key: string) => ({
   name,
   valueFrom: { secretKeyRef: { name: secret, key } },
@@ -100,16 +64,6 @@ export const sabnzbdResources: ResourceLike[] = [
   ...buildGeneratedSecret(nzbKeySecret, [
     { key: "nzb-key", length: 32, alphanumeric: true },
   ]),
-  ...usenetProviders.map((provider) =>
-    buildAwsExternalSecret(
-      providerSecret(provider),
-      providerProperties.map((property) => ({
-        remoteKey: awsRemoteKey(arrNamespace, providerSecret(provider)),
-        property,
-        secretKey: property,
-      })),
-    ),
-  ),
   initScript,
   buildIscsiPvc(pvcName, "5Gi"),
   buildDeployment(
@@ -124,11 +78,8 @@ export const sabnzbdResources: ResourceLike[] = [
           env: [
             { name: "INCOMPLETE_DIR", value: mediaPaths.usenetIncomplete },
             { name: "COMPLETE_DIR", value: mediaPaths.usenetComplete },
-            { name: "CATEGORIES", value: sabnzbdCategories.join(" ") },
-            {
-              name: "USENET_PROVIDERS",
-              value: usenetProviders.map(({ name }) => name).join(" "),
-            },
+            { name: "CATEGORIES", value: usenetCategories.join(" ") },
+            { name: "USENET_PROVIDERS", value: usenetProviderNames },
             ...usenetProviders.flatMap(providerEnv),
           ],
           securityContext: restrictedContainer({

@@ -136,6 +136,11 @@
       "automerge": false
     },
     {
+      "description": "Denylist, never auto-merge (minors included): rustnzb is a young downloader whose releases still change config keys and behaviour between minors.",
+      "matchPackageNames": ["ghcr.io/thedancingdeveloper-org/rustnzbd"],
+      "automerge": false
+    },
+    {
       "description": "immich chart and server image move together.",
       "matchPackageNames": [
         "ghcr.io/immich-app/immich-charts/immich",
