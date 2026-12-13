@@ -1,5 +1,6 @@
 export const storageIds = {
   images: "talos-images",
+  local: "local",
   vmDisks: "local-lvm",
 } as const;
 
@@ -12,6 +13,13 @@ export function sdnVnetId(vlanName: string): string {
 }
 
 export const omniInfraRootPrivileges = ["Sys.Audit", "Sys.Modify"] as const;
+
+export const omniInfraStoragePrivileges = [
+  "Datastore.Allocate",
+  "Datastore.AllocateSpace",
+  "Datastore.AllocateTemplate",
+  "Datastore.Audit",
+] as const;
 
 export const omniInfraPrivileges = [
   "Datastore.AllocateSpace",

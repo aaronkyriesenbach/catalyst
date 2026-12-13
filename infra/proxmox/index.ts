@@ -1,11 +1,11 @@
 import * as proxmox from "@muhlba91/pulumi-proxmoxve";
 import * as pulumi from "@pulumi/pulumi";
-import * as random from "@pulumi/random";
 import { cidrOf, vlansOf } from "@catalyst/core/network";
 import { site } from "@catalyst/site";
 import {
   omniInfraPrivileges,
   omniInfraRootPrivileges,
+  omniInfraStoragePrivileges,
   poolId,
   sdnVnetId,
   storageIds,
@@ -136,17 +136,20 @@ const omniInfraRootRole = new proxmox.RoleLegacy(
   opts,
 );
 
-const omniInfraPassword = new random.RandomPassword("omni-infra-password", {
-  length: 32,
-  special: false,
-});
+const omniInfraStorageRole = new proxmox.RoleLegacy(
+  "omni-infra-storage",
+  {
+    roleId: "OmniInfraStorage",
+    privileges: [...omniInfraStoragePrivileges],
+  },
+  opts,
+);
 
 const omniInfraUser = new proxmox.UserLegacy(
   "omni-infra",
   {
-    userId: "omni-infra@pve",
+    userId: "omni-provider@pve",
     comment: "Omni Proxmox infrastructure provider.",
-    password: omniInfraPassword.result,
   },
   opts,
 );
@@ -164,6 +167,19 @@ for (const path of ["/vms", "/storage", "/sdn/zones", "/nodes", "/pool"]) {
   );
 }
 
+for (const storage of [storageIds.local, storageIds.images]) {
+  new proxmox.Acl(
+    `omni-infra-storage-${storage}`,
+    {
+      path: `/storage/${storage}`,
+      roleId: omniInfraStorageRole.roleId,
+      userId: omniInfraUser.userId,
+      propagate: false,
+    },
+    opts,
+  );
+}
+
 new proxmox.Acl(
   "omni-infra-root",
   {
@@ -173,6 +189,22 @@ new proxmox.Acl(
     propagate: false,
   },
   opts,
+);
+
+const omniInfraTokenLifetimeMs = 90 * 24 * 60 * 60 * 1000;
+
+const omniInfraToken = new proxmox.user.TokenLegacy(
+  "omni-infra",
+  {
+    userId: omniInfraUser.userId,
+    tokenName: "provider",
+    comment: "Omni Proxmox infrastructure provider.",
+    privilegesSeparation: false,
+    expirationDate: new Date(Date.now() + omniInfraTokenLifetimeMs)
+      .toISOString()
+      .replace(/\.\d{3}Z$/, "Z"),
+  },
+  { ...opts, ignoreChanges: ["expirationDate"] },
 );
 
 if (config.getBoolean("enableFirewall") === true) {
@@ -214,7 +246,11 @@ if (config.getBoolean("enableFirewall") === true) {
 }
 
 export const proxmoxUrl = pulumi.interpolate`https://${firstNode.ip}:8006/api2/json`;
-export const omniInfraUserId = omniInfraUser.userId;
-export const omniInfraUserPassword = pulumi.secret(omniInfraPassword.result);
+export const omniInfraTokenId = pulumi.interpolate`${omniInfraUser.userId}!${omniInfraToken.tokenName}`;
+export const omniInfraTokenSecret = pulumi.secret(
+  omniInfraToken.value.apply((value) =>
+    value.slice(value.lastIndexOf("=") + 1),
+  ),
+);
 export const imagesStorage = storageIds.images;
 export const vnetIds = vmVlans.map((vlan) => sdnVnetId(vlan.name));
