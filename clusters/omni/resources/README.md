@@ -2,10 +2,12 @@
 
 Objects that live inside Omni and are applied with `omnictl`, not Pulumi. Pulumi (`../infra`) brings Omni up and runs the Proxmox infra provider's workload. What Omni manages from there is declared in git next to the cluster it belongs to.
 
-| Path                                 | Kind                  | Apply with                                |
-| ------------------------------------ | --------------------- | ----------------------------------------- |
-| `../../<cluster>/machine-class.yaml` | `MachineClass`        | `omnictl apply -f <file>`                 |
-| `../../<cluster>/omni-cluster.yaml`  | Omni cluster template | `omnictl cluster template sync -f <file>` |
+| Path                          | Kind                  | Apply with                                |
+| ----------------------------- | --------------------- | ----------------------------------------- |
+| `<outdir>/machine-class.yaml` | `MachineClass`        | `omnictl apply -f <file>`                 |
+| `<outdir>/omni-cluster.yaml`  | Omni cluster template | `omnictl cluster template sync -f <file>` |
+
+Catalyst clusters (`clusters/<name>/omni.ts`) do not commit these files: `bun run omni-template <name> <outdir>` generates them (see `packages/omni/README.md`). Hand-written files such as the sandbox cluster's still live at `../../<cluster>/`.
 
 Use `omnictl cluster template diff` and `omnictl apply --dry-run` first. Registering the infra provider and renewing its key are `omnictl infraprovider create|renewkey` (see `../infra/README.md`).
 
@@ -22,7 +24,7 @@ omnictl get infraproviders   # opens the browser once to register a key for your
 ## Adding a managed cluster
 
 1. Add a VLAN to `site.ts` and list its id in `site.omni.managedVlans`. `infra/unifi` creates the network, zone and policies (SideroLink to the Omni Gateway, internet, admin access) and `infra/proxmox` creates the SDN vnet, named by `sdnVnetId` (the VLAN name without dashes, eight characters at most). Apply both.
-2. Create `clusters/<name>/machine-class.yaml` with `network_bridge` set to that vnet id and `vlan: 0`, and `clusters/<name>/omni-cluster.yaml` naming the class.
+2. For a catalyst cluster, write `clusters/<name>/omni.ts` and generate the machine class and template with `bun run omni-template <name> <outdir>`; otherwise create `clusters/<name>/machine-class.yaml` with `network_bridge` set to that vnet id and `vlan: 0`, and `clusters/<name>/omni-cluster.yaml` naming the class.
 3. `omnictl apply`, then `omnictl cluster template sync`.
 
 ## Machine classes
