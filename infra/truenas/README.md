@@ -4,15 +4,15 @@ Pulumi project `lab-truenas` (stack `prod`) declares the TrueNAS host (`site.nas
 
 ## What it owns
 
-| Area     | Resources                                                                                 |
-| -------- | ----------------------------------------------------------------------------------------- |
-| Storage  | `tank/data` dataset (protected), its mode and owner, the system dataset, the `tank` scrub |
-| Accounts | `aaron` user and group (uid/gid 1000, SMB only, no shell)                                 |
-| Sharing  | NFS and SMB shares of `tank/data`, NFS protocols, SSH config, enabled services            |
-| iSCSI    | Portal on `site.nas.ip`. Targets, extents and zvols belong to the `truenas-csi` driver    |
-| System   | Hostname, DNS and gateway, timezone, usage collection, SendGrid mail                      |
-| Backup   | Backblaze B2 credentials and the nightly `tank/data` cloud sync                           |
-| API keys | `cluster` (CSI driver) and `cert-automation` (external-cert-deployer), both for the admin |
+| Area     | Resources                                                                                                                              |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Storage  | `tank/data` dataset (protected), its mode and owner, the system dataset, the `tank` scrub                                              |
+| Accounts | `aaron` user and group (uid/gid 1000, SMB only, no shell)                                                                              |
+| Sharing  | NFS and SMB shares of `tank/data`, NFS protocols, SSH config, enabled services                                                         |
+| iSCSI    | Portal on `site.nas.ip`. Targets, extents and zvols belong to the `truenas-csi` driver                                                 |
+| System   | Hostname, DNS and gateway, timezone, usage collection, SendGrid mail                                                                   |
+| Backup   | Backblaze B2 credentials and the nightly `tank/data` cloud sync                                                                        |
+| API keys | `cluster` (CSI driver), `cert-automation` (external-cert-deployer), `omni` and `platform-csi` (platform CSI driver), all for the admin |
 
 ## Not managed
 
@@ -48,6 +48,7 @@ Pulumi project `lab-truenas` (stack `prod`) declares the TrueNAS host (`site.nas
    - `pulumi stack output --show-secrets certAutomationApiKeyValue` into the `truenas-deploy-creds` secret in AWS (`lab53/cluster0/traefik/truenas-deploy-creds`, property `api-key`).
    - `pulumi stack output --show-secrets clusterApiKeyValue` into the `truenas-api-credentials` secret in the `truenas-csi` namespace.
    - `omniApiKeyValue` needs no copying: `omni-platform` reads it through its `truenasStack` reference and writes the Omni cluster's `truenas-api-credentials` Secret itself.
+   - `platformCsiApiKeyValue` needs no copying either: `platform-secrets` reads it through its `truenasStack` reference and writes `lab53/platform/truenas-csi/truenas-api-credentials`. Like the others it belongs to the admin, so it is revocable on its own but not narrower in privilege.
    - `pulumi stack output --show-secrets aaronSmbPassword` is the new SMB password for `aaron`; passwords are write-only, so it is sent only when the user is created.
 
 ## Adopting the running NAS
