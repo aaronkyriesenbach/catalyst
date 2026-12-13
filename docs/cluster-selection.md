@@ -42,4 +42,4 @@ With two extra cluster directories present, a `derive` on one cluster that read 
 
 ## Open
 
-How the Argo or Flux install for a new cluster supplies its cluster name and the CMP plugin configuration. Flux clusters are rendered in CI per cluster, so they pass the name explicitly (see `docs/flux-omni-bootstrap.md` once it lands).
+How the Argo or Flux install for a new cluster supplies its cluster name and the CMP plugin configuration. Flux clusters are rendered in CI per cluster, so they pass the name explicitly (see `docs/flux-omni-bootstrap.md`).

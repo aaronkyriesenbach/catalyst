@@ -1,0 +1,18 @@
+kind: Cluster
+name: gwtest
+kubernetes:
+  version: v1.37.3
+  manifests:
+    - name: cilium
+      mode: full
+      file: cilium.yaml
+talos:
+  version: v1.14.5
+---
+kind: ControlPlane
+machineClass:
+  name: sandbox-small
+  size: 1
+patches:
+  - name: cilium-cni
+    file: cilium-cni.yaml
