@@ -1,0 +1,41 @@
+import type { SecretId } from "@catalyst/infra/owned-secret";
+import { resticPasswordId } from "@catalyst/k8s/restic-password";
+
+export const appriseSesCredentials: SecretId = {
+  namespace: "apprise",
+  name: "ses-credentials",
+};
+
+export const authentikSmtpCredentials: SecretId = {
+  namespace: "authentik",
+  name: "smtp-credentials",
+};
+
+export const certManagerCloudflareToken: SecretId = {
+  namespace: "cert-manager",
+  name: "cloudflare-api-token",
+};
+
+export const externalDnsCloudflareToken: SecretId = {
+  namespace: "external-dns",
+  name: "cloudflare-api-token",
+};
+
+export const cloudflaredTunnelCredentials: SecretId = {
+  namespace: "cloudflared",
+  name: "tunnel-credentials",
+};
+
+export const truenasCsiApiCredentials: SecretId = {
+  namespace: "truenas-csi",
+  name: "truenas-api-credentials",
+};
+
+export const suppliedSecrets: readonly SecretId[] = [
+  { namespace: "apprise", name: "pushover-credentials" },
+  { namespace: "authentik", name: "authentik-secret-key" },
+];
+
+export const resticPassword: SecretId = resticPasswordId;
+
+export const resticPasswordConfigKey = "restic-password";
