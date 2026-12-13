@@ -9,7 +9,7 @@ import {
 import {
   certManagerNamespace,
   internalCaSecretName,
-} from "../apps/cert-manager/common";
+} from "@catalyst/shared-apps/cert-manager/common";
 import { traefikNamespace } from "../apps/traefik/common";
 
 type Options = {
