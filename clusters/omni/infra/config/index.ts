@@ -118,10 +118,12 @@ new k8s.apps.v1.Deployment(
               },
               volumeMounts: [
                 { name: "config", mountPath: "/config", readOnly: true },
+                { name: "tmp", mountPath: "/tmp" },
               ],
             },
           ],
           volumes: [
+            { name: "tmp", emptyDir: {} },
             {
               name: "config",
               secret: {
