@@ -1,0 +1,17 @@
+kind: Cluster
+name: plat2
+kubernetes:
+  version: v1.37.3
+talos:
+  version: v1.14.5
+patches:
+  - name: network
+    file: network.yaml
+---
+kind: ControlPlane
+machineClass:
+  name: sandbox-small
+  size: 3
+patches:
+  - name: controlplane
+    file: controlplane.yaml

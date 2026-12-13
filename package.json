@@ -18,6 +18,7 @@
     "@kubernetes-models/argo-cd": "^4.0.0",
     "@kubernetes-models/cert-manager": "^6.0.0",
     "@kubernetes-models/external-secrets": "^2.0.0",
+    "@kubernetes-models/flux-cd": "^4.0.0",
     "@kubernetes-models/gateway-api": "^2.0.0",
     "@kubernetes-models/traefik": "^2.0.0",
     "@muhlba91/pulumi-proxmoxve": "8.7.0",
