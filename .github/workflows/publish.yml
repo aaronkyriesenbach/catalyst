@@ -2,7 +2,7 @@ name: publish
 
 on:
   push:
-    branches: [master, "platform/**"]
+    branches: [master]
     paths:
       - "clusters/**"
       - "packages/**"
