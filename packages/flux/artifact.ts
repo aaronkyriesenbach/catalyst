@@ -158,6 +158,7 @@ export async function renderFluxApp(
   const dependsOn = config.dependsOn ?? [];
   const names = stageNames(name, split, resourcesFirst);
   const firstDirectory = stageDirectory(base, split, resourcesFirst);
+  const chartDirectory = split ? `${base}/chart` : base;
 
   if (emitNamespace) {
     files.set(
@@ -197,11 +198,11 @@ export async function renderFluxApp(
       });
     }
 
-    files.set(`${firstDirectory}/helm.yaml`, joinDocuments(documents));
+    files.set(`${chartDirectory}/helm.yaml`, joinDocuments(documents));
     kustomizations.push(
       buildKustomization({
         name: names.chart,
-        path: resourcesFirst ? `${base}/chart` : firstDirectory,
+        path: chartDirectory,
         dependsOn: resourcesFirst ? [names.resources] : dependsOn,
         timeout: config.healthTimeout ?? CHART_HEALTH_TIMEOUT,
         suspend,
@@ -233,6 +234,16 @@ export async function renderFluxApp(
   }
 
   files.set(`flux/${name}.yaml`, joinDocuments(kustomizations));
+
+  for (const kustomization of kustomizations) {
+    const path = (kustomization.spec?.path ?? "").replace(/^\.\//, "");
+
+    if (![...files.keys()].some((file) => file.startsWith(`${path}/`))) {
+      throw new Error(
+        `App '${name}': Kustomization '${kustomization.metadata?.name}' points at '${path}', which holds no files`,
+      );
+    }
+  }
 
   return {
     app: name,
