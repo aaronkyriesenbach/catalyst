@@ -7,6 +7,7 @@ import {
   tcp,
   type NetworkRule,
 } from "@catalyst/k8s/network-policy";
+import { VOLSYNC_MOVER_POD_LABELS } from "@catalyst/k8s/backup";
 import { site } from "@catalyst/site";
 
 const monitoring = "monitoring";
@@ -27,9 +28,7 @@ export const resticServerPods = pods("restic-server", {
 
 export const apprisePods = pods("apprise", { app: "apprise" });
 
-export const volsyncMoverLabels = {
-  "app.kubernetes.io/created-by": "volsync",
-} as const;
+export const volsyncMoverLabels = VOLSYNC_MOVER_POD_LABELS;
 
 export const volsyncMoverPods = podsAnywhere(volsyncMoverLabels);
 

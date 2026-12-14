@@ -1,5 +1,6 @@
 import { authentik } from "@catalyst/shared-apps/authentik";
 import {
+  apiServerEgress,
   gateway,
   pods,
   tcp,
@@ -14,6 +15,7 @@ const postgresEgress = {
 
 const outbound = [
   postgresEgress,
+  apiServerEgress(),
   { peer: internetHttps.peer, ports: tcp(443, 587) },
 ];
 
