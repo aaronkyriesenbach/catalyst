@@ -27,18 +27,20 @@ export const HEARTBEAT_INTERVAL = "3h";
 export type GatusOptions = {
   heartbeats: readonly Heartbeat[];
   heartbeatConsumerNamespaces: readonly string[];
+  notify?: boolean;
 };
 
 function buildConfigMap(
   configs: readonly AppConfig[],
   heartbeats: readonly Heartbeat[],
+  notify: boolean,
 ) {
   const targets = configs
     .filter((config) => config.name !== gatusName)
     .flatMap(resolveStatusTargets);
   const gatusConfig = buildGatusConfig(targets, heartbeats, {
     storagePath: `postgres://${gatusName}:${gatusName}@${gatusName}-postgres:5432/${gatusName}?sslmode=disable`,
-    alerting: buildAlerting(),
+    alerting: notify ? buildAlerting() : {},
   });
 
   return buildFileConfigMap(configMapName, {
@@ -113,7 +115,11 @@ const base = (options: GatusOptions): WorkloadApp => ({
   ],
   derive: ({ catalog, cluster }) => ({
     extraResources: [
-      buildConfigMap(catalog.onCluster(cluster.name), options.heartbeats),
+      buildConfigMap(
+        catalog.onCluster(cluster.name),
+        options.heartbeats,
+        options.notify !== false,
+      ),
     ],
   }),
 });
