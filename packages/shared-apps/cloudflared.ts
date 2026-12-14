@@ -11,10 +11,14 @@ const name = "cloudflared";
 const credentialsSecretName = "cloudflared-credentials";
 const metricsPort = 2000;
 
-export function cloudflared(options: { origin: string }): StaticApp {
+export function cloudflared(options: {
+  origin: string;
+  protocol?: "http2" | "quic";
+}): StaticApp {
   const tunnelConfig = {
     tunnel: cluster.edge.cloudflareTunnelId,
     "credentials-file": "/etc/cloudflared/credentials/credentials.json",
+    ...(options.protocol !== undefined && { protocol: options.protocol }),
     metrics: `0.0.0.0:${metricsPort}`,
     originRequest: { matchSNItoHost: true },
     ingress: [
