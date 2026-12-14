@@ -1,6 +1,6 @@
 import { zot } from "@catalyst/shared-apps/zot";
 
 export default {
-  ...zot(),
+  ...zot({ anonymousReadOnly: true }),
   dependsOn: ["truenas-csi", "gateways"],
 };
