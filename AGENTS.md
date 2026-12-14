@@ -10,6 +10,7 @@ catalyst/
 ├── site.ts                  # Site-wide facts shared by every cluster: domain, NAS, mirror, Cloudflare zone, LimitRange defaults, and the typed IPAM (VLANs, allocations, PVE nodes)
 ├── clusters/
 │   ├── omni/                # Talos cluster that runs Omni; Pulumi only, no apps/ (see clusters/omni/AGENTS.md)
+│   ├── platform/            # Omni-created Talos cluster for the shared services, delivered by Flux (see clusters/platform/AGENTS.md); omni.ts holds its Omni template inputs
 │   └── cluster0/            # One directory per cluster; everything about that cluster lives here
 │       ├── cluster.ts       # Cluster definition: network, VIPs, tunnel, Argo projects
 │       ├── apps/            # Each top-level *.ts exports default AppConfig (apps/<name>/ holds its values, scripts, helpers)
@@ -23,6 +24,9 @@ catalyst/
 │   ├── infra/               # Reusable Pulumi modules: Talos cluster and patches, Proxmox VM, Helm release, locked-down namespace
 │   ├── k8s/                 # Builders: workload, route, secrets, storage, probes, cron, backup
 │   ├── argocd/              # Application and AppProject builders
+│   ├── flux/                # Flux renderer (Kustomizations, HelmReleases, namespaces, checks) and the OCI artifact helpers
+│   ├── omni/                # Omni template generator: cluster template, Cilium and flux-operator manifests, machine class, registry mirror patch
+│   ├── shared-apps/         # Apps that run on more than one cluster, as factories called from each cluster's apps/<name>.ts
 │   ├── platform/            # auth (authentik), waf, status, notifications, hostnames, modifiers
 │   └── versions/            # versions.ts (Renovate-parsed image and chart registry) and image() helpers
 ├── tools/                   # Dev CLIs: render, render-all, render-chart(s), diff-renders, check-versions, validate
@@ -37,7 +41,12 @@ bun run render <app-name>                    # Render single app to stdout YAML 
 bun run sync-external-certs [--dry-run]      # Pull TLS certs from cluster via kubectl
 bun run typecheck                            # tsc --noEmit
 bun run validate                             # Render every app and fail on a hostname served by two HTTPRoutes (remote resources and Helm charts are not rendered)
-bun run render-all <outdir>                  # Render every app + project + enumerate-all into <outdir> (what CI runs)
+bun run render-all <outdir>                  # Render every app + project + enumerate-all into <outdir> (what CI runs); other clusters' output is prefixed `<cluster>@`
+bun run render-flux <cluster> <outdir>       # Render a Flux cluster's OCI artifact (flux/ and apps/); `--check` renders twice and compares
+bun run publish-flux <cluster> [--dry-run]   # Push the artifact to ghcr.io when its content hash changed (CI does this on master)
+bun run omni-template <cluster> <outdir>     # Generate the Omni cluster template and bootstrap manifests (never committed)
+bun run test-omni                            # Tests of the Omni generator; `bun test packages/flux` tests the Flux renderer
+bun run check-truenas-csi                    # Render the truenas-csi chart and fail if the iSCSI volume patch no longer applies
 bun run render-charts <outdir>               # render-chart for every app with helmReleases (needs helm)
 bun run check-versions                       # Verify versions.ts matches the Renovate-parsed format
 bun run install-argo                         # helm upgrade --install ArgoCD with custom values
@@ -58,6 +67,9 @@ bunx prettier --write .                      # Format the repo (config: .prettie
 - **Pulumi projects** (`infra/*`, `clusters/<name>/infra/*`) are TypeScript on the Bun runtime with one stack, `prod`, on Pulumi Cloud. Chart, image and Talos/Kubernetes versions come from `versions.ts` (`helmCharts`, `images`, `infraVersions`), never from the project. Run Pulumi with the host `pulumi` CLI. The runbook is `clusters/omni/infra/README.md`.
 - **Packages never import from `clusters/`**. They read the target cluster through `@catalyst/core/cluster`; an app reads the same singleton.
 - **Placement is the directory**: an app runs on the cluster whose `apps/` directory contains it. There is no `cluster` field and no registry.
+- **Shared apps are factories**: an app that runs on several clusters lives in `packages/shared-apps/<name>.ts` (data files in `packages/shared-apps/<name>/`) and each cluster's `apps/<name>.ts` is `export default <name>(options)`. Anything that reads `cluster`, `awsRemoteKey()` or `image()` runs inside the factory, never at the top level of a shared module, because the module is cached by the first cluster that loads it.
+- **Delivery**: `cluster.delivery` is `argocd` (cluster0, rendered by the CMP) or `flux` (the platform: `bun run render-flux`, published as an OCI artifact per cluster). `cluster.routing` is `traefik` or `cilium`: `buildRoute` emits Traefik Middleware filters or Gateway API `ExternalAuth` accordingly, and the WAF exists only on Traefik clusters.
+- **Bun and the cluster context**: app modules are evaluated by `importInCluster` (`packages/core/context.ts`), which sets the cluster for the whole import. Do not rely on `AsyncLocalStorage` alone while a module loads: under Bun 1.4.5 the context is lost during module evaluation (a platform render silently used cluster0's identity). CI and the CMP run Bun 1.4.5; the Flux renderer fails when an `upstream` cluster renders a mirror image.
 
 ### App System
 

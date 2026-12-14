@@ -339,6 +339,11 @@ export const helmCharts = {
     chart: "truenas-csi",
     version: "1.4.0",
   },
+  fluxOperator: {
+    kind: "oci",
+    chart: "oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator",
+    version: "0.65.0",
+  },
 } as const satisfies Record<string, HelmChartEntry>;
 
 export type InfraVersionEntry = {
@@ -351,12 +356,12 @@ export const infraVersions = {
   talos: {
     source: "github-releases",
     name: "siderolabs/talos",
-    version: "v1.14.5",
+    version: "v1.14.8",
   },
   kubernetes: {
     source: "github-releases",
     name: "kubernetes/kubernetes",
-    version: "v1.37.3",
+    version: "v1.37.4",
   },
   gatewayApiCrds: {
     source: "github-releases",

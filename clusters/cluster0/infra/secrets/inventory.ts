@@ -1,9 +1,5 @@
+import type { SecretId } from "@catalyst/infra/owned-secret";
 import { resticPasswordId } from "@catalyst/k8s/restic-password";
-
-export interface SecretId {
-  readonly namespace: string;
-  readonly name: string;
-}
 
 export const appriseSesCredentials: SecretId = {
   namespace: "apprise",
@@ -46,7 +42,3 @@ export const suppliedSecrets: readonly SecretId[] = [
 ];
 
 export const resticPassword: SecretId = resticPasswordId;
-
-export function configKey({ namespace, name }: SecretId): string {
-  return `${namespace}-${name}`;
-}

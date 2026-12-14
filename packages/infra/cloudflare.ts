@@ -9,18 +9,39 @@ export interface CloudflareOutputs {
   tunnelCredentialsSecret: pulumi.Output<string>;
 }
 
-export function cloudflareOutputs(stackName: string): CloudflareOutputs {
+const outputNames = {
+  cluster0: {
+    certManagerApiToken: "certManagerApiToken",
+    externalDnsApiToken: "externalDnsApiToken",
+    tunnelId: "tunnelId",
+    tunnelAccountTag: "tunnelAccountTag",
+    tunnelCredentialsSecret: "tunnelCredentialsSecret",
+  },
+  platform: {
+    certManagerApiToken: "platformCertManagerApiToken",
+    externalDnsApiToken: "platformExternalDnsApiToken",
+    tunnelId: "platformTunnelId",
+    tunnelAccountTag: "platformTunnelAccountTag",
+    tunnelCredentialsSecret: "platformTunnelCredentialsSecret",
+  },
+} satisfies Record<string, Record<keyof CloudflareOutputs, string>>;
+
+export function cloudflareOutputs(
+  stackName: string,
+  cluster: keyof typeof outputNames = "cluster0",
+): CloudflareOutputs {
   const stack = new pulumi.StackReference(stackName);
+  const names = outputNames[cluster];
 
   const text = (name: string): pulumi.Output<string> =>
     stringOutput(stack, stackName, name);
 
   return {
-    certManagerApiToken: pulumi.secret(text("certManagerApiToken")),
-    externalDnsApiToken: pulumi.secret(text("externalDnsApiToken")),
-    tunnelId: text("tunnelId"),
-    tunnelAccountTag: text("tunnelAccountTag"),
-    tunnelCredentialsSecret: pulumi.secret(text("tunnelCredentialsSecret")),
+    certManagerApiToken: pulumi.secret(text(names.certManagerApiToken)),
+    externalDnsApiToken: pulumi.secret(text(names.externalDnsApiToken)),
+    tunnelId: text(names.tunnelId),
+    tunnelAccountTag: text(names.tunnelAccountTag),
+    tunnelCredentialsSecret: pulumi.secret(text(names.tunnelCredentialsSecret)),
   };
 }
 

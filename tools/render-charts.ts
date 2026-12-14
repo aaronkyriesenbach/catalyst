@@ -1,5 +1,11 @@
 import { join } from "node:path";
-import { appsDirectory, listAppNames } from "./app-names";
+import {
+  appsDirectory,
+  clusterAppsDirectory,
+  listAppNames,
+  listClusterNames,
+} from "./app-names";
+import { clusterEnv, clusterLabel } from "./cluster-jobs";
 import { type Job, runJobs } from "./job-runner";
 
 const outDir = process.argv[2];
@@ -9,15 +15,37 @@ if (!outDir) {
   process.exit(1);
 }
 
-const appsDir = appsDirectory();
-const jobs: Job[] = [];
+async function chartJobs(
+  cluster: string | undefined,
+  appsDir: string,
+): Promise<Job[]> {
+  const jobs: Job[] = [];
 
-for (const name of listAppNames(appsDir)) {
-  const source = await Bun.file(join(appsDir, `${name}.ts`)).text();
+  for (const name of listAppNames(appsDir)) {
+    const source = await Bun.file(join(appsDir, `${name}.ts`)).text();
 
-  if (source.includes("helmReleases")) {
-    jobs.push({ label: `chart-${name}`, args: ["render-chart", name] });
+    if (source.includes("helmReleases")) {
+      jobs.push({
+        label: clusterLabel(cluster, `chart-${name}`),
+        args: ["render-chart", name],
+        env: clusterEnv(cluster),
+      });
+    }
   }
+
+  return jobs;
 }
+
+const clusters = listClusterNames();
+const jobs =
+  clusters.length === 0
+    ? await chartJobs(undefined, appsDirectory())
+    : (
+        await Promise.all(
+          clusters.map((cluster) =>
+            chartJobs(cluster, clusterAppsDirectory(cluster)),
+          ),
+        )
+      ).flat();
 
 process.exit((await runJobs(outDir, jobs)) ? 0 : 1);

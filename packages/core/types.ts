@@ -2,6 +2,7 @@ import type {
   IAppProject,
   IApplication,
 } from "@kubernetes-models/argo-cd/argoproj.io/v1alpha1";
+import type { IHelmRelease } from "@kubernetes-models/flux-cd/helm.toolkit.fluxcd.io/v2";
 import { Model } from "@kubernetes-models/base";
 import type { IDeploymentStrategy } from "kubernetes-models/apps/v1";
 import { IPodSpec } from "kubernetes-models/v1";
@@ -29,6 +30,7 @@ export type HelmRelease = {
   parameters?: Record<string, string>;
   /** Set on all but one release when several releases of a chart share a namespace, so a `crds/` directory is not rendered twice. */
   skipCrds?: boolean;
+  postRenderers?: NonNullable<IHelmRelease["spec"]>["postRenderers"];
 };
 
 // `proxy` is forward auth through the embedded outpost (no shared secret).
@@ -66,6 +68,10 @@ type BaseApp = {
   name: string;
   namespace?: string;
   project?: Project;
+  dependsOn?: readonly string[];
+  namespaceLabels?: Readonly<Record<string, string>>;
+  healthTimeout?: string;
+  resourcesFirst?: boolean;
   /** Charts are installed into the app's destination namespace. */
   helmReleases?: HelmRelease[];
   /** For fields written at runtime (e.g. webhook `caBundle`). */
@@ -133,10 +139,35 @@ export type UnmirroredChartImage = {
   reason: string;
 };
 
+export type GatewayRef = { name: string; namespace: string };
+
+export type ForwardAuthBackend =
+  | { kind: "local" }
+  | {
+      kind: "remote";
+      address: string;
+      hostname: string;
+      caBundleConfigMap: string;
+    };
+
+export type Routing =
+  | { kind: "traefik"; internal: GatewayRef; external: GatewayRef }
+  | {
+      kind: "cilium";
+      internal: GatewayRef;
+      external: GatewayRef;
+      forwardAuth: ForwardAuthBackend;
+    };
+
+export type Delivery =
+  { kind: "argocd" } | { kind: "flux"; artifactRepository: string };
+
 export type Cluster = {
   name: string;
   kind: "standalone";
   imageSource: "upstream" | "mirror";
+  routing: Routing;
+  delivery: Delivery;
   network: {
     podCidr: string;
     serviceCidr: string;

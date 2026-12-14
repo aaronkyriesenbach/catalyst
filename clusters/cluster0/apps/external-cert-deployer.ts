@@ -19,7 +19,7 @@ import {
   heartbeatKey,
   heartbeatSecretKey,
   heartbeatSecretName,
-} from "./gatus/common";
+} from "@catalyst/shared-apps/gatus/common";
 import { traefikNamespace } from "./traefik/common";
 import {
   externalAppBackendCertSecretName,

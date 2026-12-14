@@ -1,6 +1,6 @@
 # lab-cloudflare
 
-Pulumi project (stack `prod`, secrets provider `awskms://alias/lab53-pki?region=us-east-1`) that owns the `cluster0` Cloudflare tunnel and the DNS tokens for cert-manager and external-dns. `clusters/cluster0/infra/secrets/cloudflare.ts` reads its outputs and writes them to AWS Secrets Manager.
+Pulumi project (stack `prod`, secrets provider `awskms://alias/lab53-pki?region=us-east-1`) that owns the `cluster0` and `platform` Cloudflare tunnels and the DNS tokens for cert-manager and external-dns. `clusters/cluster0/infra/secrets/cloudflare.ts` and `clusters/platform/infra/secrets/cloudflare.ts` read their cluster's outputs and write them to AWS Secrets Manager.
 
 ## Bootstrap token
 
@@ -15,13 +15,13 @@ It needs account permissions API Tokens Edit and Cloudflare Tunnel Edit, and zon
 
 ## What it owns
 
-- `cluster0` tunnel (`configSrc: local`) and its 32-byte secret. The secret is only readable at creation, so a tunnel cannot be adopted: replacing it means a new `TunnelID`.
-- `cluster0-cert-manager`, `cluster0-external-dns` and `omni-cert-manager`: account tokens with DNS Write and Zone Read on the `lab53.net` zone only. The `omni-platform` stack reads `omni-cert-manager` directly through a stack reference (Omni does not depend on cluster0's AWS Secrets Manager path).
+- `cluster0` and `platform` tunnels (`configSrc: local`, built by `clusterTunnel`) and their 32-byte secrets. The secret is only readable at creation, so a tunnel cannot be adopted: replacing it means a new `TunnelID`. The platform tunnel has no ingress hostnames and no DNS records yet; both come with the cutover.
+- `cluster0-cert-manager`, `cluster0-external-dns`, `platform-cert-manager`, `platform-external-dns` and `omni-cert-manager`: account tokens with DNS Write and Zone Read on the `lab53.net` zone only. Platform outputs are prefixed `platform` (`platformTunnelId`, `platformCertManagerApiToken`, ...). The `omni-platform` stack reads `omni-cert-manager` directly through a stack reference (Omni does not depend on cluster0's AWS Secrets Manager path).
 - `custom-rules` (`waf.ts`): the zone's custom-rules entrypoint (phase `http_request_firewall_custom`), which holds one rule, `block-non-us`, blocking every request whose source country is not `US`. It was created by hand and imported: `pulumi import cloudflare:index/ruleset:Ruleset custom-rules zones/<zone id>/<ruleset id>`. The ruleset is `protect`ed because deleting it removes the geo-block.
 
 The zone is on the Free plan. Its other protection is not an object in this stack: the Cloudflare Free Managed Ruleset is deployed by default on Free plans (Cloudflare WAF docs, "Get started"), and no managed-rules or rate-limiting entrypoint exists in the zone. Every zone setting except `ipv6` is at its Cloudflare default. Bot management could not be read with this token.
 
-The tunnel is `protect`ed.
+The tunnels are `protect`ed.
 
 ## Replacing the tunnel
 

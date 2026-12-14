@@ -31,32 +31,55 @@ function dnsToken(name: string): cloudflare.AccountToken {
   });
 }
 
-const tunnelSecret = new random.RandomBytes(
-  "cluster0-tunnel",
-  { length: TUNNEL_SECRET_BYTES },
-  { protect: true },
-);
+function clusterTunnel(cluster: string) {
+  const secret = new random.RandomBytes(
+    `${cluster}-tunnel`,
+    { length: TUNNEL_SECRET_BYTES },
+    { protect: true },
+  );
 
-const tunnel = new cloudflare.ZeroTrustTunnelCloudflared(
-  "cluster0",
-  {
-    accountId,
-    name: "cluster0",
-    configSrc: "local",
-    tunnelSecret: tunnelSecret.base64,
-  },
-  { protect: true },
-);
+  const tunnel = new cloudflare.ZeroTrustTunnelCloudflared(
+    cluster,
+    {
+      accountId,
+      name: cluster,
+      configSrc: "local",
+      tunnelSecret: secret.base64,
+    },
+    { protect: true },
+  );
+
+  return { tunnel, secret };
+}
+
+const cluster0Tunnel = clusterTunnel("cluster0");
+const platformTunnel = clusterTunnel("platform");
 
 const certManagerToken = dnsToken("cluster0-cert-manager");
 const externalDnsToken = dnsToken("cluster0-external-dns");
 const omniCertManagerToken = dnsToken("omni-cert-manager");
+const platformCertManagerToken = dnsToken("platform-cert-manager");
+const platformExternalDnsToken = dnsToken("platform-external-dns");
 
 export const certManagerApiToken = pulumi.secret(certManagerToken.value);
 export const externalDnsApiToken = pulumi.secret(externalDnsToken.value);
 export const omniCertManagerApiToken = pulumi.secret(
   omniCertManagerToken.value,
 );
-export const tunnelId = tunnel.id;
-export const tunnelAccountTag = tunnel.accountId;
-export const tunnelCredentialsSecret = pulumi.secret(tunnelSecret.base64);
+export const tunnelId = cluster0Tunnel.tunnel.id;
+export const tunnelAccountTag = cluster0Tunnel.tunnel.accountId;
+export const tunnelCredentialsSecret = pulumi.secret(
+  cluster0Tunnel.secret.base64,
+);
+
+export const platformCertManagerApiToken = pulumi.secret(
+  platformCertManagerToken.value,
+);
+export const platformExternalDnsApiToken = pulumi.secret(
+  platformExternalDnsToken.value,
+);
+export const platformTunnelId = platformTunnel.tunnel.id;
+export const platformTunnelAccountTag = platformTunnel.tunnel.accountId;
+export const platformTunnelCredentialsSecret = pulumi.secret(
+  platformTunnel.secret.base64,
+);

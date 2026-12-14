@@ -1,0 +1,94 @@
+# Omni cluster template generator
+
+`bun run omni-template <cluster> <outdir>` writes everything `omnictl cluster template sync` needs for a catalyst cluster that Omni creates and Flux reconciles. Design and evidence: `docs/flux-omni-bootstrap.md` and `docs/platform-spikes/`. Nothing it writes is committed: the output holds 1.4 MB of Gateway API CRDs and Helm output, so `<outdir>` is normally under `/tmp`.
+
+## Inputs
+
+| Input                                   | Where                       | What it carries                                                                                                           |
+| --------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `clusters/<name>/omni.ts`               | per cluster, default export | `OmniCluster` (`packages/omni/types.ts`): machine class, control-plane size, system extensions, VIP link, issuer, backups |
+| `clusters/<name>/cluster.ts`            | per cluster                 | pod and service CIDRs, API VIP, `delivery.artifactRepository`, `imageSource`                                              |
+| `packages/versions/versions.ts`         | shared                      | Talos, Kubernetes, Gateway API CRD pins (`infraVersions`), Cilium and flux-operator chart versions (`helmCharts`)         |
+| `packages/omni/cilium-values.yaml`      | shared                      | Cilium Helm values (kube-proxy replacement, KubePrism, WireGuard, L2 announcements, Gateway API)                          |
+| `packages/omni/patches/cilium-cni.yaml` | shared                      | Control-plane Talos patch: kube-proxy off, Flannel deleted, control-plane taint removed                                   |
+| `packages/omni/internal-root-ca.pem`    | shared                      | Public lab53 root CA, used by the registry mirror patch                                                                   |
+
+`serviceAccountIssuer("<cluster>")` (`packages/omni/issuer.ts`) builds the issuer URL `https://lab53-oidc.s3.us-east-1.amazonaws.com/<cluster>` and its `keys.json` JWKS URI from the bucket facts of spike S1. It is a stand-in for `site.irsa` from the `infra/aws` branch: replace its body with that helper once merged and nothing else changes.
+
+## Output
+
+| File                                                 | What it is                                                                                                                                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `omni-cluster.yaml`                                  | The cluster template: versions, `features.backupConfiguration`, four `full` manifests in the order Gateway API CRDs, Cilium, flux-operator, `FluxInstance`; the machine set and its patches |
+| `machine-class.yaml`                                 | The `MachineClass` for the Proxmox provider (`omnictl apply`)                                                                                                                               |
+| `gateway-api-crds.yaml`                              | The experimental bundle at the `gatewayApiCrds` pin, fetched from the GitHub release; the generator fails if any CRD reports another bundle version or channel                              |
+| `cilium.yaml`                                        | `helm template cilium` from `cilium-values.yaml` with `--api-versions gateway.networking.k8s.io/v1/GatewayClass`                                                                            |
+| `flux-operator.yaml`                                 | `helm template --include-crds` plus the `flux-system` Namespace                                                                                                                             |
+| `flux-instance.yaml`                                 | `FluxInstance` syncing `oci://<delivery.artifactRepository>`, `ref: latest` (or `fluxArtifactRef`), `path: flux`, interval 1m                                                               |
+| `cilium-cni.yaml`, `network.yaml`, `api-server.yaml` | Talos patches (below)                                                                                                                                                                       |
+| `registry-mirror.yaml`                               | Only when `cluster.imageSource` is `mirror`                                                                                                                                                 |
+
+Helm must be on `PATH`. The output is deterministic (two runs are byte-identical): Hubble TLS is off in the Cilium values, because the chart's default would write freshly generated private keys into the manifest, which would rotate the Cilium CA and roll every agent on every `sync`. A check fails the generator if a Secret with `tls.key` or `ca.key` appears.
+
+### Talos patches
+
+- Cluster-wide `network.yaml`: `KubeNetworkConfig` with the pod and service CIDRs from `cluster.ts`. Cilium runs in `ipam.mode: kubernetes`, so it follows the node pod CIDRs Talos allocates and takes no CIDR of its own.
+- `ControlPlane` `cilium-cni.yaml`: the research patch (`KubeProxyConfig` disabled, `KubeFlannelCNIConfig` `$patch: delete`, `KubeNodeConfig` taint and label removal). These documents are control-plane only.
+- `ControlPlane` `api-server.yaml`: `Layer2VIPConfig` for `cluster.network.vips.api` on `apiVipLink`, `KubeServiceAccountConfig` with the issuer, and `KubeAPIServerConfig` with `service-account-jwks-uri` and the VIP in `certExtraSANs`. The issuer sits on the control plane (as in the S1 test) because the API server documents exist only there. Nodes use DHCP: the VIP document does not stop Talos's default DHCP on the link (checked in `operator_config.go` of v1.14.8).
+- The VIP link is `eth0`: the S4 failover test isolated nodes by dropping packets on `eth0` of Omni-provisioned Proxmox VMs and the lease moved. The provider creates one virtio NIC (`provision.go` v0.3.0). Verify with `talosctl get links` after the first boot. If the name were wrong the VIP would simply not come up; Omni reaches the cluster over SideroLink and does not use the VIP.
+- `iscsi-tools` comes from `systemExtensions`. Never use `machine.kubelet.extraMounts` (S3): Omni and Talos 1.14 reject the legacy field and the machine config is not applied.
+
+### Manifest checks
+
+`assertManifestGroup` (`manifest-check.ts`) runs inside the generator and fails with a list of problems:
+
+- Every namespaced object's namespace is defined by a `Namespace` in the same group, or is `default`, `kube-system`, `kube-public` or `kube-node-lease`. A missing one blocks every manifest of the cluster with only `ClusterKubernetesManifestsStatus.lasterror` as a symptom (S7). The generator adds the missing `Namespace` once, to the first file that uses it (`flux-system` goes into `flux-operator.yaml`). Defining a namespace in two `full` manifests would give two owners and let one removal delete it; `kube-system` is never defined because removing its manifest would delete it.
+- A namespaced object without `metadata.namespace` is rejected.
+- Every custom resource has its CRD in the group (the `FluxInstance` needs flux-operator's), except `cilium.io` kinds, which the Cilium operator registers itself.
+- Every custom resource sets only fields its CRD defines (this checks the `FluxInstance` against the real CRD).
+
+`bun run test-omni` runs the unit tests (`packages/omni/*.test.ts`), including: the service-account issuer and JWKS URI are always emitted on the control plane and the generator refuses to finish without them; the registry mirror patch; the machine class; the namespace and CRD checks.
+
+## Workflow
+
+```sh
+export OMNICONFIG=/tmp/omni/omniconfig SIDEROV1_KEYS_DIR=/tmp/omni/keys   # see clusters/omni/resources/README.md
+bun run omni-template platform /tmp/platform-omni
+omnictl apply -f /tmp/platform-omni/machine-class.yaml
+omnictl cluster template validate -f /tmp/platform-omni/omni-cluster.yaml
+omnictl cluster template diff -f /tmp/platform-omni/omni-cluster.yaml
+omnictl cluster template sync -f /tmp/platform-omni/omni-cluster.yaml
+omnictl get clusterkubernetesmanifestsstatuses platform
+omnictl get clustermachineconfigstatuses -o yaml | rg lastconfigerror
+```
+
+`validate` checks the template only. It does not check the machine config Omni generates from the patches, so after every patch change read `ClusterMachineConfigStatus.lastconfigerror` (S3: a rejected legacy patch validated fine and was never applied). `sync` is run by a person with access to Omni; GitHub-hosted runners cannot reach it (`docs/flux-omni-bootstrap.md`). Regenerate before every `diff` and `sync` so `versions.ts` and `cluster.ts` changes reach the cluster.
+
+### Pin and roll back Flux
+
+`fluxArtifactRef` in `clusters/<name>/omni.ts` becomes `FluxInstance.spec.sync.ref`. The default is `latest`, which follows every published artifact. To pin or roll back, set it to a tag or digest of the artifact (for example `sha-0123abc`), regenerate and `sync`. Omni re-applies the `FluxInstance` in place and Flux pulls that artifact within a minute. Remove the field to follow `latest` again.
+
+### Resize machines
+
+A machine request copies the class's `providerdata` when the machine is created, so editing a class does not resize running machines, and the class name is permanent. To resize: apply a new class (a new `name` in `omni.ts`, for example `platform-8g`), point the control-plane machine set at it, scale `controlPlaneSize` from 3 to 4 (a new machine from the new class joins etcd), wait for it to be healthy, then scale back to 3 and confirm with `omnictl get machinesetnodes` which machine Omni removed; repeat until none from the old class remains. DOCS-ONLY: not run on the platform cluster.
+
+### Restore etcd (S7)
+
+Restore works only while the `Cluster` resource exists; deleting the cluster loses its backups. Delete the control-plane machine set (`omnictl delete machineset platform-control-planes`), then sync a copy of the generated `omni-cluster.yaml` whose `ControlPlane` has `bootstrapSpec: { clusterUUID: <omnictl get clusteruuid>, snapshot: <name from omnictl get etcdbackup -l omni.sidero.dev/cluster=platform> }`. Do not commit that copy. TESTED on a one-node cluster in about six minutes; the three-node case is untested. Omni's backups live on Omni's own `local` volume, so they are lost with it. Restart kubelets on workers afterwards (the platform has none).
+
+### Gotchas
+
+- After any Kubernetes CA rotation (`omnictl cluster secret rotate kubernetes-ca`) restart the Cilium operator (`kubectl -n kube-system rollout restart deploy/cilium-operator`); it otherwise runs without the Gateway controller (S1/S2).
+- Omni cannot change the Talos and Kubernetes versions in the same sync. Bump one in `versions.ts`, sync, wait for the cluster to be healthy, then bump the other. Bumping both in one regeneration leaves the second change unapplied or rejected.
+- The service-account issuer cannot change on a live cluster: it invalidates every token until pods restart. To move it, list the old URL under `KubeServiceAccountConfig.accepted.issuers` first. The IAM OIDC provider in AWS names the same URL.
+- Removing a `full` manifest from the template deletes what it applied. Removing the Gateway API CRD entry deletes every Gateway and HTTPRoute; removing Cilium removes the CNI.
+- A hand-deleted object from a `full` manifest is recreated only on the next template change.
+- A machine class edit never resizes running machines; the class name is permanent.
+
+## Registry mirror for downstream clusters
+
+`registryMirrorPatch(caPem)` (`packages/omni/registry-mirror.ts`) returns the shared Talos patch for clusters that pull through zot: one `RegistryMirrorConfig` per registry in `site.mirror.prefixes` with endpoint `https://zot.int.lab53.net/v2/<prefix>` and `overridePath: true`, and one `RegistryTLSConfig` for the mirror host carrying the CA. It never sets `skipFallback`, so a cluster can still start while zot is down (an uncached pull then costs about 30 s, S5). The mirror applies to every image containerd or Talos pulls, including Cilium, flux-operator and Talos's kubelet, so the Omni manifests keep upstream image names.
+
+The generator calls it for any cluster whose `cluster.ts` sets `imageSource: "mirror"`, with `packages/omni/internal-root-ca.pem` as the CA, and attaches it as a cluster-wide patch. `clusters/platform` is `upstream` and does not use it. The CA is the lab53 root, a public certificate copied from the cluster0 `internal-root-ca-bundle` trust-manager Bundle (`kubectl -n stalwart get cm internal-root-ca-bundle`); it is also the `rootCertPem` output of `infra/pki`. It lives in the Talos config rather than being distributed by trust-manager because Talos reads it before Kubernetes exists. If the root CA is ever replaced, replace the PEM file and sync every downstream cluster.
+
+Requirements outside this package: `zot.int.lab53.net` must resolve in real DNS before any downstream node boots (`StaticHostConfig` is applied too late for the first pull), and each downstream VLAN needs a UniFi policy to the platform zot on 443 (S5).

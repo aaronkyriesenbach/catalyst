@@ -4,6 +4,12 @@ import type { ClusterDefinition } from "@catalyst/core/types";
 const cluster: ClusterDefinition = {
   kind: "standalone",
   imageSource: "mirror",
+  routing: {
+    kind: "traefik",
+    internal: { name: "traefik-internal", namespace: "traefik" },
+    external: { name: "traefik-external", namespace: "traefik" },
+  },
+  delivery: { kind: "argocd" },
   network: {
     podCidr: "10.42.0.0/16",
     serviceCidr: "10.43.0.0/16",

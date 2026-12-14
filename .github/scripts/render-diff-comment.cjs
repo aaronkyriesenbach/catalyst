@@ -110,7 +110,9 @@ function chartFailureBanner(chartsDir) {
     const err = fs.existsSync(errFile) ? fs.readFileSync(errFile, "utf8") : "";
     const lines = err.split("\n").filter((line) => !NOISE.test(line));
     const { text } = truncate(lines.join("\n").trim(), MAX_ERROR_CHARS);
-    const app = name.replace(/^chart-/, "");
+    const app = name.replace(/^(?:([^@]+)@)?chart-/, (_, cluster) =>
+      cluster ? `${cluster}/` : "",
+    );
 
     return `**\`${app}\`**\n\n${FENCE}\n${text}\n${FENCE}\n`;
   });

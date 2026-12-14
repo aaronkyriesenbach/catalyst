@@ -19,6 +19,12 @@ export const FORWARD_AUTH_MIDDLEWARE_NAME = "forward-auth";
 
 export const OUTPOST_PATH_PREFIX = "/outpost.goauthentik.io/";
 
+export const OUTPOST_ENVOY_CHECK_PATH = `${OUTPOST_PATH_PREFIX}auth/envoy`;
+
+export const REMOTE_OUTPOST_SERVICE_NAME = "authentik-platform";
+
+export const REMOTE_OUTPOST_SERVICE_PORT = 443;
+
 const FORWARD_AUTH_ADDRESS = `http://${authentikServiceName}.${authentikNamespace}.svc.cluster.local${OUTPOST_PATH_PREFIX}auth/traefik`;
 
 const FORWARD_AUTH_RESPONSE_HEADERS = [
@@ -36,7 +42,13 @@ const FORWARD_AUTH_RESPONSE_HEADERS = [
   "X-authentik-meta-version",
 ];
 
-// Identical for every app: authentik picks the provider from the forwarded host.
+export const FORWARD_AUTH_ALLOWED_RESPONSE_HEADERS = [
+  "set-cookie",
+  ...FORWARD_AUTH_RESPONSE_HEADERS.map((header) => header.toLowerCase()),
+];
+
+export const FORWARD_AUTH_IDENTITY_HEADERS = FORWARD_AUTH_RESPONSE_HEADERS;
+
 export function buildForwardAuthMiddleware(): Middleware {
   return new Middleware({
     metadata: { name: FORWARD_AUTH_MIDDLEWARE_NAME },

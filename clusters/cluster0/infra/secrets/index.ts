@@ -1,7 +1,8 @@
 import * as pulumi from "@pulumi/pulumi";
 import * as random from "@pulumi/random";
+import { configKey } from "@catalyst/infra/owned-secret";
 import { RESTIC_PASSWORD_PROPERTY } from "@catalyst/k8s/restic-password";
-import { configKey, resticPassword, suppliedSecrets } from "./inventory";
+import { resticPassword, suppliedSecrets } from "./inventory";
 import { ownedSecret } from "./owned";
 import "./cloudflare";
 import "./ses";

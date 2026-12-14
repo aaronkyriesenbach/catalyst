@@ -4,6 +4,7 @@ import { join } from "node:path";
 export type Job = {
   label: string;
   args: string[];
+  env?: Record<string, string>;
 };
 
 type JobResult = {
@@ -19,7 +20,7 @@ async function runJob(outDir: string, job: Job): Promise<JobResult> {
     stdout: "pipe",
     stderr: "pipe",
     // A stray ARGOCD_ENV_APP would turn the enumerate-all render into a single-app one.
-    env,
+    env: { ...env, ...job.env },
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(proc.stdout).text(),

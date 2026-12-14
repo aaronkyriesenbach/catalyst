@@ -1,5 +1,6 @@
 import {
   allocationsOf,
+  ipOf,
   type Ipv4Host,
   type NetworkPlan,
 } from "@catalyst/core/network";
@@ -7,7 +8,9 @@ import type { ImageRegistry } from "@catalyst/versions/versions";
 
 const proxmoxVlan = 10;
 const omniVlan = 20;
-const sandboxVlan = 30;
+const platformVlan = 30;
+const internalClusterVlan = 40;
+const externalClusterVlan = 50;
 
 const vlans = {
   10: {
@@ -47,14 +50,44 @@ const vlans = {
     },
   },
   30: {
-    name: "sandbox",
-    description: "Sandbox Talos cluster provisioned by Omni.",
+    name: "platform",
+    description:
+      "Platform cluster: shared services (authentik, zot, cert-manager, Gatus).",
+    vip: {
+      10: {
+        name: "platform-api",
+        description: "Kubernetes API address, held by Talos's Layer-2 VIP.",
+      },
+    },
+    loadBalancer: {
+      50: {
+        name: "platform-gateway-internal",
+        description: "Cilium Gateway for LAN and downstream cluster traffic.",
+      },
+      51: {
+        name: "platform-gateway-external",
+        description: "Cilium Gateway behind the Cloudflare tunnel.",
+      },
+    },
+  },
+  40: {
+    name: "internal-cluster",
+    description: "Internal workload cluster provisioned by Omni.",
+  },
+  50: {
+    name: "external-cluster",
+    description: "Externally exposed workload cluster provisioned by Omni.",
   },
 } as const satisfies NetworkPlan;
 
 export const site = {
   domain: "lab53.net",
   awsSecretsPrefix: "lab53",
+  irsa: {
+    bucket: "lab53-oidc",
+    region: "us-east-1",
+    clusters: ["platform"] as const,
+  },
   timezone: "America/New_York",
   lanCidr: "192.168.0.0/16",
   nas: { ip: "192.168.53.120", path: "/mnt/tank/data" },
@@ -62,7 +95,18 @@ export const site = {
     vlans,
     adminNetworks: ["192.168.1.40/32"] as const satisfies readonly Ipv4Host[],
   },
-  omni: { vlan: omniVlan, managedVlans: [sandboxVlan] },
+  omni: {
+    vlan: omniVlan,
+    managedVlans: [platformVlan, internalClusterVlan, externalClusterVlan],
+  },
+  platform: {
+    vlan: platformVlan,
+    apiVip: ipOf(vlans, platformVlan, "vip", 10),
+    gateways: {
+      internal: ipOf(vlans, platformVlan, "loadBalancer", 50),
+      external: ipOf(vlans, platformVlan, "loadBalancer", 51),
+    },
+  },
   proxmox: {
     vlan: proxmoxVlan,
     nodes: allocationsOf(vlans, proxmoxVlan, "host").map(({ name, ip }) => ({

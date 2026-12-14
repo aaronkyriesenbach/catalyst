@@ -1,0 +1,81 @@
+name: publish
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "clusters/**"
+      - "packages/**"
+      - "site.ts"
+      - "tools/render-flux.ts"
+      - "tools/publish-flux.ts"
+      - "tools/flux-clusters.ts"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/publish.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    name: discover Flux clusters
+    runs-on: ubuntu-latest
+    outputs:
+      clusters: ${{ steps.clusters.outputs.clusters }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: List clusters delivered by Flux
+        id: clusters
+        run: |
+          clusters="$(bun tools/flux-clusters.ts --json)"
+          echo "clusters=$clusters" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: publish ${{ matrix.cluster }}
+    needs: discover
+    if: ${{ needs.discover.outputs.clusters != '[]' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        cluster: ${{ fromJSON(needs.discover.outputs.clusters) }}
+    concurrency:
+      group: publish-${{ matrix.cluster }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Setup Flux CLI
+        uses: fluxcd/flux2/action@efb8df68d7ecc2ad693d86f8472d27f6b65236ac # v2.10.2
+        with:
+          version: 2.10.2
+
+      - name: Publish the artifact
+        env:
+          REGISTRY_USERNAME: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: bun tools/publish-flux.ts "${{ matrix.cluster }}"

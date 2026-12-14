@@ -8,6 +8,7 @@
         "@kubernetes-models/argo-cd": "^4.0.0",
         "@kubernetes-models/cert-manager": "^6.0.0",
         "@kubernetes-models/external-secrets": "^2.0.0",
+        "@kubernetes-models/flux-cd": "4.0.0",
         "@kubernetes-models/gateway-api": "^2.0.0",
         "@kubernetes-models/traefik": "^2.0.0",
         "@muhlba91/pulumi-proxmoxve": "8.7.0",
@@ -52,6 +53,8 @@
     "@kubernetes-models/cert-manager": ["@kubernetes-models/cert-manager@6.0.0", "", { "dependencies": { "@kubernetes-models/apimachinery": "^3.0.2", "@kubernetes-models/base": "^6.0.1", "@kubernetes-models/gateway-api": "^2.0.0", "@kubernetes-models/validate": "^5.0.2", "kubernetes-models": "^5.1.0" } }, "sha512-PvvzvJEnlEC64NC8HUUB4PFjFaBBNeYuO875Eu/FeMZN1OKm2DOXATRpo0WVCh5D2xbfhn30eUqKL3IrnQMX7w=="],
 
     "@kubernetes-models/external-secrets": ["@kubernetes-models/external-secrets@2.0.0", "", { "dependencies": { "@kubernetes-models/apimachinery": "^3.0.2", "@kubernetes-models/base": "^6.0.1", "@kubernetes-models/validate": "^5.0.2", "kubernetes-models": "^5.1.0" } }, "sha512-IpwAaO1m67oVMvhvaVrdj18nNUG5aDXFL3S0RerILGenb0MvsjiSCnjAUW1P10gRz7rIEayhFRbtvlDSFBqeEA=="],
+
+    "@kubernetes-models/flux-cd": ["@kubernetes-models/flux-cd@4.0.0", "", { "dependencies": { "@kubernetes-models/apimachinery": "^3.0.2", "@kubernetes-models/base": "^6.0.1", "@kubernetes-models/validate": "^5.0.2", "kubernetes-models": "^5.1.0" } }, "sha512-/C/WIRCMUHhZLWzJk2oUW8VunCvd3FeRdU4MNxp4Skpc6Ny1SFFJWgpArhoRqWeEnSYpOd2a9a18D9tw4Gx23Q=="],
 
     "@kubernetes-models/gateway-api": ["@kubernetes-models/gateway-api@2.0.0", "", { "dependencies": { "@kubernetes-models/apimachinery": "^3.0.2", "@kubernetes-models/base": "^6.0.1", "@kubernetes-models/validate": "^5.0.2", "kubernetes-models": "^5.1.0" } }, "sha512-e7SY7EkCGRHy5wHkaGhP32v7V1L+gBalfoqZDFDWn5k9Q7+IW6uz9jNWgOZ9R/Hv5NWyAFYaA01ET2qsysVt5A=="],
 
