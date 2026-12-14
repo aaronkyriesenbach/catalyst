@@ -17,6 +17,7 @@ const cluster: ClusterDefinition = {
     kind: "flux",
     artifactRepository: "ghcr.io/aaronkyriesenbach/catalyst-platform",
   },
+  networkPolicy: "required",
   network: {
     podCidr: "10.60.0.0/16",
     serviceCidr: "10.61.0.0/16",

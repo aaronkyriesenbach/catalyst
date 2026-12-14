@@ -22,6 +22,7 @@ import {
   type FluxObjectRef,
 } from "./checks";
 import { buildHelmObjects } from "./helm";
+import { networkPolicyDocuments } from "./network";
 import {
   FLUX_NAMESPACE,
   FLUX_SOURCE_NAME,
@@ -117,12 +118,24 @@ export async function renderFluxApp(
 
   const namespace = appNamespace(config);
   const renderedDocuments = await renderApp(config);
+  const policyDocuments = networkPolicyDocuments(config, namespace);
   const rendered = parseManifests(name, renderedDocuments);
 
   assertImageSource(name, renderedDocuments);
   assertSingleExternalAuth(name, rendered);
 
-  const { manifests, uses } = withDefaultNamespace(name, rendered, namespace);
+  const { manifests: appManifests, uses: appUses } = withDefaultNamespace(
+    name,
+    rendered,
+    namespace,
+  );
+  const { manifests: policyManifests, uses: policyUses } = withDefaultNamespace(
+    name,
+    parseManifests(name, policyDocuments),
+    namespace,
+  );
+  const manifests = [...appManifests, ...policyManifests];
+  const uses = [...appUses, ...policyUses];
 
   assertNoDuplicateManifests(name, manifests);
   const explicitNamespaces = manifests
@@ -146,7 +159,7 @@ export async function renderFluxApp(
       !cluster.gitops.unmanagedNamespaces.includes(namespace));
   const releases = config.helmReleases ?? [];
   const hasHelm = releases.length > 0;
-  const hasResources = manifests.length > 0;
+  const hasResources = appManifests.length > 0;
   const suspend = config.autoSync === false;
   const files = new Map<string, string>();
   const fluxObjects: FluxObjectRef[] = [];
@@ -207,6 +220,13 @@ export async function renderFluxApp(
         timeout: config.healthTimeout ?? CHART_HEALTH_TIMEOUT,
         suspend,
       }),
+    );
+  }
+
+  if (!hasResources && policyManifests.length > 0) {
+    files.set(
+      `${firstDirectory}/network-policy.yaml`,
+      joinDocuments(policyManifests),
     );
   }
 

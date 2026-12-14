@@ -1,9 +1,42 @@
 import type { IamRoleArn } from "@catalyst/k8s/external-secrets";
 import { externalSecrets } from "@catalyst/shared-apps/external-secrets";
+import {
+  apiServerEgress,
+  tcp,
+  webhookCallers,
+  type NetworkSetting,
+} from "@catalyst/k8s/network-policy";
+import { gatusPods, internetHttps } from "../network";
 
 const platformEsoRoleArn: IamRoleArn =
   "arn:aws:iam::623332323319:role/platform-eso";
 
-export default externalSecrets({
-  auth: { kind: "irsa", roleArn: platformEsoRoleArn },
-});
+const network: NetworkSetting = {
+  allow: [
+    {
+      name: "controller",
+      pods: { "app.kubernetes.io/name": "external-secrets" },
+      egress: [apiServerEgress(), internetHttps],
+    },
+    {
+      name: "cert-controller",
+      pods: { "app.kubernetes.io/name": "external-secrets-cert-controller" },
+      egress: [apiServerEgress()],
+    },
+    {
+      name: "webhook",
+      pods: { "app.kubernetes.io/name": "external-secrets-webhook" },
+      ingress: [
+        { peer: webhookCallers(), ports: tcp(10250) },
+        { peer: gatusPods, ports: tcp(10250) },
+      ],
+    },
+  ],
+};
+
+export default {
+  ...externalSecrets({
+    auth: { kind: "irsa", roleArn: platformEsoRoleArn },
+  }),
+  network,
+};

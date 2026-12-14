@@ -1,4 +1,18 @@
 import { cloudflared } from "@catalyst/shared-apps/cloudflared";
+import {
+  internet,
+  tcp,
+  type NetworkSetting,
+} from "@catalyst/k8s/network-policy";
+
+const network: NetworkSetting = {
+  allow: [
+    {
+      name: "main",
+      egress: [{ peer: internet(), ports: tcp(443, 7844) }],
+    },
+  ],
+};
 
 export default {
   ...cloudflared({
@@ -6,4 +20,5 @@ export default {
     protocol: "http2",
   }),
   dependsOn: ["external-secrets", "gateways"],
+  network,
 };

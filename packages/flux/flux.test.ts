@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { loadCluster } from "@catalyst/core/clusters";
 import { runInCluster } from "@catalyst/core/context";
 import type { StaticApp } from "@catalyst/core/types";
+import { gateway, tcp } from "@catalyst/k8s/network-policy";
 import { parse, parseAllDocuments } from "yaml";
 import { renderFluxApp } from "./artifact";
 import {
@@ -32,7 +33,12 @@ function route(filters: unknown[]): Manifest {
 }
 
 function staticApp(overrides: Partial<StaticApp>): StaticApp {
-  return { kind: "static", name: "demo", ...overrides };
+  return {
+    kind: "static",
+    name: "demo",
+    network: { exempt: "test fixture" },
+    ...overrides,
+  };
 }
 
 const configMap = {
@@ -292,6 +298,52 @@ describe("app rendering", () => {
 
   test("an app with nothing to render writes no files", async () => {
     expect((await render(staticApp({}))).files.size).toBe(0);
+  });
+
+  test("a cluster that requires network policy rejects an undeclared app", async () => {
+    await expect(
+      render(staticApp({ resources: [configMap], network: undefined })),
+    ).rejects.toThrow(/declares no network policy/);
+    await expect(
+      render(staticApp({ resources: [configMap], network: { exempt: " " } })),
+    ).rejects.toThrow(/without a reason/);
+  });
+
+  test("a declaration adds a default deny and the allows to the resources", async () => {
+    const app = await render(
+      staticApp({
+        resources: [configMap],
+        network: {
+          allow: [
+            { name: "main", ingress: [{ peer: gateway(), ports: tcp(80) }] },
+          ],
+        },
+      }),
+    );
+    const names = parseAllDocuments(
+      app.files.get("apps/demo/resources.yaml") ?? "",
+    )
+      .map((document) => document.toJSON())
+      .filter((document) => document.kind === "CiliumNetworkPolicy")
+      .map((document) => document.metadata.name);
+
+    expect(names).toEqual(["demo-default-deny", "demo-main"]);
+  });
+
+  test("a chart-only app keeps its Kustomization layout when it gains policies", async () => {
+    const app = await render(
+      staticApp({
+        helmReleases: [release],
+        network: { allow: [{ name: "main" }] },
+      }),
+    );
+
+    expect([...app.files.keys()].sort()).toEqual([
+      "apps/demo/helm.yaml",
+      "apps/demo/namespace.yaml",
+      "apps/demo/network-policy.yaml",
+      "flux/demo.yaml",
+    ]);
   });
 });
 
