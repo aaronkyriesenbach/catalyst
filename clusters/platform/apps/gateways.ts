@@ -19,12 +19,7 @@ function wildcardCertificate(): Certificate {
     metadata: { name: certificateName },
     spec: {
       secretName: certificateName,
-      dnsNames: [
-        site.domain,
-        `*.${site.domain}`,
-        `int.${site.domain}`,
-        `*.int.${site.domain}`,
-      ],
+      dnsNames: [site.domain, `*.${site.domain}`, `*.int.${site.domain}`],
       privateKey: { algorithm: "ECDSA", size: 256 },
       issuerRef: { name: "letsencrypt-prod", kind: "ClusterIssuer" },
     },
