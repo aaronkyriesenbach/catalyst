@@ -221,6 +221,10 @@ export function buildHelmObjects(
         url: entry.chart,
         interval: "1h",
         ref: { tag: entry.version },
+        layerSelector: {
+          mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip",
+          operation: "copy",
+        },
       },
     }),
     release: new FluxHelmRelease({
