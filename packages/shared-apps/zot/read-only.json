@@ -1,0 +1,7 @@
+{
+  "http": {
+    "accessControl": {
+      "repositories": { "**": { "anonymousPolicy": ["read"] } }
+    }
+  }
+}
