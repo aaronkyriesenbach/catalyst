@@ -1,4 +1,6 @@
+import { cluster } from "@catalyst/core/cluster";
 import type { AppConfig } from "@catalyst/core/types";
+import { site } from "@catalyst/site";
 import type { Manifest, NamespaceUse } from "./manifests";
 
 export type AppObjects = {
@@ -30,6 +32,27 @@ function externalAuthCount(filters: unknown): number {
       filter !== null &&
       (filter as { type?: unknown }).type === "ExternalAuth",
   ).length;
+}
+
+export function assertImageSource(
+  app: string,
+  documents: readonly string[],
+): void {
+  if (cluster.imageSource !== "upstream") {
+    return;
+  }
+
+  const mirrored = documents.find((document) =>
+    Object.values(site.mirror.prefixes).some((prefix) =>
+      document.includes(`${site.mirror.host}/${prefix}/`),
+    ),
+  );
+
+  if (mirrored !== undefined) {
+    throw new Error(
+      `App '${app}' renders an image from the zot mirror on cluster '${cluster.name}', which pulls upstream: the cluster context was not active while the app module loaded`,
+    );
+  }
 }
 
 export function assertSingleExternalAuth(

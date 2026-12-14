@@ -13,6 +13,7 @@ import { toYaml } from "@catalyst/core/yaml";
 import {
   assertDependencyGraph,
   assertNamespacesDefined,
+  assertImageSource,
   assertNoDuplicateManifests,
   assertSingleExternalAuth,
   assertUniqueFluxObjects,
@@ -115,8 +116,10 @@ export async function renderFluxApp(
   }
 
   const namespace = appNamespace(config);
-  const rendered = parseManifests(name, await renderApp(config));
+  const renderedDocuments = await renderApp(config);
+  const rendered = parseManifests(name, renderedDocuments);
 
+  assertImageSource(name, renderedDocuments);
   assertSingleExternalAuth(name, rendered);
 
   const { manifests, uses } = withDefaultNamespace(name, rendered, namespace);

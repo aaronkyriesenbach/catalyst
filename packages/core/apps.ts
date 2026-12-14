@@ -5,7 +5,7 @@ import {
   listClusters,
   loadCluster,
 } from "./clusters";
-import { runInCluster } from "./context";
+import { importInCluster, runInCluster } from "./context";
 import type { AppConfig, Catalog, CatalogEntry, DeriveContext } from "./types";
 
 export function clusterAppsDir(cluster: string = currentCluster()): string {
@@ -22,7 +22,7 @@ function listAppFiles(cluster: string): string[] {
 async function importApp(cluster: string, file: string): Promise<AppConfig> {
   const definition = await loadCluster(cluster);
 
-  return runInCluster(definition, async () => {
+  return importInCluster(definition, async () => {
     const mod = await import(`${clusterAppsDir(cluster)}${file}`);
 
     return mod.default;
