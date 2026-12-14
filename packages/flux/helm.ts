@@ -158,7 +158,11 @@ type ReleaseSpec = Omit<
   "chart" | "chartRef"
 >;
 
-function releaseSpec(release: HelmRelease, namespace: string): ReleaseSpec {
+function releaseSpec(
+  release: HelmRelease,
+  namespace: string,
+  timeout: string | undefined,
+): ReleaseSpec {
   const values = helmValues(release);
 
   return {
@@ -166,11 +170,16 @@ function releaseSpec(release: HelmRelease, namespace: string): ReleaseSpec {
     releaseName: release.releaseName,
     targetNamespace: namespace,
     storageNamespace: namespace,
+    ...(timeout !== undefined && { timeout }),
     install: {
       createNamespace: true,
       crds: release.skipCrds ? "Skip" : "Create",
+      remediation: { retries: 3 },
     },
-    upgrade: { crds: release.skipCrds ? "Skip" : "CreateReplace" },
+    upgrade: {
+      crds: release.skipCrds ? "Skip" : "CreateReplace",
+      remediation: { retries: 3 },
+    },
     ...(Object.keys(values).length > 0 && { values }),
     ...(release.postRenderers !== undefined && {
       postRenderers: release.postRenderers,
@@ -181,9 +190,10 @@ function releaseSpec(release: HelmRelease, namespace: string): ReleaseSpec {
 export function buildHelmObjects(
   release: HelmRelease,
   namespace: string,
+  timeout?: string,
 ): HelmObjects {
   const entry: HelmChartEntry = helmCharts[release.chart];
-  const spec = releaseSpec(release, namespace);
+  const spec = releaseSpec(release, namespace, timeout);
   const metadata = { name: release.releaseName, namespace: FLUX_NAMESPACE };
 
   if (entry.kind === "repo") {

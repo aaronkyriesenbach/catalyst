@@ -170,7 +170,11 @@ export async function renderFluxApp(
     const documents: unknown[] = [];
 
     for (const release of releases) {
-      const objects = buildHelmObjects(release, namespace);
+      const objects = buildHelmObjects(
+        release,
+        namespace,
+        config.healthTimeout,
+      );
 
       if (objects.repository !== undefined) {
         helmRepositories.push(objects.repository);
@@ -238,6 +242,14 @@ export async function renderFluxApp(
     uses,
     fluxObjects,
   };
+}
+
+function comparePaths(a: string, b: string): number {
+  if (a === b) {
+    return 0;
+  }
+
+  return a < b ? -1 : 1;
 }
 
 function stageNames(name: string, split: boolean, resourcesFirst: boolean) {
@@ -358,9 +370,7 @@ export function renderFluxCluster(clusterName: string): Promise<FluxArtifact> {
       );
     }
 
-    const sorted = new Map(
-      [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-    );
+    const sorted = new Map([...files].sort(([a], [b]) => comparePaths(a, b)));
 
     return {
       files: sorted,
