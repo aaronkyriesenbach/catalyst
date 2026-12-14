@@ -308,7 +308,7 @@ export const helmCharts = {
     kind: "repo",
     repo: "https://victoriametrics.github.io/helm-charts/",
     chart: "victoria-metrics-k8s-stack",
-    version: "0.99.1",
+    version: "0.100.0",
   },
   opentelemetryCollector: {
     kind: "repo",
