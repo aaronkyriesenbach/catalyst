@@ -3,6 +3,12 @@
 This cluster's own services and wiring. Framework conventions (apps, modifiers, probes, secrets, Helm charts, images, Renovate) live in the repo-root `AGENTS.md`.
 Paths in this file are relative to `clusters/cluster0/`.
 
+### Moved to the platform
+
+The shared services are leaving this cluster for the `platform` cluster (`clusters/platform/AGENTS.md`); the cutover log is in `docs/platform-cutover.md`. Already gone:
+
+- **Observability** (`victoria-metrics`, `otel-collector`): the stack was scaled to zero and is removed. Its volumes (`vmsingle-vm`, `vlsingle-vm`, `vtsingle-vm`, `vm-grafana`, `queue-otel-gateway-0` in `monitoring`) were set to `Retain` first and still exist on the NAS until they are deleted by hand. `grafana.int.lab53.net` is served by the platform.
+
 ### Notifications
 
 Services send push and email by POSTing `{title, body, type, tag}` to `<appriseUrl>/notify/<app-name>` (`apps/apprise.ts`). Apprise has no authentication, so it has no HTTPRoute and is reachable only inside the cluster; the key is just the notifying app's name and must be listed in `appriseNotifiers`, which renders `/config/<app-name>.yml` from `buildAppriseConfig()` in `packages/platform/notifications.ts`. The `tag` is a severity and `severityDelivery` in `notifications.ts` is the one table that says what each delivers: `info` and `warning` → SES email only, `critical` → SES email only, `emergency` → Pushover emergency (repeats until acknowledged) + email; add `push` or `email` (space-separated) to narrow to one channel, and a tag no URL carries returns 424. Alertmanager (`apps/victoria-metrics/alertmanager.ts`) sends `warning`, `critical` and `emergency` alerts with the matching tag and drops the rest; `alertSeverityOverrides` re-routes a single alert by name. Credentials come from AWS Secrets Manager through an ExternalSecret template (`lab53/cluster0/apprise/pushover-credentials` and `ses-credentials`, key names in `apps/apprise.ts`). Gatus (`apps/gatus.ts`) is the dead-man switch for the cert-deploy CronJobs: see Status page. It posts to `/notify/gatus`.
