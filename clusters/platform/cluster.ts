@@ -23,9 +23,7 @@ const cluster: ClusterDefinition = {
       "authentik",
       "cert-manager",
       "external-secrets",
-      "gatus",
       "kube-system",
-      "monitoring",
     ],
   },
   network: {
