@@ -83,7 +83,7 @@ export default {
   ...gatus({
     heartbeats: [],
     heartbeatConsumerNamespaces: [],
-    notify: false,
+    notify: true,
     monitoredClusters: ["cluster0"],
   }),
   dependsOn: [
