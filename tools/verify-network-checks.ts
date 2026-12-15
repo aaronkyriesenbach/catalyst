@@ -103,6 +103,7 @@ export type Args = {
   readonly kubeconfig: string | undefined;
   readonly keep: boolean;
   readonly help: boolean;
+  readonly verbose: boolean;
 };
 
 export const netcheckLabel = "lab53.net/netcheck";
@@ -124,12 +125,15 @@ export function parseArgs(argv: readonly string[]): Args {
   let kubeconfig: string | undefined;
   let keep = false;
   let help = false;
+  let verbose = false;
 
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
 
     if (flag === "--keep") {
       keep = true;
+    } else if (flag === "--verbose") {
+      verbose = true;
     } else if (flag === "--help") {
       help = true;
     } else if (flag === "--kubeconfig") {
@@ -144,7 +148,7 @@ export function parseArgs(argv: readonly string[]): Args {
     }
   }
 
-  return { kubeconfig, keep, help };
+  return { kubeconfig, keep, help, verbose };
 }
 
 export function describeLabels(labels: Labels): string {
@@ -171,13 +175,15 @@ export function unenforcedReason(
   namespaces: readonly (string | undefined)[],
   staged: readonly string[],
 ): string | undefined {
-  const waiting = namespaces.find(
-    (namespace) => namespace !== undefined && staged.includes(namespace),
+  const known = namespaces.filter(
+    (namespace): namespace is string => namespace !== undefined,
   );
 
-  return waiting === undefined
-    ? undefined
-    : `namespace ${waiting} is staged, not enforced yet`;
+  if (known.length === 0 || !known.every((name) => staged.includes(name))) {
+    return undefined;
+  }
+
+  return `namespace ${known.join(", ")} is staged, not enforced yet`;
 }
 
 function describeTarget(target: Target): string {

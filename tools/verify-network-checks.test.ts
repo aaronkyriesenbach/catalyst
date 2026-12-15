@@ -162,12 +162,12 @@ describe("matrix construction", () => {
   test("a staged namespace turns its checks into skips", () => {
     const { checks, skipped } = buildMatrixChecks([web], {
       ...enforced,
-      stagedNamespaces: ["db"],
+      stagedNamespaces: ["web", "db"],
     });
 
     expect(checks).toEqual([]);
     expect(skipped.map(({ reason }) => reason)).toContain(
-      "namespace db is staged, not enforced yet",
+      "namespace web, db is staged, not enforced yet",
     );
     expect(skipped).toHaveLength(3);
   });
@@ -426,9 +426,10 @@ describe("kubectl inputs", () => {
   });
 
   test("staging is reported for the first staged namespace", () => {
-    expect(unenforcedReason(["a", undefined, "b"], ["b"])).toBe(
-      "namespace b is staged, not enforced yet",
+    expect(unenforcedReason(["a", undefined, "b"], ["a", "b"])).toBe(
+      "namespace a, b is staged, not enforced yet",
     );
+    expect(unenforcedReason(["a", "b"], ["b"])).toBeUndefined();
     expect(unenforcedReason(["a"], ["b"])).toBeUndefined();
   });
 });
@@ -489,6 +490,7 @@ describe("arguments", () => {
       kubeconfig: "/tmp/kc",
       keep: true,
       help: false,
+      verbose: false,
     });
     expect(() => parseArgs(["--nope"])).toThrow("Unknown argument");
     expect(() => parseArgs(["--kubeconfig"])).toThrow("needs a path");
