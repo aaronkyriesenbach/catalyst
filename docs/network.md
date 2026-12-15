@@ -37,6 +37,7 @@ Every rule is an ALLOW between two zones; return traffic is allowed automaticall
 | `omni-to-nas`                                                   | omni                                         | NAS                                          | TCP 443, 3260, 2049, 111            | CSI API, iSCSI, NFS                                                              |
 | `omni-to-internet`                                              | omni                                         | external                                     | all                                 | images, charts, ACME, AWS                                                        |
 | `platform-to-nas`                                               | platform                                     | NAS                                          | TCP 443, 3260, 2049, 111            | truenas-csi API, iSCSI volumes, restic-server NFS                                |
+| `platform-to-cluster0-gateway`                                  | platform                                     | cluster0 Traefik VIP `192.168.53.201`        | TCP 443                             | Gatus route checks of cluster0's apps                                            |
 | `lan-to-platform-gateways`                                      | internal                                     | platform internal Gateway `.50`              | TCP 80, 443                         | browsers reaching apps; the external Gateway `.51` is not reachable from the LAN |
 | `internal-cluster-to-platform-gateway`                          | internal-cluster                             | `10.53.30.50`                                | TCP 443                             | mirror pulls, forward auth, OIDC back-channel                                    |
 | `external-cluster-to-platform-gateway`                          | external-cluster                             | `10.53.30.50`                                | TCP 443                             | same                                                                             |
@@ -122,7 +123,7 @@ What the TESTED runs established:
 UniFi (no allow rule, so the zone pair is blocked):
 
 - Downstream zones (internal-cluster, external-cluster) reach the platform only at `10.53.30.50:443`: not the external Gateway `.51`, not the API VIP, not nodes, not restic-server or apprise. The two downstream zones do not reach each other.
-- The platform zone reaches the LAN only at the NAS; it has no path to PVE or the admin workstation.
+- The platform zone reaches the LAN only at the NAS and cluster0's Traefik VIP (443); it has no path to PVE or the admin workstation. It reaches the UniFi gateway `192.168.1.1` on 443 and 53 because UniFi allows a custom zone to the built-in Gateway zone by default (TESTED).
 - Only the admin workstation `192.168.1.40` reaches the API and Talos ports of any cluster.
 
 Cilium:

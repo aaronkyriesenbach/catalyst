@@ -1,5 +1,6 @@
 import { Project } from "@catalyst/core/constants";
 import type { ClusterDefinition } from "@catalyst/core/types";
+import { site } from "@catalyst/site";
 
 const cluster: ClusterDefinition = {
   kind: "standalone",
@@ -13,7 +14,7 @@ const cluster: ClusterDefinition = {
   network: {
     podCidr: "10.42.0.0/16",
     serviceCidr: "10.43.0.0/16",
-    vips: { api: "192.168.53.200", gateway: "192.168.53.201" },
+    vips: { api: "192.168.53.200", gateway: site.cluster0GatewayVip },
   },
   edge: { cloudflareTunnelId: "9a3704ac-bc8e-4987-a24c-f3ad5f828d89" },
   gitops: {
