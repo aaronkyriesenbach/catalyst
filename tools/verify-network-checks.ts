@@ -62,7 +62,6 @@ export type AppNetwork = {
 
 export type EnforcementSettings = {
   readonly exemptNamespaces: readonly string[];
-  readonly stagedNamespaces: readonly string[];
 };
 
 export type ServiceRef = {
@@ -169,21 +168,6 @@ export function labelSelector(labels: Labels): string | undefined {
 
 export function probeKey(probe: ProbeSpec): string {
   return `${probe.namespace}|${describeLabels(probe.labels)}|${probe.listenPort ?? ""}`;
-}
-
-export function unenforcedReason(
-  namespaces: readonly (string | undefined)[],
-  staged: readonly string[],
-): string | undefined {
-  const known = namespaces.filter(
-    (namespace): namespace is string => namespace !== undefined,
-  );
-
-  if (known.length === 0 || !known.every((name) => staged.includes(name))) {
-    return undefined;
-  }
-
-  return `namespace ${known.join(", ")} is staged, not enforced yet`;
 }
 
 function describeTarget(target: Target): string {
@@ -393,18 +377,6 @@ export function buildMatrixChecks(
       labels: {},
     };
     const negative = check("matrix", unlabelled, target, "fail");
-    const staged = unenforcedReason(
-      [flow.source.namespace, flow.destinationNamespace],
-      settings.stagedNamespaces,
-    );
-
-    if (staged !== undefined) {
-      skipped.push(
-        { description: positive.description, reason: staged },
-        { description: negative.description, reason: staged },
-      );
-      continue;
-    }
 
     checks.push(positive);
 
@@ -434,7 +406,6 @@ export function buildMatrixChecks(
 
 export function buildInternetChecks(
   apps: readonly AppNetwork[],
-  settings: EnforcementSettings,
   inputs: { readonly app: string; readonly nasIp: string },
 ): CheckPlan {
   const subject = apps.find(({ app }) => app === inputs.app);
@@ -477,20 +448,8 @@ export function buildInternetChecks(
       "fail",
     ),
   ];
-  const staged = unenforcedReason(
-    [subject.namespace],
-    settings.stagedNamespaces,
-  );
 
-  return staged === undefined
-    ? { checks, skipped: [] }
-    : {
-        checks: [],
-        skipped: checks.map(({ description }) => ({
-          description,
-          reason: staged,
-        })),
-      };
+  return { checks, skipped: [] };
 }
 
 export function connectCommand(host: string, port: number): string[] {

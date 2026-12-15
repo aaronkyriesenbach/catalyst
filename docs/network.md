@@ -1,6 +1,6 @@
 # Network: zones, policies and flows
 
-Status: the UniFi rules in section 2 are applied. The Cilium policy framework (sections 3 to 5) is in the tree, and every app namespace is still on the staged list, so no default-deny is enforced yet. Tested on the live platform cluster (Cilium 1.20.4, Talos, kube-proxy replacement, WireGuard): the behaviours named TESTED below. Pending: enforcement per namespace, the FQDN lists and every UniFi tightening in section 6.
+Status: the UniFi rules in section 2 are applied. The Cilium policies (sections 3 to 5) are enforced in every app namespace of the platform cluster, delivered by Flux. Tested on the live platform cluster (Cilium 1.20.4, Talos, kube-proxy replacement, WireGuard): the behaviours named TESTED below. Pending: the FQDN lists and every UniFi tightening in section 6.
 
 Two layers decide whether a packet gets through. UniFi zone policies (`infra/unifi/policies.ts`, Pulumi) govern traffic between VLANs. Cilium policies (`packages/k8s/network-policy.ts`, delivered by Flux) govern traffic between pods and from pods to the world on the platform cluster. A flow between clusters needs both layers to allow it.
 
@@ -93,18 +93,20 @@ Peers: the Gateway is the `ingress` entity and arrives on the pod port, not the 
 
 Exempt apps (no pods): `limit-ranges`, `gateways` (the Envoy proxies run in `kube-system`), `network-policy`.
 
-## 3. Cluster-wide default-deny and staging
+## 3. Cluster-wide default-deny
 
 `clusters/platform/apps/network-policy.ts` renders two `CiliumClusterwideNetworkPolicy` objects:
 
-- `default-deny` selects every pod whose namespace is not in `exemptNamespaces` (`kube-system`, `flux-system`) or in `stagedNamespaces`, with empty ingress and egress rules. That denies every connection, including between pods of one namespace.
-- `dns` selects every pod outside `exemptNamespaces` and allows egress to kube-dns on port 53 with a DNS rule `*`. It sets `enableDefaultDeny` to false, so it never denies by itself: for a staged namespace it only makes Hubble log the names the pods query (the input for the FQDN lists).
+- `default-deny` selects every pod that has a namespace and whose namespace is not in `exemptNamespaces` (`kube-system`, `flux-system`), with empty ingress and egress rules. That denies every connection, including between pods of one namespace.
+- `dns` selects the same pods and allows egress to kube-dns on port 53 with a DNS rule `*`. It sets `enableDefaultDeny` to false, so it never denies by itself; it also makes Hubble log the names the pods query (the input for the FQDN lists).
+
+Both selectors carry an `Exists` expression on the namespace label next to the `NotIn`. `NotIn` alone also matches endpoints with no namespace label: Cilium's own `reserved:ingress` proxy endpoint and the `reserved:health` endpoint. Selecting those made every request through the Gateways return `403 Access denied` and broke node health probes (found and fixed during rollout; `packages/flux/flux.test.ts` asserts the expression).
 
 Each app declares `network: { allow, flows? }` or `network: { exempt: "<reason>" }` (`NetworkSetting`, `packages/k8s/network-policy.ts`); with no declaration the Flux render fails (`packages/flux/network.ts`). A declaration becomes one `CiliumNetworkPolicy` per allow, in the app's namespace. A chart-only app gets a `network-policy.yaml` beside its chart so its Kustomization names do not change (a rename would prune and reinstall the HelmRelease).
 
-Staging: `cluster.networkPolicy.stagedNamespaces` lists the namespaces whose declared policies render inert (`enableDefaultDeny` false on ingress and egress, so they add allows without selecting the pod for default-deny) and that `default-deny` does not select yet. Today every app namespace is on the list. Enforcement is turned on one namespace at a time by removing it from the list in a PR, in this order: apprise, reloader; restic-server, volsync-system, truenas-csi, zot, cloudflared; gatus, monitoring; cert-manager, external-secrets; authentik. Verify health and run the verifier after each step. Once the list is empty the mechanism (the list and the `staged` option) is removed. Cilium policy audit mode is not used (see `packages/omni/README.md`).
+`kube-system` and `flux-system` are exempt: the Cilium agents, Envoy proxies, kube-dns and the Flux controllers live there. `snapshot-controller` also runs in `kube-system`, so it sets `scope` (a label selector). A declaration with a `scope` renders its own default-deny and DNS policy for just those pods, and `scope` narrows every allow of that declaration to the same pods. Without the narrowing an allow with no `pods` selects the whole namespace, which gave CoreDNS an egress default-deny and dropped its upstream queries (found and fixed during rollout; `packages/k8s/network-policy.test.ts` asserts it).
 
-`kube-system` and `flux-system` are exempt: the Cilium agents, Envoy proxies, kube-dns and the Flux controllers live there. `snapshot-controller` also runs in `kube-system`, so it sets `scope` (a label selector), which renders its own default-deny and DNS policy for just those pods; those policies are skipped while `kube-system` is staged.
+The policies were rolled out namespace by namespace through Flux (a temporary `stagedNamespaces` list rendered a namespace's policies inert until its turn, then was removed). Cilium policy audit mode is not used (see `packages/omni/README.md`).
 
 What the TESTED runs established:
 
@@ -122,7 +124,7 @@ UniFi (no allow rule, so the zone pair is blocked):
 - The platform zone reaches the LAN only at the NAS; it has no path to PVE or the admin workstation.
 - Only the admin workstation `192.168.1.40` reaches the API and Talos ports of any cluster.
 
-Cilium (once a namespace is enforced):
+Cilium:
 
 - Any pod-to-pod connection not declared, including inside a namespace.
 - Any egress not declared. The "internet" peer excludes private and link-local ranges, so no pod reaches the LAN, the NAS (except truenas-csi) or other VLANs by that rule.
@@ -135,7 +137,7 @@ Cilium (once a namespace is enforced):
 - **Broad rules for zot and Gatus.** zot has egress to the whole public internet on 443 (it syncs from five registries whose CDN hosts change), and Gatus egress to any address, because its checks target public hosts and LAN appliances. FQDN lists (`toFQDNs`) are a follow-up for authentik, external-secrets, cert-manager, cloudflared and apprise only, built from the DNS capture; zot and Gatus keep the broad rules.
 - **UniFi is not tightened (pending).** `<zone>-to-internet` allows all ports, and the LAN can still reach the external Gateway `.51`. Section 6 lists what is prepared.
 - **No workload identity.** The firewall and the Cilium policies identify pods and addresses, not callers; `10.53.30.50:443` serves zot, forward auth and the OIDC back-channel alike. mTLS or SPIFFE is intended later.
-- **Enforcement is staged.** Until a namespace leaves `stagedNamespaces`, its declarations only document intent.
+- **Grafana's update check** to grafana.com is denied (it only logs).
 
 ## 6. UniFi tightening (pending, needs explicit approval)
 
@@ -202,7 +204,7 @@ const network: NetworkSetting = {
 };
 ```
 
-After a change in a namespace that is still staged, nothing changes at runtime. Enforcement happens when the namespace leaves `stagedNamespaces`; see section 3.
+A scoped declaration (`scope`) is needed only for a namespace that is exempt from the global policy.
 
 ## 8. Verify
 
@@ -217,12 +219,12 @@ After a change in a namespace that is still staged, nothing changes at runtime. 
 
 - `bun run verify-zot-access [--url <base>] [--resolve <ip>]` is an anonymous client against the mirror: reads and pull-through of every prefix must succeed, uploads, pushes and deletes must be refused. Run it after any zot or Gateway change.
 
-- `bun run verify-network` (`tools/verify-network.ts`) runs throwaway pods in the cluster and asserts the matrix: each declared flow connects and the denied ones time out. Run it after every namespace leaves the staged list, together with a check that Gatus is green and the Flux Kustomizations are Ready.
+- `bun run verify-network` (`tools/verify-network.ts`) runs throwaway pods in the cluster and asserts the matrix: baseline denies from a fresh namespace, each declared pod-to-pod flow (a pod with the source labels connects, an unlabelled one does not) and the internet rules (1.1.1.1:443 reachable, the NAS not). It sends TCP connects only. Run it after any policy change, together with a check that Gatus shows only the three known LAN route failures and the Flux Kustomizations are Ready.
 
 ## 9. Roll back
 
 Policies are owned by Flux and never applied by hand.
 
-- Revert the PR (for example, add the namespace back to `stagedNamespaces`). Flux applies it on the next poll, about two minutes.
+- Revert the PR. Flux applies it on the next poll, about two minutes.
 - To act faster, `flux suspend kustomization <app>` and delete the policies by hand (`kubectl delete cnp -n <namespace> --all`; for the cluster-wide ones, `kubectl delete ccnp default-deny`), then revert and `flux resume`.
 - The UniFi layer is Pulumi: revert the change in `infra/unifi/policies.ts` and run `pulumi up`.

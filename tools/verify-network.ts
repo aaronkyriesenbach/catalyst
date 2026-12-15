@@ -31,7 +31,6 @@ import {
   resolveCommand,
   skipResult,
   summarize,
-  unenforcedReason,
   type AppNetwork,
   type Args,
   type Check,
@@ -48,8 +47,9 @@ Asserts the platform cluster's network policy matrix from throwaway probe pods.
 Creates a netcheck-<random> namespace (default-deny applies to it) and probe
 pods in the namespaces of the declared policies, runs TCP connects through
 kubectl exec, prints one PASS, FAIL or SKIP line per check and deletes
-everything it created unless --keep is given. Checks in namespaces listed in
-cluster.networkPolicy.stagedNamespaces are skipped. Exits 1 on any FAIL.`;
+everything it created unless --keep is given. Checks that cannot be run (no
+running destination pod, peers that are not pods) are reported as SKIP. Exits 1
+on any FAIL.`;
 
 const clusterName = "platform";
 const zotService = { namespace: "zot", name: "zot", port: 5000 } as const;
@@ -183,7 +183,7 @@ function appNetworks(
   );
 }
 
-function createPreparer(kubectl: Kubectl, settings: EnforcementSettings) {
+function createPreparer(kubectl: Kubectl) {
   const lookupService = memoize(async (key: string) => {
     const [namespace = "", name = ""] = key.split("/");
     const run = await kubectl([
@@ -269,18 +269,11 @@ function createPreparer(kubectl: Kubectl, settings: EnforcementSettings) {
           return skip(check, "destination has no running pod");
         }
 
-        const staged = unenforcedReason(
-          [pod.namespace],
-          settings.stagedNamespaces,
-        );
-
-        return staged === undefined
-          ? {
-              kind: "run",
-              check,
-              destination: { kind: "connect", host: pod.ip, port: target.port },
-            }
-          : skip(check, staged);
+        return {
+          kind: "run",
+          check,
+          destination: { kind: "connect", host: pod.ip, port: target.port },
+        };
       }
     }
   };
@@ -466,9 +459,7 @@ async function verify(
           (egress ?? []).some(({ peer }) => peer.kind === "internet"),
         ),
       )
-      .map(({ app }) =>
-        buildInternetChecks(apps, settings, { app, nasIp: site.nas.ip }),
-      ),
+      .map(({ app }) => buildInternetChecks(apps, { app, nasIp: site.nas.ip })),
   ];
   const session: Session = { names: new Map(), namespaces: new Set() };
   let cleaning: Promise<void> | undefined;
@@ -495,7 +486,7 @@ async function verify(
       JSON.stringify(buildNamespace(netcheckNamespace, runId)),
     );
 
-    const prepare = createPreparer(kubectl, settings);
+    const prepare = createPreparer(kubectl);
     const prepared = await mapLimited(
       plans.flatMap((plan) => plan.checks),
       concurrency,

@@ -30,12 +30,7 @@ const config: StaticApp = {
             {
               key: namespaceKey,
               operator: "NotIn",
-              values: [
-                ...new Set([
-                  ...settings.exemptNamespaces,
-                  ...settings.stagedNamespaces,
-                ]),
-              ].sort(),
+              values: [...settings.exemptNamespaces].sort(),
             },
           ],
         },

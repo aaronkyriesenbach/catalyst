@@ -19,7 +19,6 @@ const cluster: ClusterDefinition = {
   },
   networkPolicy: {
     exemptNamespaces: ["kube-system", "flux-system"],
-    stagedNamespaces: [],
   },
   network: {
     podCidr: "10.60.0.0/16",

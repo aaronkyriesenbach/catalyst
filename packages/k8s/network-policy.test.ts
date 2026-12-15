@@ -1,11 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  buildNetworkPolicies,
-  fqdns,
-  gateway,
-  internet,
-  tcp,
-} from "./network-policy";
+import { buildNetworkPolicies, fqdns, internet, tcp } from "./network-policy";
 
 type Policy = {
   metadata: { name: string };
@@ -14,9 +8,8 @@ type Policy = {
 
 function build(
   declaration: Parameters<typeof buildNetworkPolicies>[2],
-  options?: Parameters<typeof buildNetworkPolicies>[3],
 ): Policy[] {
-  return buildNetworkPolicies("demo", "demo", declaration, options).map(
+  return buildNetworkPolicies("demo", "demo", declaration).map(
     (policy) => JSON.parse(JSON.stringify(policy)) as Policy,
   );
 }
@@ -55,21 +48,6 @@ describe("network policies", () => {
         ],
         toPorts: [{ ports: [{ port: "5432", protocol: "TCP" }] }],
       },
-    ]);
-  });
-
-  test("a staged namespace renders every policy inert", () => {
-    const policies = build(
-      {
-        allow: [
-          { name: "main", ingress: [{ peer: gateway(), ports: tcp(80) }] },
-        ],
-      },
-      { staged: true },
-    );
-
-    expect(policies.map((policy) => policy.spec.enableDefaultDeny)).toEqual([
-      { ingress: false, egress: false },
     ]);
   });
 
