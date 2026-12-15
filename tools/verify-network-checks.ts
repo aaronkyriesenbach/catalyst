@@ -287,7 +287,7 @@ function collectFlows(apps: readonly AppNetwork[]): {
 
   for (const { namespace, declaration } of apps) {
     for (const allow of declaredAllows(namespace, declaration)) {
-      const own = allow.pods ?? {};
+      const own = allow.pods ?? declaration.scope ?? {};
       const directions = [
         ["egress", allow.egress ?? []],
         ["ingress", allow.ingress ?? []],
