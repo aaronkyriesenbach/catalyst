@@ -280,10 +280,16 @@ export function declaredAllows(
   namespace: string,
   declaration: NetworkPolicyDeclaration,
 ): NetworkAllow[] {
+  const scope = declaration.scope ?? {};
+  const narrowed = (allow: NetworkAllow): NetworkAllow =>
+    Object.keys(scope).length === 0
+      ? allow
+      : { ...allow, pods: { ...scope, ...allow.pods } };
+
   return [
     ...declaration.allow,
     ...flowAllows(namespace, declaration.flows ?? []),
-  ];
+  ].map(narrowed);
 }
 
 export function buildNetworkPolicies(
