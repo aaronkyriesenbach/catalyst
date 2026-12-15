@@ -2,7 +2,7 @@ provider:
   name: cloudflare
 
 policy: sync
-txtOwnerId: external-dns-ext-cloudflare
+txtOwnerId: unset
 sources: ["gateway-httproute"]
 domainFilters: ["lab53.net"]
 excludeDomains: ["int.lab53.net"]
@@ -16,5 +16,5 @@ env:
 
 extraArgs:
   cloudflare-proxied: true
-  gateway-name: traefik-external
-  gateway-namespace: traefik
+  gateway-name: unset
+  gateway-namespace: unset
