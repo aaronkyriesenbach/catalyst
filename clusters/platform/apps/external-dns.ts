@@ -43,7 +43,7 @@ export default {
       external: "external-dns-ext-platform-cloudflare",
     },
     managedUnifiSecret: true,
-    dryRun: true,
+    skipWildcardHosts: true,
   })),
   dependsOn: ["external-secrets", "gateways"],
   resourcesFirst: true,
