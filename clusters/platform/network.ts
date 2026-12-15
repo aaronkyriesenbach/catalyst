@@ -1,6 +1,7 @@
 import {
   anyExternal,
   cidrs,
+  fqdns,
   internet,
   pods,
   podsAnywhere,
@@ -36,6 +37,51 @@ export const internetHttps: NetworkRule = {
   peer: internet(),
   ports: tcp(443),
 };
+
+export const awsSecretsEgress: NetworkRule = {
+  peer: fqdns([
+    `sts.${site.irsa.region}.amazonaws.com`,
+    `secretsmanager.${site.irsa.region}.amazonaws.com`,
+  ]),
+  ports: tcp(443),
+};
+
+export const acmeEgress: NetworkRule = {
+  peer: fqdns([
+    "acme-v02.api.letsencrypt.org",
+    "acme-staging-v02.api.letsencrypt.org",
+    "api.cloudflare.com",
+  ]),
+  ports: tcp(443),
+};
+
+export const sesApiEgress: NetworkRule = {
+  peer: fqdns([], ["email.*.amazonaws.com"]),
+  ports: tcp(443),
+};
+
+export const sesSmtpEgress: NetworkRule = {
+  peer: fqdns([], ["email-smtp.*.amazonaws.com"]),
+  ports: tcp(587),
+};
+
+export const pushoverEgress: NetworkRule = {
+  peer: fqdns(["api.pushover.net"]),
+  ports: tcp(443),
+};
+
+export const authentikTelemetryEgress: NetworkRule = {
+  peer: fqdns([], ["*.goauthentik.io"]),
+  ports: tcp(443),
+};
+
+export const cloudflareTunnelEgress: NetworkRule[] = [
+  {
+    peer: fqdns(["region1.v2.argotunnel.com", "region2.v2.argotunnel.com"]),
+    ports: tcp(7844),
+  },
+  { peer: fqdns(["api.cloudflare.com"]), ports: tcp(443) },
+];
 
 export const nasApiEgress: NetworkRule = {
   peer: cidrs(`${site.nas.ip}/32`),

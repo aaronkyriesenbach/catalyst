@@ -452,6 +452,64 @@ export function buildInternetChecks(
   return { checks, skipped: [] };
 }
 
+export function buildFqdnChecks(
+  apps: readonly AppNetwork[],
+  inputs: { readonly app: string },
+): CheckPlan {
+  const subject = apps.find(({ app }) => app === inputs.app);
+  const allow = subject
+    ? declaredAllows(subject.namespace, subject.declaration).find(
+        ({ egress }) =>
+          (egress ?? []).some(({ peer }) => peer.kind === "fqdns"),
+      )
+    : undefined;
+
+  if (subject === undefined || allow === undefined) {
+    return {
+      checks: [],
+      skipped: [
+        {
+          description: `fqdns: ${inputs.app} reaches its named hosts`,
+          reason: `${inputs.app} declares no fqdns egress rule`,
+        },
+      ],
+    };
+  }
+
+  const probe: ProbeSpec = {
+    namespace: subject.namespace,
+    labels: allow.pods ?? {},
+  };
+  const named = (allow.egress ?? []).flatMap((rule) => {
+    const port = tcpPorts(rule)[0];
+
+    return rule.peer.kind === "fqdns" &&
+      rule.peer.names[0] !== undefined &&
+      port !== undefined
+      ? [{ host: rule.peer.names[0], port }]
+      : [];
+  });
+
+  return {
+    checks: [
+      ...named.map(({ host, port }) =>
+        check("fqdns", probe, { kind: "address", host, port }, "succeed"),
+      ),
+      check(
+        "fqdns",
+        probe,
+        {
+          kind: "address",
+          host: publicAddress.host,
+          port: publicAddress.port,
+        },
+        "fail",
+      ),
+    ],
+    skipped: [],
+  };
+}
+
 export function connectCommand(host: string, port: number): string[] {
   return [
     "sh",

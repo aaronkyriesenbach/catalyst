@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  fqdns,
   gateway,
   internet,
   pods,
@@ -10,6 +11,7 @@ import {
 } from "@catalyst/k8s/network-policy";
 import {
   buildBaselineChecks,
+  buildFqdnChecks,
   buildInternetChecks,
   buildMatrixChecks,
   buildProbePod,
@@ -240,6 +242,48 @@ describe("matrix construction", () => {
 
     expect(checks).toHaveLength(1);
     expect(skipped[0]?.reason).toContain("exempt");
+  });
+});
+
+describe("fqdns checks", () => {
+  const eso = app("external-secrets", {
+    allow: [
+      {
+        name: "controller",
+        pods: { app: "eso" },
+        egress: [
+          {
+            peer: fqdns(["sts.us-east-1.amazonaws.com"], ["*.example.org"]),
+            ports: tcp(443),
+          },
+        ],
+      },
+    ],
+  });
+
+  test("the named host is reachable and the public internet is not", () => {
+    const { checks } = buildFqdnChecks([eso], { app: "external-secrets" });
+
+    expect(
+      checks.map(({ target, expect: wanted }) => [target, wanted]),
+    ).toEqual([
+      [
+        { kind: "address", host: "sts.us-east-1.amazonaws.com", port: 443 },
+        "succeed",
+      ],
+      [{ kind: "address", host: "1.1.1.1", port: 443 }, "fail"],
+    ]);
+    expect(checks[0]?.probe).toEqual({
+      namespace: "external-secrets",
+      labels: { app: "eso" },
+    });
+  });
+
+  test("an app without an fqdns rule is skipped", () => {
+    const { checks, skipped } = buildFqdnChecks([web], { app: "web" });
+
+    expect(checks).toEqual([]);
+    expect(skipped).toHaveLength(1);
   });
 });
 

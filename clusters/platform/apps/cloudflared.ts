@@ -1,15 +1,12 @@
 import { cloudflared } from "@catalyst/shared-apps/cloudflared";
-import {
-  internet,
-  tcp,
-  type NetworkSetting,
-} from "@catalyst/k8s/network-policy";
+import type { NetworkSetting } from "@catalyst/k8s/network-policy";
+import { cloudflareTunnelEgress } from "../network";
 
 const network: NetworkSetting = {
   allow: [
     {
       name: "main",
-      egress: [{ peer: internet(), ports: tcp(443, 7844) }],
+      egress: cloudflareTunnelEgress,
     },
   ],
 };

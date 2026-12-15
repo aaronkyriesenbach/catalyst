@@ -5,16 +5,18 @@ import {
   tcp,
   type NetworkSetting,
 } from "@catalyst/k8s/network-policy";
-import { gatusPods, internetHttps, volsyncMoverAllow } from "../network";
+import {
+  authentikTelemetryEgress,
+  gatusPods,
+  sesSmtpEgress,
+  volsyncMoverAllow,
+} from "../network";
 
 const postgres = { app: "authentik-postgres" };
 const server = { "app.kubernetes.io/component": "server" };
 const worker = { "app.kubernetes.io/component": "worker" };
 
-const outbound = [
-  apiServerEgress(),
-  { peer: internetHttps.peer, ports: tcp(443, 587) },
-];
+const outbound = [apiServerEgress(), sesSmtpEgress, authentikTelemetryEgress];
 
 const network: NetworkSetting = {
   flows: [

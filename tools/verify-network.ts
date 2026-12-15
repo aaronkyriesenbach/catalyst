@@ -12,6 +12,7 @@ import { site } from "@catalyst/site";
 import { image } from "@catalyst/versions/images";
 import {
   buildBaselineChecks,
+  buildFqdnChecks,
   buildInternetChecks,
   buildMatrixChecks,
   buildNamespace,
@@ -460,6 +461,13 @@ async function verify(
         ),
       )
       .map(({ app }) => buildInternetChecks(apps, { app, nasIp: site.nas.ip })),
+    ...apps
+      .filter(({ namespace, declaration }) =>
+        declaredAllows(namespace, declaration).some(({ egress }) =>
+          (egress ?? []).some(({ peer }) => peer.kind === "fqdns"),
+        ),
+      )
+      .map(({ app }) => buildFqdnChecks(apps, { app })),
   ];
   const session: Session = { names: new Map(), namespaces: new Set() };
   let cleaning: Promise<void> | undefined;

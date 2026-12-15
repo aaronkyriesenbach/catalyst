@@ -1,6 +1,11 @@
 import { apprise } from "@catalyst/shared-apps/apprise";
 import { tcp, type NetworkSetting } from "@catalyst/k8s/network-policy";
-import { alertmanagerPods, gatusPods, internetHttps } from "../network";
+import {
+  alertmanagerPods,
+  gatusPods,
+  pushoverEgress,
+  sesApiEgress,
+} from "../network";
 
 const network: NetworkSetting = {
   allow: [
@@ -10,7 +15,7 @@ const network: NetworkSetting = {
         { peer: gatusPods, ports: tcp(8000) },
         { peer: alertmanagerPods, ports: tcp(8000) },
       ],
-      egress: [internetHttps],
+      egress: [pushoverEgress, sesApiEgress],
     },
   ],
 };
