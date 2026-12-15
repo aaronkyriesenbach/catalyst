@@ -76,7 +76,7 @@ Peers: the Gateway is the `ingress` entity and arrives on the pod port, not the 
 | external-secrets | controller                                                                      | API server; `sts.<region>.amazonaws.com`, `secretsmanager.<region>.amazonaws.com`                                                                                                             | TCP 6443; TCP 443      | reconcile; AWS STS and Secrets Manager (region from `site.irsa.region`)      |
 | external-secrets | cert-controller                                                                 | API server                                                                                                                                                                                    | TCP 6443               | webhook certificate                                                          |
 | external-secrets | `host`, `remote-node`, `kube-apiserver`; Gatus                                  | webhook                                                                                                                                                                                       | TCP 10250              | admission calls; health check                                                |
-| cloudflared      | cloudflared                                                                     | `region1.v2.argotunnel.com`, `region2.v2.argotunnel.com`; `api.cloudflare.com`                                                                                                                | TCP 7844; TCP 443      | Cloudflare tunnel (http2; QUIC times out from this VLAN)                     |
+| cloudflared      | cloudflared                                                                     | Cloudflare tunnel edge `198.41.192.0/24`, `198.41.200.0/24`; `api.cloudflare.com`                                                                                                             | TCP 7844; TCP 443      | Cloudflare tunnel (http2; QUIC times out from this VLAN)                     |
 | truenas-csi      | controller                                                                      | API server; NAS `192.168.53.120/32`                                                                                                                                                           | TCP 6443; TCP 443      | volume provisioning                                                          |
 | monitoring       | vmagent                                                                         | vmsingle, vtsingle, vlsingle, Grafana, kube-state-metrics, operator, vmagent, vmalert, vmalertmanager, vmauth                                                                                 | per component          | `flows`: scrapes of the stack                                                |
 | monitoring       | vmagent                                                                         | kubelets (`host`, `remote-node`, `kube-apiserver`) 10250; kube-dns 9153                                                                                                                       | as listed              | node and DNS metrics                                                         |
@@ -183,12 +183,12 @@ allow: [
 
 Omitting either side blocks the flow once both namespaces are enforced. `pods(namespace, labels)` names a peer in one namespace, `podsAnywhere(labels)` in any (the VolSync movers).
 
-**Egress to the internet.** For a few known hosts use `fqdns(names, patterns)` (egress only; the global `dns` policy lets Cilium learn the addresses). Cloudflared's declaration (`clusters/platform/network.ts`, used by `apps/cloudflared.ts`):
+**Egress to the internet.** For a few known hosts use `fqdns(names, patterns)` (egress only; the global `dns` policy lets Cilium learn the addresses). It suits short connections that resolve the name each time (ESO, cert-manager). A long-lived client that caches addresses does not: cloudflared kept dialing edge addresses Cilium had stopped allowing after its DNS answers aged out, so its tunnel egress is the published edge ranges instead (`clusters/platform/network.ts`, used by `apps/cloudflared.ts`):
 
 ```ts
 const cloudflareTunnelEgress: NetworkRule[] = [
   {
-    peer: fqdns(["region1.v2.argotunnel.com", "region2.v2.argotunnel.com"]),
+    peer: cidrs("198.41.192.0/24", "198.41.200.0/24"),
     ports: tcp(7844),
   },
   { peer: fqdns(["api.cloudflare.com"]), ports: tcp(443) },
