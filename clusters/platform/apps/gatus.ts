@@ -14,13 +14,20 @@ const checkedService = (
 ) => ({ peer: pods(namespace, labels), ports: tcp(port) });
 
 const network: NetworkSetting = {
+  flows: [
+    {
+      name: "gatus-to-postgres",
+      from: { app: "gatus" },
+      to: { app: "gatus-postgres" },
+      ports: tcp(5432),
+    },
+  ],
   allow: [
     {
       name: "main",
       pods: { app: "gatus" },
       ingress: [{ peer: gateway(), ports: tcp(8080) }],
       egress: [
-        checkedService("gatus", { app: "gatus-postgres" }, 5432),
         checkedService("apprise", { app: "apprise" }, 8000),
         checkedService(
           "authentik",
@@ -60,16 +67,6 @@ const network: NetworkSetting = {
           3000,
         ),
         anyExternalChecks,
-      ],
-    },
-    {
-      name: "postgres",
-      pods: { app: "gatus-postgres" },
-      ingress: [
-        {
-          peer: pods("gatus", { app: "gatus" }),
-          ports: tcp(5432),
-        },
       ],
     },
     volsyncMoverAllow,

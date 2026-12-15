@@ -164,13 +164,18 @@ export type Routing =
 export type Delivery =
   { kind: "argocd" } | { kind: "flux"; artifactRepository: string };
 
+export type NetworkPolicySettings = {
+  readonly exemptNamespaces: readonly string[];
+  readonly stagedNamespaces: readonly string[];
+};
+
 export type Cluster = {
   name: string;
   kind: "standalone";
   imageSource: "upstream" | "mirror";
   routing: Routing;
   delivery: Delivery;
-  networkPolicy?: "required";
+  networkPolicy?: NetworkPolicySettings;
   network: {
     podCidr: string;
     serviceCidr: string;

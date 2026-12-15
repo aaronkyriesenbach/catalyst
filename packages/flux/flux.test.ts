@@ -309,7 +309,7 @@ describe("app rendering", () => {
     ).rejects.toThrow(/without a reason/);
   });
 
-  test("a declaration adds a default deny and the allows to the resources", async () => {
+  test("a declaration adds its allows and expanded flows to the resources", async () => {
     const app = await render(
       staticApp({
         resources: [configMap],
@@ -317,24 +317,42 @@ describe("app rendering", () => {
           allow: [
             { name: "main", ingress: [{ peer: gateway(), ports: tcp(80) }] },
           ],
+          flows: [
+            {
+              name: "a-to-b",
+              from: { app: "a" },
+              to: { app: "b" },
+              ports: tcp(5432),
+            },
+          ],
         },
       }),
     );
-    const names = parseAllDocuments(
+    const policies = parseAllDocuments(
       app.files.get("apps/demo/resources.yaml") ?? "",
     )
       .map((document) => document.toJSON())
-      .filter((document) => document.kind === "CiliumNetworkPolicy")
-      .map((document) => document.metadata.name);
+      .filter((document) => document.kind === "CiliumNetworkPolicy");
 
-    expect(names).toEqual(["demo-default-deny", "demo-main"]);
+    expect(policies.map((document) => document.metadata.name)).toEqual([
+      "demo-main",
+      "demo-a-to-b-out",
+      "demo-a-to-b-in",
+    ]);
+    expect(policies.some((document) => document.spec.enableDefaultDeny)).toBe(
+      false,
+    );
   });
 
   test("a chart-only app keeps its Kustomization layout when it gains policies", async () => {
     const app = await render(
       staticApp({
         helmReleases: [release],
-        network: { allow: [{ name: "main" }] },
+        network: {
+          allow: [
+            { name: "main", egress: [{ peer: gateway(), ports: tcp(80) }] },
+          ],
+        },
       }),
     );
 

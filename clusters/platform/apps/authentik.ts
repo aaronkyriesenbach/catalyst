@@ -2,49 +2,46 @@ import { authentik } from "@catalyst/shared-apps/authentik";
 import {
   apiServerEgress,
   gateway,
-  pods,
   tcp,
   type NetworkSetting,
 } from "@catalyst/k8s/network-policy";
 import { gatusPods, internetHttps, volsyncMoverAllow } from "../network";
 
-const postgresEgress = {
-  peer: pods("authentik", { app: "authentik-postgres" }),
-  ports: tcp(5432),
-};
+const postgres = { app: "authentik-postgres" };
+const server = { "app.kubernetes.io/component": "server" };
+const worker = { "app.kubernetes.io/component": "worker" };
 
 const outbound = [
-  postgresEgress,
   apiServerEgress(),
   { peer: internetHttps.peer, ports: tcp(443, 587) },
 ];
 
 const network: NetworkSetting = {
+  flows: [
+    {
+      name: "server-to-postgres",
+      from: server,
+      to: postgres,
+      ports: tcp(5432),
+    },
+    {
+      name: "worker-to-postgres",
+      from: worker,
+      to: postgres,
+      ports: tcp(5432),
+    },
+  ],
   allow: [
     {
       name: "server",
-      pods: { "app.kubernetes.io/component": "server" },
+      pods: server,
       ingress: [
         { peer: gateway(), ports: tcp(9000) },
         { peer: gatusPods, ports: tcp(9000) },
       ],
       egress: outbound,
     },
-    {
-      name: "worker",
-      pods: { "app.kubernetes.io/component": "worker" },
-      egress: outbound,
-    },
-    {
-      name: "postgres",
-      pods: { app: "authentik-postgres" },
-      ingress: [
-        {
-          peer: pods("authentik", { "app.kubernetes.io/name": "authentik" }),
-          ports: tcp(5432),
-        },
-      ],
-    },
+    { name: "worker", pods: worker, egress: outbound },
     volsyncMoverAllow,
   ],
 };

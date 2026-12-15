@@ -1,9 +1,12 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { appNamespace, loadAllAppConfigs } from "@catalyst/core/apps";
+import { loadCluster } from "@catalyst/core/clusters";
 import { isRecord } from "@catalyst/core/yaml";
 import {
+  declaredAllows,
   isExempt,
+  privateRanges,
   type NetworkAllow,
   type NetworkPeer,
   type NetworkPolicyDeclaration,
@@ -15,9 +18,10 @@ const usage = `Usage: bun run audit-network-flows <hubble-json-dir> [--cluster p
 Replays captured Hubble flows (one JSON object per line, from
 \`hubble observe -o json\`) against the network policies the cluster's apps
 declare and lists the connections the policies would drop. It is an offline
-audit: no cluster is touched. Flows between endpoints in namespaces without a
-declaration are ignored, and traffic from the node itself (kubelet probes) is
-allowed, as Cilium does by default.`;
+audit: no cluster is touched. Every namespace the cluster does not exempt is
+treated as default-deny; traffic from the node itself (kubelet probes) and DNS
+to kube-dns are allowed, and an fqdns peer is approximated by any public
+address.`;
 
 type Endpoint = {
   namespace: string | undefined;
@@ -110,13 +114,6 @@ function inCidr(address: string, cidr: string): boolean {
   );
 }
 
-const privateRanges = [
-  "10.0.0.0/8",
-  "172.16.0.0/12",
-  "192.168.0.0/16",
-  "169.254.0.0/16",
-];
-
 function hasReserved(endpoint: Endpoint, name: string): boolean {
   return endpoint.reserved.includes(`reserved:${name}`);
 }
@@ -149,6 +146,7 @@ function matchesPeer(peer: NetworkPeer, endpoint: Endpoint): boolean {
     case "cidrs":
       return peer.cidrs.some((cidr) => inCidr(endpoint.ip, cidr));
     case "internet":
+    case "fqdns":
       return (
         isWorld(endpoint) &&
         !privateRanges.some((cidr) => inCidr(endpoint.ip, cidr))
@@ -182,11 +180,20 @@ function selects(
   );
 }
 
-function coverage(endpoint: Endpoint, covered: readonly Covered[]): Covered[] {
-  return covered.filter(
-    (entry) =>
-      entry.namespace === endpoint.namespace &&
-      selects(entry.declaration.scope, endpoint),
+const exempt = new Set<string>();
+
+function denied(endpoint: Endpoint, entries: readonly Covered[]): boolean {
+  if (endpoint.namespace === undefined) {
+    return false;
+  }
+
+  return (
+    !exempt.has(endpoint.namespace) ||
+    entries.some(
+      (entry) =>
+        entry.declaration.scope !== undefined &&
+        selects(entry.declaration.scope, endpoint),
+    )
   );
 }
 
@@ -197,9 +204,11 @@ function allows(
   direction: "ingress" | "egress",
   covered: readonly Covered[],
 ): boolean {
-  const entries = coverage(endpoint, covered);
+  const entries = covered.filter(
+    (entry) => entry.namespace === endpoint.namespace,
+  );
 
-  if (entries.length === 0) {
+  if (!denied(endpoint, entries)) {
     return true;
   }
 
@@ -217,7 +226,7 @@ function allows(
   }
 
   return entries.some((entry) =>
-    entry.declaration.allow.some(
+    declaredAllows(entry.namespace, entry.declaration).some(
       (allow: NetworkAllow) =>
         selects(allow.pods, endpoint) &&
         (allow[direction] ?? []).some((rule) =>
@@ -254,6 +263,11 @@ const clusterName =
   clusterFlag === -1 ? "platform" : (args[clusterFlag + 1] ?? "platform");
 
 const covered: Covered[] = [];
+
+for (const namespace of (await loadCluster(clusterName)).networkPolicy
+  ?.exemptNamespaces ?? []) {
+  exempt.add(namespace);
+}
 
 for (const config of await loadAllAppConfigs(clusterName)) {
   if (config.network !== undefined && !isExempt(config.network)) {

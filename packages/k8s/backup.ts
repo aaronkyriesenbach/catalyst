@@ -124,9 +124,9 @@ function buildReplicationSource(
         repository: secretName,
         pruneIntervalDays: DEFAULT_PRUNE_INTERVAL_DAYS,
         retain,
-        ...(cluster.networkPolicy === "required"
-          ? { moverPodLabels: VOLSYNC_MOVER_POD_LABELS }
-          : {}),
+        ...(cluster.networkPolicy === undefined
+          ? {}
+          : { moverPodLabels: VOLSYNC_MOVER_POD_LABELS }),
         moverSecurityContext: {
           runAsUser,
           runAsGroup,
