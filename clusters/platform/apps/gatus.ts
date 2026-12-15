@@ -84,6 +84,7 @@ export default {
     heartbeats: [],
     heartbeatConsumerNamespaces: [],
     notify: false,
+    monitoredClusters: ["cluster0"],
   }),
   dependsOn: [
     "external-secrets",
