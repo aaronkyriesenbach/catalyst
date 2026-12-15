@@ -169,6 +169,11 @@ export const policyRules: readonly PolicyRule[] = [
     "platform-to-cluster0-gateway",
   ),
   ...tcpPorts(
+    [8006],
+    { from: platformZone, to: "lab-mgmt", toIps: pveIps },
+    "platform-to-pve-api",
+  ),
+  ...tcpPorts(
     [80, 443],
     {
       from: "internal",
