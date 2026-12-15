@@ -22,15 +22,10 @@ const cluster: ClusterDefinition = {
     stagedNamespaces: [
       "authentik",
       "cert-manager",
-      "cloudflared",
       "external-secrets",
       "gatus",
       "kube-system",
       "monitoring",
-      "restic-server",
-      "truenas-csi",
-      "volsync-system",
-      "zot",
     ],
   },
   network: {
