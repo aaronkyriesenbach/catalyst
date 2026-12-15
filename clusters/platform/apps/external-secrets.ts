@@ -6,7 +6,7 @@ import {
   webhookCallers,
   type NetworkSetting,
 } from "@catalyst/k8s/network-policy";
-import { gatusPods, internetHttps } from "../network";
+import { awsSecretsEgress, gatusPods } from "../network";
 
 const platformEsoRoleArn: IamRoleArn =
   "arn:aws:iam::623332323319:role/platform-eso";
@@ -16,7 +16,7 @@ const network: NetworkSetting = {
     {
       name: "controller",
       pods: { "app.kubernetes.io/name": "external-secrets" },
-      egress: [apiServerEgress(), internetHttps],
+      egress: [apiServerEgress(), awsSecretsEgress],
     },
     {
       name: "cert-controller",
