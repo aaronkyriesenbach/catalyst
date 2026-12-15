@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { appNamespace, loadAllAppConfigs } from "@catalyst/core/apps";
 import { loadCluster } from "@catalyst/core/clusters";
 import { runInCluster } from "@catalyst/core/context";
-import { isExempt } from "@catalyst/k8s/network-policy";
+import { declaredAllows, isExempt } from "@catalyst/k8s/network-policy";
 import {
   authentikNamespace,
   authentikServiceName,
@@ -52,7 +52,6 @@ everything it created unless --keep is given. Checks in namespaces listed in
 cluster.networkPolicy.stagedNamespaces are skipped. Exits 1 on any FAIL.`;
 
 const clusterName = "platform";
-const internetApp = "zot";
 const zotService = { namespace: "zot", name: "zot", port: 5000 } as const;
 const concurrency = 6;
 const execTimeoutMs = 20_000;
@@ -461,10 +460,15 @@ async function verify(
       },
     }),
     buildMatrixChecks(apps, settings),
-    buildInternetChecks(apps, settings, {
-      app: internetApp,
-      nasIp: site.nas.ip,
-    }),
+    ...apps
+      .filter(({ namespace, declaration }) =>
+        declaredAllows(namespace, declaration).some(({ egress }) =>
+          (egress ?? []).some(({ peer }) => peer.kind === "internet"),
+        ),
+      )
+      .map(({ app }) =>
+        buildInternetChecks(apps, settings, { app, nasIp: site.nas.ip }),
+      ),
   ];
   const session: Session = { names: new Map(), namespaces: new Set() };
   let cleaning: Promise<void> | undefined;
