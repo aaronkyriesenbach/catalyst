@@ -14,7 +14,6 @@ const omniApi = ipOf(vlans, omniVlan, "vip", 10);
 const platformVlan = 30;
 const platformZone = vlans[platformVlan].name;
 const platformGatewayInternal = ipOf(vlans, platformVlan, "loadBalancer", 50);
-const platformGatewayExternal = ipOf(vlans, platformVlan, "loadBalancer", 51);
 const workloadZones = [vlans[40].name, vlans[50].name];
 
 type LabZone = (typeof vlans)[keyof typeof vlans]["name"];
@@ -33,6 +32,7 @@ export type PolicyRule = {
   readonly protocol: "tcp" | "udp" | "all";
   readonly port?: number;
   readonly importId?: string;
+  readonly defaultDeny?: boolean;
 };
 
 const domainsFrom = (file: string): string[] =>
@@ -56,6 +56,21 @@ const tcpPorts = (
     ...rule,
     name: `${label}-${port}`,
     protocol: "tcp",
+    port,
+  }));
+
+const internetTcpPorts = [443, 587, 7844, 53] as const;
+const internetUdpPorts = [53, 123] as const;
+
+const udpPorts = (
+  ports: readonly number[],
+  rule: Omit<PolicyRule, "name" | "protocol" | "port">,
+  label: string,
+): PolicyRule[] =>
+  ports.map((port) => ({
+    ...rule,
+    name: `${label}-${port}`,
+    protocol: "udp",
     port,
   }));
 
@@ -83,11 +98,23 @@ const managedClusterRules = (
       protocol: "udp",
       port: 50180,
     },
+    ...tcpPorts(
+      internetTcpPorts,
+      { from: zone, to: "external" },
+      `${zone}-to-internet`,
+    ),
+    ...udpPorts(
+      internetUdpPorts,
+      { from: zone, to: "external" },
+      `${zone}-to-internet-udp`,
+    ),
     {
-      name: `${zone}-to-internet`,
+      name: `${zone}-to-internet-default-deny`,
       from: zone,
       to: "external",
+      action: "BLOCK",
       protocol: "all",
+      defaultDeny: true,
     },
   ];
 };
@@ -137,7 +164,7 @@ export const policyRules: readonly PolicyRule[] = [
     {
       from: "internal",
       to: platformZone,
-      toIps: [platformGatewayInternal, platformGatewayExternal],
+      toIps: [platformGatewayInternal],
     },
     "lan-to-platform-gateways",
   ),
