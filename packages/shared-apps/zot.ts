@@ -6,6 +6,7 @@ import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { image } from "@catalyst/versions/images";
 import { readFile } from "@catalyst/core/files";
 import { isRecord, mergeValues } from "@catalyst/core/yaml";
+import { site } from "@catalyst/site";
 
 const name = "zot";
 const configConfigMapName = `${name}-config`;
@@ -16,6 +17,7 @@ const readOnlyConfig = await readFile("./zot/read-only.json", import.meta.url);
 
 export type ZotOptions = {
   readonly anonymousReadOnly?: boolean;
+  readonly syncPeers?: readonly string[];
 };
 
 function parseJsonObject(text: string): Record<string, unknown> {
@@ -28,15 +30,53 @@ function parseJsonObject(text: string): Record<string, unknown> {
   return parsed;
 }
 
+function peerRegistry(url: string): Record<string, unknown> {
+  return {
+    urls: [url],
+    onDemand: true,
+    tlsVerify: true,
+    maxRetries: 3,
+    retryDelay: "10s",
+    syncTimeout: "10m",
+    content: Object.values(site.mirror.prefixes).map((prefix) => ({
+      prefix: `${prefix}/**`,
+    })),
+  };
+}
+
+function configuredRegistries(config: Record<string, unknown>): unknown[] {
+  const { extensions } = config;
+  const sync = isRecord(extensions) ? extensions.sync : undefined;
+  const registries = isRecord(sync) ? sync.registries : undefined;
+
+  return Array.isArray(registries) ? registries : [];
+}
+
 function zotConfig(options: ZotOptions): string {
-  if (options.anonymousReadOnly !== true) {
+  const peers = options.syncPeers ?? [];
+
+  if (options.anonymousReadOnly !== true && peers.length === 0) {
     return baseConfig;
   }
 
-  const merged = mergeValues(
-    parseJsonObject(baseConfig),
-    parseJsonObject(readOnlyConfig),
-  );
+  const base = parseJsonObject(baseConfig);
+  const access =
+    options.anonymousReadOnly === true
+      ? mergeValues(base, parseJsonObject(readOnlyConfig))
+      : base;
+  const merged =
+    peers.length === 0
+      ? access
+      : mergeValues(access, {
+          extensions: {
+            sync: {
+              registries: [
+                ...peers.map(peerRegistry),
+                ...configuredRegistries(access),
+              ],
+            },
+          },
+        });
 
   return `${JSON.stringify(merged, null, 2)}\n`;
 }
