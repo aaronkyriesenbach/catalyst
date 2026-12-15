@@ -29,6 +29,8 @@ export const resticServerPods = pods("restic-server", {
 
 export const apprisePods = pods("apprise", { app: "apprise" });
 
+export const externalDnsLabels = { "app.kubernetes.io/name": "external-dns" };
+
 export const volsyncMoverLabels = VOLSYNC_MOVER_POD_LABELS;
 
 export const volsyncMoverPods = podsAnywhere(volsyncMoverLabels);
@@ -75,12 +77,22 @@ export const authentikTelemetryEgress: NetworkRule = {
   ports: tcp(443),
 };
 
+export const cloudflareApiEgress: NetworkRule = {
+  peer: fqdns(["api.cloudflare.com"]),
+  ports: tcp(443),
+};
+
+export const unifiApiEgress: NetworkRule = {
+  peer: cidrs(`${site.unifiGateway}/32`),
+  ports: tcp(443),
+};
+
 export const cloudflareTunnelEgress: NetworkRule[] = [
   {
     peer: cidrs("198.41.192.0/24", "198.41.200.0/24"),
     ports: tcp(7844),
   },
-  { peer: fqdns(["api.cloudflare.com"]), ports: tcp(443) },
+  cloudflareApiEgress,
 ];
 
 export const nasApiEgress: NetworkRule = {

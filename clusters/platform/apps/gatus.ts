@@ -5,7 +5,12 @@ import {
   tcp,
   type NetworkSetting,
 } from "@catalyst/k8s/network-policy";
-import { anyExternalChecks, resticEgress, volsyncMoverAllow } from "../network";
+import {
+  anyExternalChecks,
+  externalDnsLabels,
+  resticEgress,
+  volsyncMoverAllow,
+} from "../network";
 
 const checkedService = (
   namespace: string,
@@ -29,6 +34,7 @@ const network: NetworkSetting = {
       ingress: [{ peer: gateway(), ports: tcp(8080) }],
       egress: [
         checkedService("apprise", { app: "apprise" }, 8000),
+        checkedService("external-dns", externalDnsLabels, 7979),
         checkedService(
           "authentik",
           { "app.kubernetes.io/component": "server" },
