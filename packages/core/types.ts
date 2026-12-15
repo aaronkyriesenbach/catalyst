@@ -130,6 +130,7 @@ export type CatalogEntry = {
 
 export type Catalog = {
   readonly entries: readonly CatalogEntry[];
+  readonly clusters: Readonly<Record<string, Cluster>>;
   onCluster(cluster: string): AppConfig[];
 };
 
@@ -164,6 +165,9 @@ export type Routing =
 export type Delivery =
   { kind: "argocd" } | { kind: "flux"; artifactRepository: string };
 
+export type OidcSecretDelivery =
+  { kind: "local" } | { kind: "pushed"; server: string; caBundle: string };
+
 export type NetworkPolicySettings = {
   readonly exemptNamespaces: readonly string[];
 };
@@ -175,6 +179,7 @@ export type Cluster = {
   routing: Routing;
   delivery: Delivery;
   networkPolicy?: NetworkPolicySettings;
+  oidcSecrets?: OidcSecretDelivery;
   network: {
     podCidr: string;
     serviceCidr: string;

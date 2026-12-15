@@ -6,11 +6,11 @@ import type {
   IVolumeMount,
 } from "kubernetes-models/v1";
 import {
-  authentikNamespace,
   DEFAULT_CLIENT_SECRET_ROTATION,
   oidcCredentialsSecretName,
   oidcIssuer,
   oidcSecretName,
+  oidcSecretSourceNamespace,
 } from "./auth";
 import { buildBackupResources } from "@catalyst/k8s/backup";
 import type { CronExpression } from "@catalyst/k8s/cron";
@@ -235,7 +235,10 @@ export function buildOidcCredentialsSecret(
 
   return buildNamespaceExternalSecret(
     secretName,
-    { namespace: authentikNamespace, secretName: oidcSecretName(appName) },
+    {
+      namespace: oidcSecretSourceNamespace(),
+      secretName: oidcSecretName(appName),
+    },
     [{ property: "client_secret" }],
     {
       refreshInterval: rotating

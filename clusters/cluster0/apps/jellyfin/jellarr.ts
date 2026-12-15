@@ -3,7 +3,10 @@ import type { ResourceLike } from "@catalyst/core/types";
 import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
 import { buildNamespaceExternalSecret } from "@catalyst/k8s/cross-namespace";
 import { ROTATING_CONSUMER_REFRESH_INTERVAL } from "@catalyst/k8s/secrets";
-import { authentikNamespace, oidcSecretName } from "@catalyst/platform/auth";
+import {
+  oidcSecretName,
+  oidcSecretSourceNamespace,
+} from "@catalyst/platform/auth";
 import { image } from "@catalyst/versions/images";
 import { restrictedContainer } from "@catalyst/k8s/security";
 import { jellyfinName } from "./common";
@@ -23,7 +26,10 @@ const apiKeySecret = buildAwsExternalSecret(secretName, [
 
 const configSecret = buildNamespaceExternalSecret(
   configSecretName,
-  { namespace: authentikNamespace, secretName: oidcSecretName(jellyfinName) },
+  {
+    namespace: oidcSecretSourceNamespace(),
+    secretName: oidcSecretName(jellyfinName),
+  },
   [{ property: "client_secret" }],
   {
     refreshInterval: ROTATING_CONSUMER_REFRESH_INTERVAL,

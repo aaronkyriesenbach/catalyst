@@ -1,4 +1,5 @@
 import { Middleware } from "@kubernetes-models/traefik/traefik.io/v1alpha1/Middleware";
+import { cluster } from "@catalyst/core/cluster";
 import { appHostname, appUrl, type HostOptions } from "./hostnames";
 
 export const authentikNamespace = "authentik";
@@ -80,6 +81,14 @@ export function oidcEndpointUrl(
 
 export function oidcSecretName(appName: string): string {
   return `oidc-${appName}`;
+}
+
+export const oidcSecretsNamespace = "oidc-secrets";
+
+export function oidcSecretSourceNamespace(): string {
+  return cluster.oidcSecrets?.kind === "pushed"
+    ? oidcSecretsNamespace
+    : authentikNamespace;
 }
 
 export function oidcCredentialsSecretName(appName: string): string {

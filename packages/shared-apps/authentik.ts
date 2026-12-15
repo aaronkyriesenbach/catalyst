@@ -9,17 +9,28 @@ import {
   authentikServicePort,
   OUTPOST_PATH_PREFIX,
   oidcSecretName,
+  oidcSecretsNamespace,
 } from "@catalyst/platform/auth";
-import { appUrl } from "@catalyst/platform/hostnames";
 import { buildPostgresResources } from "@catalyst/platform/modifiers";
-import type { AppConfig, ResourceLike, StaticApp } from "@catalyst/core/types";
-import { appNamespace } from "@catalyst/core/apps";
+import type {
+  Catalog,
+  Cluster,
+  OidcSecretDelivery,
+  ResourceLike,
+  StaticApp,
+} from "@catalyst/core/types";
 import {
   awsRemoteKey,
   buildAwsExternalSecret,
   buildGeneratedSecret,
+  ROTATING_CONSUMER_REFRESH_INTERVAL,
+  STATIC_CONSUMER_REFRESH_INTERVAL,
 } from "@catalyst/k8s/secrets";
 import { buildNamespaceSecretReader } from "@catalyst/k8s/cross-namespace";
+import {
+  buildRemoteNamespaceStore,
+  buildSecretPush,
+} from "@catalyst/k8s/cross-cluster";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { buildRoute } from "@catalyst/k8s/route";
 import {
@@ -34,50 +45,89 @@ import { buildWafMiddleware, resolveWaf } from "@catalyst/platform/waf";
 import {
   buildAppsBlueprint,
   buildClientSecretBlueprint,
-  type OidcApp,
 } from "./authentik/blueprint";
+import { collectOidcApps, type DeclaredApp } from "./authentik/collect";
 import { groups, users } from "./authentik/users.config";
 
 const name = "authentik";
 const blueprintsConfigMap = `${name}-blueprints`;
 const CLIENT_SECRET_BLUEPRINT_KEY = "client-secret.yaml";
 
-type DeclaredApp = OidcApp & { namespace: string };
+type PushedDelivery = Extract<OidcSecretDelivery, { kind: "pushed" }>;
 
-function collectOidcApps(configs: readonly AppConfig[]): DeclaredApp[] {
-  const apps = configs.flatMap((config): DeclaredApp[] => {
-    const namespace = appNamespace(config);
-    const declared: DeclaredApp[] = [];
+type PushedCluster = {
+  cluster: Cluster;
+  delivery: PushedDelivery;
+  apps: DeclaredApp[];
+};
 
-    if (config.oidc !== undefined) {
-      declared.push({
-        name: config.name,
-        namespace,
-        url: appUrl(config.name, {
-          subDomain: config.subDomain,
-          externallyAccessible:
-            config.kind === "workload" ? config.externallyAccessible : false,
-        }),
-        oidc: config.oidc,
-      });
+function pushedClusters(catalog: Catalog, target: string): PushedCluster[] {
+  return Object.values(catalog.clusters)
+    .flatMap((remote): PushedCluster[] => {
+      const delivery = remote.oidcSecrets;
+
+      if (remote.name === target || delivery?.kind !== "pushed") {
+        return [];
+      }
+
+      return [
+        {
+          cluster: remote,
+          delivery,
+          apps: collectOidcApps(catalog.onCluster(remote.name)),
+        },
+      ];
+    })
+    .sort((a, b) => a.cluster.name.localeCompare(b.cluster.name));
+}
+
+function uniqueByName(apps: readonly DeclaredApp[]): DeclaredApp[] {
+  const seen = new Set<string>();
+
+  for (const app of apps) {
+    if (seen.has(app.name)) {
+      throw new Error(
+        `OIDC app '${app.name}' is declared on more than one cluster; authentik names must be unique`,
+      );
     }
 
-    for (const extra of config.additionalOidc ?? []) {
-      declared.push({
-        name: extra.name,
-        namespace,
-        url: appUrl(extra.name, {
-          subDomain: extra.subDomain,
-          externallyAccessible: extra.externallyAccessible,
-        }),
-        oidc: extra.oidc,
-      });
-    }
+    seen.add(app.name);
+  }
 
-    return declared;
-  });
+  return [...apps].sort((a, b) => a.name.localeCompare(b.name));
+}
 
-  return apps.sort((a, b) => a.name.localeCompare(b.name));
+function buildPushes(remote: PushedCluster): ResourceLike[] {
+  const oauth2Apps = remote.apps.filter((app) => app.oidc.kind === "oauth2");
+
+  if (oauth2Apps.length === 0) {
+    return [];
+  }
+
+  return [
+    buildRemoteNamespaceStore({
+      cluster: remote.cluster.name,
+      remoteNamespace: oidcSecretsNamespace,
+      server: remote.delivery.server,
+      caBundle: remote.delivery.caBundle,
+      tokenNamespace: authentikNamespace,
+      pusherNamespaces: [authentikNamespace],
+    }),
+    ...oauth2Apps.map((app) =>
+      buildSecretPush({
+        name: `push-${app.name}`,
+        namespace: authentikNamespace,
+        cluster: remote.cluster.name,
+        sourceSecret: oidcSecretName(app.name),
+        remoteSecret: oidcSecretName(app.name),
+        keys: ["client_secret"],
+        refreshInterval:
+          app.oidc.kind === "oauth2" && app.oidc.rotate
+            ? ROTATING_CONSUMER_REFRESH_INTERVAL
+            : STATIC_CONSUMER_REFRESH_INTERVAL,
+      }),
+    ),
+  ];
 }
 
 const recoveryFlow = await readFile(
@@ -161,19 +211,29 @@ export function authentik(): StaticApp {
     name,
     namespace: authentikNamespace,
     derive: ({ catalog, cluster: target }) => {
-      const oidcApps = collectOidcApps(catalog.onCluster(target.name));
+      const localApps = collectOidcApps(catalog.onCluster(target.name));
+      const remotes = pushedClusters(catalog, target.name);
+      const oidcApps = uniqueByName([
+        ...localApps,
+        ...remotes.flatMap((remote) => remote.apps),
+      ]);
       const oauth2Apps = oidcApps.filter((app) => app.oidc.kind === "oauth2");
+      const localOauth2Apps = localApps.filter(
+        (app) => app.oidc.kind === "oauth2",
+      );
       const proxyNamespaces = [
         ...new Set(
-          oidcApps
+          localApps
             .filter((app) => app.oidc.kind === "proxy")
             .map((app) => app.namespace),
         ),
       ].sort();
 
       const oauth2Namespaces = [
-        ...new Set(oauth2Apps.map((app) => app.namespace)),
+        ...new Set(localOauth2Apps.map((app) => app.namespace)),
       ].sort();
+
+      const pushes = remotes.flatMap(buildPushes);
 
       const secrets: ResourceLike[] = [
         buildAwsExternalSecret(`${name}-secret-key`, [
@@ -213,13 +273,16 @@ export function authentik(): StaticApp {
               )
             : [],
         ),
-        ...(oauth2Apps.length > 0
+        ...(localOauth2Apps.length > 0
           ? buildNamespaceSecretReader({
               sourceNamespace: authentikNamespace,
-              secretNames: oauth2Apps.map((app) => oidcSecretName(app.name)),
+              secretNames: localOauth2Apps.map((app) =>
+                oidcSecretName(app.name),
+              ),
               consumerNamespaces: oauth2Namespaces,
             })
           : []),
+        ...pushes,
       ];
 
       const blueprints = buildFileConfigMap(blueprintsConfigMap, {

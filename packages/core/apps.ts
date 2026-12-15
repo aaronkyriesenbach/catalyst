@@ -6,7 +6,13 @@ import {
   loadCluster,
 } from "./clusters";
 import { importInCluster, runInCluster } from "./context";
-import type { AppConfig, Catalog, CatalogEntry, DeriveContext } from "./types";
+import type {
+  AppConfig,
+  Catalog,
+  CatalogEntry,
+  Cluster,
+  DeriveContext,
+} from "./types";
 
 export function clusterAppsDir(cluster: string = currentCluster()): string {
   return `${CLUSTERS_DIR}${cluster}/apps/`;
@@ -29,9 +35,13 @@ async function importApp(cluster: string, file: string): Promise<AppConfig> {
   });
 }
 
-function createCatalog(entries: readonly CatalogEntry[]): Catalog {
+function createCatalog(
+  entries: readonly CatalogEntry[],
+  clusters: Readonly<Record<string, Cluster>>,
+): Catalog {
   return {
     entries,
+    clusters,
     onCluster: (cluster) =>
       entries
         .filter((entry) => entry.cluster === cluster)
@@ -41,14 +51,17 @@ function createCatalog(entries: readonly CatalogEntry[]): Catalog {
 
 async function buildCatalog(): Promise<Catalog> {
   const entries: CatalogEntry[] = [];
+  const clusters: Record<string, Cluster> = {};
 
   for (const cluster of listClusters()) {
+    clusters[cluster] = await loadCluster(cluster);
+
     for (const file of listAppFiles(cluster)) {
       entries.push({ cluster, config: await importApp(cluster, file) });
     }
   }
 
-  return createCatalog(entries);
+  return createCatalog(entries, clusters);
 }
 
 let catalog: Promise<Catalog> | undefined;
