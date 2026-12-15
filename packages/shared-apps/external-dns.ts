@@ -23,8 +23,31 @@ const unifiSecretName = "external-dns-unifi-secret";
 export type ExternalDnsOptions = {
   ownerIds: { internal: string; external: string };
   managedUnifiSecret?: boolean;
-  dryRun?: boolean;
+  skipWildcardHosts?: boolean;
 };
+
+const escapeRegex = (text: string): string => text.replaceAll(".", "\\.");
+
+function regexDomainArgs(
+  excludedSuffix: string | undefined,
+): Record<string, unknown> {
+  const domain = escapeRegex(site.domain);
+  const exclusions = [
+    "^\\*\\.",
+    ...(excludedSuffix === undefined
+      ? []
+      : [`(^|\\.)${escapeRegex(excludedSuffix)}$`]),
+  ];
+
+  return {
+    domainFilters: [],
+    excludeDomains: [],
+    extraArgs: {
+      "regex-domain-filter": `(^|\\.)${domain}$`,
+      "regex-domain-exclusion": exclusions.join("|"),
+    },
+  };
+}
 
 export async function externalDns(
   options: ExternalDnsOptions,
@@ -35,15 +58,18 @@ export async function externalDns(
     file: string,
     ownerId: string,
     gateway: { name: string; namespace: string },
+    excludedSuffix?: string,
   ): Promise<Record<string, unknown>> =>
-    mergeValues(await readYaml(`./external-dns/${file}`, import.meta.url), {
-      txtOwnerId: ownerId,
-      extraArgs: {
-        "gateway-name": gateway.name,
-        "gateway-namespace": gateway.namespace,
-        ...(options.dryRun === true && { "dry-run": true }),
-      },
-    });
+    mergeValues(
+      mergeValues(await readYaml(`./external-dns/${file}`, import.meta.url), {
+        txtOwnerId: ownerId,
+        extraArgs: {
+          "gateway-name": gateway.name,
+          "gateway-namespace": gateway.namespace,
+        },
+      }),
+      options.skipWildcardHosts === true ? regexDomainArgs(excludedSuffix) : {},
+    );
 
   const internalValues = await instanceValues(
     "internal-values.yaml",
@@ -54,6 +80,7 @@ export async function externalDns(
     "external-values.yaml",
     options.ownerIds.external,
     external,
+    `int.${site.domain}`,
   );
 
   const cloudflareTokenSecret = buildAwsExternalSecret("cloudflare-api-token", [
