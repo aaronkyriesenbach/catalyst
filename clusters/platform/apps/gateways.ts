@@ -137,7 +137,7 @@ const config: StaticApp = {
     wildcardCertificate(),
     gateway(cluster.routing.internal.name, site.platform.gateways.internal),
     gateway(cluster.routing.external.name, site.platform.gateways.external, {
-      "external-dns.alpha.kubernetes.io/target": `${cluster.edge.cloudflareTunnelId}.cfargotunnel.com`,
+      "external-dns.kubernetes.io/target": `${cluster.edge.cloudflareTunnelId}.cfargotunnel.com`,
     }),
     httpsRedirect(),
   ],
