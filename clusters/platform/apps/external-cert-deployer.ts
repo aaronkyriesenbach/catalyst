@@ -61,10 +61,14 @@ const secretEnv = (name: string, secret: string, key: string): IEnvVar => ({
   valueFrom: { secretKeyRef: { name: secret, key } },
 });
 
-const [firstNode] = site.proxmox.nodes;
+const deployedProxmoxNodes = ["andromeda", "sirius"];
+const proxmoxNodes = site.proxmox.nodes.filter(({ name }) =>
+  deployedProxmoxNodes.includes(name),
+);
+const [firstNode] = proxmoxNodes;
 
 if (firstNode === undefined) {
-  throw new Error("site.proxmox.nodes is empty");
+  throw new Error("no Proxmox node to deploy to");
 }
 
 const targets: DeployTarget[] = [
@@ -96,7 +100,7 @@ const targets: DeployTarget[] = [
     schedule: "41 * * * *",
     strategy: {
       type: "proxmox",
-      nodes: site.proxmox.nodes.map(({ name, ip }) => ({
+      nodes: proxmoxNodes.map(({ name, ip }) => ({
         name,
         ipAddress: ip,
       })),
@@ -251,7 +255,7 @@ const applianceEgress: NetworkRule[] = [
   { peer: cidrs(`${site.unifiGateway}/32`), ports: tcp(443) },
   { peer: cidrs(`${site.nas.ip}/32`), ports: tcp(443) },
   {
-    peer: cidrs(...site.proxmox.nodes.map(({ ip }) => `${ip}/32`)),
+    peer: cidrs(...proxmoxNodes.map(({ ip }) => `${ip}/32`)),
     ports: tcp(8006),
   },
 ];

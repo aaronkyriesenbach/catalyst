@@ -1,5 +1,13 @@
 # Internal Certificate Rotation & External-Appliance Deployment
 
+> **Update (December 2026):** the deployer now runs on the platform cluster,
+> in the `external-cert-deployer` namespace, with leaves issued by the
+> platform's `internal-ca` intermediate (same root, so Traefik's trust bundle
+> still validates them). See `clusters/platform/AGENTS.md` and
+> `docs/platform-cutover.md`. The text below describes the original design on
+> cluster0; paths such as `clusters/cluster0/apps/external-cert-deployer.ts`
+> no longer exist.
+
 How the internal CA and its leaf certificates are issued, why the leaves were
 expiring early, and the design for automatically pushing renewed leaves to the
 external appliances (TrueNAS, Proxmox, UniFi) that live **outside** the cluster.
