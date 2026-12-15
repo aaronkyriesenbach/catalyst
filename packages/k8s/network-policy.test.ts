@@ -74,14 +74,24 @@ describe("network policies", () => {
   });
 
   test("a scoped declaration adds a default deny and DNS for its pods", () => {
-    const names = build({
+    const policies = build({
       scope: { app: "demo" },
       allow: [
         { name: "main", egress: [{ peer: internet(), ports: tcp(443) }] },
       ],
-    }).map((policy) => policy.metadata.name);
+    });
 
-    expect(names).toEqual(["demo-default-deny", "demo-dns", "demo-main"]);
+    expect(policies.map((policy) => policy.metadata.name)).toEqual([
+      "demo-default-deny",
+      "demo-dns",
+      "demo-main",
+    ]);
+
+    for (const policy of policies) {
+      expect(policy.spec.endpointSelector).toEqual({
+        matchLabels: { app: "demo" },
+      });
+    }
   });
 
   test("an internet peer excludes the private ranges and an fqdns peer lists names and patterns", () => {
