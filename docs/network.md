@@ -1,6 +1,6 @@
 # Network: zones, policies and flows
 
-Status: the UniFi rules in section 2 are applied. The Cilium policies (sections 3 to 5) are enforced in every app namespace of the platform cluster, delivered by Flux. Tested on the live platform cluster (Cilium 1.20.4, Talos, kube-proxy replacement, WireGuard): the behaviours named TESTED below. Pending: every UniFi tightening in section 6.
+Status: the UniFi rules in section 2 are applied. The Cilium policies (sections 3 to 5) are enforced in every app namespace of the platform cluster, delivered by Flux. Tested on the live platform cluster (Cilium 1.20.4, Talos, kube-proxy replacement, WireGuard): the behaviours named TESTED below. Pending: narrowing the admin rules.
 
 Two layers decide whether a packet gets through. UniFi zone policies (`infra/unifi/policies.ts`, Pulumi) govern traffic between VLANs. Cilium policies (`packages/k8s/network-policy.ts`, delivered by Flux) govern traffic between pods and from pods to the world on the platform cluster. A flow between clusters needs both layers to allow it.
 
@@ -26,24 +26,25 @@ Cluster pod and service CIDRs (`clusters/platform/cluster.ts`): `10.60.0.0/16` a
 
 Every rule is an ALLOW between two zones; return traffic is allowed automatically except towards `external`. Rules apply per port, so a row with several ports is one rule each.
 
-| Rule                                   | From                                         | To                                           | Ports                    | Reason                                                                 |
-| -------------------------------------- | -------------------------------------------- | -------------------------------------------- | ------------------------ | ---------------------------------------------------------------------- |
-| `admin-to-pve`                         | admin workstation (internal)                 | PVE nodes (lab-mgmt)                         | TCP 8006, 22             | Proxmox UI, API and shell                                              |
-| `admin-to-omni`                        | admin workstation                            | omni API VIP and nodes                       | TCP 6443, 50000          | kubectl and talosctl against the Omni cluster                          |
-| `admin-to-<zone>`                      | admin workstation                            | platform, internal-cluster, external-cluster | TCP 6443, 50000          | kubectl and talosctl against each Omni-managed cluster                 |
-| `lan-to-omni-gateway`                  | internal                                     | Omni Gateway `10.53.20.50`                   | TCP 443                  | Omni UI, Dex, `omnictl`                                                |
-| `lan-to-omni-wireguard-50180`          | internal                                     | `10.53.20.51`                                | UDP 50180                | SideroLink for machines on the LAN                                     |
-| `omni-to-pve-api`                      | omni                                         | PVE nodes                                    | TCP 8006                 | Omni's Proxmox infrastructure provider                                 |
-| `omni-to-nas`                          | omni                                         | NAS                                          | TCP 443, 3260, 2049, 111 | CSI API, iSCSI, NFS                                                    |
-| `omni-to-internet`                     | omni                                         | external                                     | all                      | images, charts, ACME, AWS                                              |
-| `platform-to-nas`                      | platform                                     | NAS                                          | TCP 443, 3260, 2049, 111 | truenas-csi API, iSCSI volumes, restic-server NFS                      |
-| `lan-to-platform-gateways`             | internal                                     | platform Gateways `.50` and `.51`            | TCP 80, 443              | browsers reaching apps; `.51` is also reachable from the LAN today     |
-| `internal-cluster-to-platform-gateway` | internal-cluster                             | `10.53.30.50`                                | TCP 443                  | mirror pulls, forward auth, OIDC back-channel                          |
-| `external-cluster-to-platform-gateway` | external-cluster                             | `10.53.30.50`                                | TCP 443                  | same                                                                   |
-| `<zone>-to-omni-gateway`               | platform, internal-cluster, external-cluster | Omni Gateway `.50`                           | TCP 443                  | Talos nodes talk to Omni                                               |
-| `<zone>-to-omni-wireguard-50180`       | the same three                               | `10.53.20.51`                                | UDP 50180                | SideroLink                                                             |
-| `<zone>-to-internet`                   | the same three                               | external                                     | all                      | images, ACME, AWS, Cloudflare tunnel; narrowing is pending (section 6) |
-| `lab-mgmt-to-internet`                 | lab-mgmt                                     | external                                     | all                      | PVE updates, NTP                                                       |
+| Rule                                                            | From                                         | To                                           | Ports                               | Reason                                                                           |
+| --------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------- |
+| `admin-to-pve`                                                  | admin workstation (internal)                 | PVE nodes (lab-mgmt)                         | TCP 8006, 22                        | Proxmox UI, API and shell                                                        |
+| `admin-to-omni`                                                 | admin workstation                            | omni API VIP and nodes                       | TCP 6443, 50000                     | kubectl and talosctl against the Omni cluster                                    |
+| `admin-to-<zone>`                                               | admin workstation                            | platform, internal-cluster, external-cluster | TCP 6443, 50000                     | kubectl and talosctl against each Omni-managed cluster                           |
+| `lan-to-omni-gateway`                                           | internal                                     | Omni Gateway `10.53.20.50`                   | TCP 443                             | Omni UI, Dex, `omnictl`                                                          |
+| `lan-to-omni-wireguard-50180`                                   | internal                                     | `10.53.20.51`                                | UDP 50180                           | SideroLink for machines on the LAN                                               |
+| `omni-to-pve-api`                                               | omni                                         | PVE nodes                                    | TCP 8006                            | Omni's Proxmox infrastructure provider                                           |
+| `omni-to-nas`                                                   | omni                                         | NAS                                          | TCP 443, 3260, 2049, 111            | CSI API, iSCSI, NFS                                                              |
+| `omni-to-internet`                                              | omni                                         | external                                     | all                                 | images, charts, ACME, AWS                                                        |
+| `platform-to-nas`                                               | platform                                     | NAS                                          | TCP 443, 3260, 2049, 111            | truenas-csi API, iSCSI volumes, restic-server NFS                                |
+| `lan-to-platform-gateways`                                      | internal                                     | platform internal Gateway `.50`              | TCP 80, 443                         | browsers reaching apps; the external Gateway `.51` is not reachable from the LAN |
+| `internal-cluster-to-platform-gateway`                          | internal-cluster                             | `10.53.30.50`                                | TCP 443                             | mirror pulls, forward auth, OIDC back-channel                                    |
+| `external-cluster-to-platform-gateway`                          | external-cluster                             | `10.53.30.50`                                | TCP 443                             | same                                                                             |
+| `<zone>-to-omni-gateway`                                        | platform, internal-cluster, external-cluster | Omni Gateway `.50`                           | TCP 443                             | Talos nodes talk to Omni                                                         |
+| `<zone>-to-omni-wireguard-50180`                                | the same three                               | `10.53.20.51`                                | UDP 50180                           | SideroLink                                                                       |
+| `<zone>-to-internet-<port>` and `<zone>-to-internet-udp-<port>` | the same three                               | external                                     | TCP 443, 587, 7844, 53; UDP 53, 123 | images, ACME, AWS, SES SMTP, Cloudflare tunnel, DNS checks, NTP                  |
+| `<zone>-to-internet-default-deny`                               | the same three                               | external                                     | all                                 | BLOCK, evaluated after the allows above (see section 6)                          |
+| `lab-mgmt-to-internet`                                          | lab-mgmt                                     | external                                     | all                                 | PVE updates, NTP                                                                 |
 
 `tv-ad-block` and `roku-ad-block` are BLOCK rules for two LAN devices and unrelated to the clusters.
 
@@ -135,18 +136,23 @@ Cilium:
 
 - **The Gateways are reachable from any pod.** Traffic to the Gateway Services and VIPs (`.50`, `.51`, `cilium-gateway-*.gateways.svc`) is not stopped by a pod's egress default-deny (TESTED). That is why cloudflared and Gatus declare no egress rule for them. The Gateways rely on authentik and route-level controls.
 - **Broad rules for zot, Gatus and the monitoring chart hook.** zot has egress to the whole public internet on 443 (it syncs from five registries whose CDN hosts change), the hook pod likewise, and Gatus egress to any address, because its checks target public hosts and LAN appliances. authentik, external-secrets, cert-manager, cloudflared and apprise are restricted to the hosts seen in the DNS capture (`toFQDNs`); a new upstream host they need must be added to `clusters/platform/network.ts`, and a missing one shows up as a connection timeout, not a DNS failure. DNS queries themselves are not name-restricted, so a pod could still tunnel data through kube-dns.
-- **UniFi is not tightened (pending).** `<zone>-to-internet` allows all ports, and the LAN can still reach the external Gateway `.51`. Section 6 lists what is prepared.
+- **Admin access is zone-wide.** The admin workstation reaches 6443 and 50000 on every node of a managed zone, not only the API VIP and known nodes, because the nodes get DHCP addresses. Narrowing needs DHCP reservations (undecided; section 6).
 - **No workload identity.** The firewall and the Cilium policies identify pods and addresses, not callers; `10.53.30.50:443` serves zot, forward auth and the OIDC back-channel alike. mTLS or SPIFFE is intended later.
 - **Grafana's update check** to grafana.com is denied (it only logs).
 
-## 6. UniFi tightening (pending, needs explicit approval)
+## 6. UniFi egress policy
 
-Prepared in `infra/unifi/policies.ts` but not applied; each `pulumi up` is its own approval, with a rollback:
+Applied (Pulumi, `infra/unifi/policies.ts`): the LAN rule to the platform no longer includes the external Gateway `.51` (the tunnel reaches it through the in-cluster Service), and each managed zone reaches the internet only on the ports in section 2, followed by a BLOCK rule. TESTED on the platform zone: TCP 443 and 53 and UDP 53 work, TCP 80, 8080, 853, 2053 and 8443 to `1.1.1.1` are refused, nodes stay Ready, an image no node had pulls, zot syncs five registries cold, the cloudflared tunnel keeps 4 connections per pod, the LAN reaches `10.53.30.50` and not `.51`. The same rules are generated for `internal-cluster` and `external-cluster` (`managedClusterRules`); no cluster exists in those zones yet, so that is DOCS-ONLY.
 
-- Drop the external Gateway `.51` from `lan-to-platform-gateways` (the tunnel reaches it through the in-cluster Service).
-- Narrow the admin rules (undecided).
-- Restrict zone egress to TCP 443, 587, 7844, 53, 123 and the existing Omni UDP 50180 (recommended, undecided).
+What the verification found:
 
+- The default for a custom zone to `external` is allow, so the allow list alone did nothing. The BLOCK rule is what restricts.
+- UniFi evaluates zone policies by an index it assigns in creation order and the provider cannot set. The BLOCK rule `dependsOn` every allow of its zone pair, and its description carries a hash of that allow set with `replaceOnChanges`, so adding or removing a port replaces the BLOCK rule and it is recreated after the allows. Do not create an allow rule for these zone pairs outside `policyRules`.
+- A rule change takes tens of seconds to reach the gateway; wait before testing.
+
+Rollback: revert the commit and run `pulumi up` in `infra/unifi` from the admin workstation (the LAN is not behind these rules). To open egress at once, delete the three `*-to-internet-default-deny` policies in the UniFi UI.
+
+Not done: the admin rules stay zone-wide (nodes use DHCP, so narrowing 50000 needs reservations).
 A new cluster needs its own UniFi rules for anything beyond Omni, the platform Gateway and the internet (for example NAS iSCSI), and its own Cilium declarations. A cluster that sets `networkPolicy` in its `ClusterDefinition` gets the same builder, the render-time requirement and, by copying `apps/network-policy.ts`, the same global policies.
 
 ## 7. Add a flow

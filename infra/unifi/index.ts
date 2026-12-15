@@ -1,7 +1,8 @@
 import * as unifi from "@pulumiverse/unifi";
+import { createHash } from "node:crypto";
 import { dhcpRangeOf, vlansOf } from "@catalyst/core/network";
 import { site } from "@catalyst/site";
-import { policyRules, type ZoneRef } from "./policies";
+import { policyRules, type PolicyRule, type ZoneRef } from "./policies";
 
 const vlans = vlansOf(site.network.vlans);
 
@@ -59,15 +60,43 @@ function zoneId(ref: ZoneRef) {
   return zone.id;
 }
 
-for (const rule of policyRules) {
-  const action = rule.action ?? "ALLOW";
+const created: {
+  readonly rule: PolicyRule;
+  readonly policy: unifi.firewall.ZonePolicy;
+}[] = [];
+const ordered = [
+  ...policyRules.filter((rule) => rule.defaultDeny !== true),
+  ...policyRules.filter((rule) => rule.defaultDeny === true),
+];
 
-  new unifi.firewall.ZonePolicy(
+for (const rule of ordered) {
+  const action = rule.action ?? "ALLOW";
+  const siblings =
+    rule.defaultDeny === true
+      ? created.filter(
+          ({ rule: other }) => other.from === rule.from && other.to === rule.to,
+        )
+      : [];
+  const allowSetHash = createHash("sha1")
+    .update(
+      siblings
+        .map(({ rule: other }) => other.name)
+        .sort()
+        .join(","),
+    )
+    .digest("hex")
+    .slice(0, 12);
+
+  const policy = new unifi.firewall.ZonePolicy(
     rule.name,
     {
       name: rule.name,
       action,
       protocol: rule.protocol,
+      description:
+        rule.defaultDeny === true
+          ? `evaluated after its allow rules; allow set ${allowSetHash}`
+          : undefined,
       autoAllowReturnTraffic: action === "ALLOW" && rule.to !== "external",
       source: {
         zoneId: zoneId(rule.from),
@@ -81,8 +110,19 @@ for (const rule of policyRules) {
         port: rule.port,
       },
     },
-    rule.importId === undefined ? undefined : { import: rule.importId },
+    {
+      ...(rule.importId === undefined ? {} : { import: rule.importId }),
+      ...(rule.defaultDeny === true
+        ? {
+            dependsOn: siblings.map(({ policy: sibling }) => sibling),
+            replaceOnChanges: ["description"],
+            deleteBeforeReplace: true,
+          }
+        : {}),
+    },
   );
+
+  created.push({ rule, policy });
 }
 
 export const networkIds = Object.fromEntries(
