@@ -2,7 +2,6 @@ import { randomBytes } from "node:crypto";
 import { appNamespace, loadAllAppConfigs } from "@catalyst/core/apps";
 import { loadCluster } from "@catalyst/core/clusters";
 import { runInCluster } from "@catalyst/core/context";
-import { isRecord } from "@catalyst/core/yaml";
 import { isExempt } from "@catalyst/k8s/network-policy";
 import {
   authentikNamespace,
@@ -16,7 +15,6 @@ import {
   buildInternetChecks,
   buildMatrixChecks,
   buildNamespace,
-  buildOwner,
   buildProbePod,
   connectCommand,
   exitCodeOf,
@@ -306,29 +304,6 @@ async function createProbes(
     session.namespaces.add(namespace);
   }
 
-  const owners = await kubectlJson(
-    kubectl,
-    ["create", "-f", "-", "-o", "json"],
-    JSON.stringify({
-      apiVersion: "v1",
-      kind: "List",
-      items: namespaces.map((namespace) => buildOwner(namespace, runId)),
-    }),
-  );
-  const uids = new Map<string, string>();
-  const ownerItems =
-    isRecord(owners) && Array.isArray(owners.items) ? owners.items : [];
-
-  for (const item of ownerItems) {
-    if (isRecord(item) && isRecord(item.metadata)) {
-      const { namespace, uid } = item.metadata;
-
-      if (typeof namespace === "string" && typeof uid === "string") {
-        uids.set(namespace, uid);
-      }
-    }
-  }
-
   const probeImage = image("busybox");
   const pods = probes.map((probe, index) => {
     const name = `probe-${index}`;
@@ -340,15 +315,18 @@ async function createProbes(
       probe,
       runId,
       image: probeImage,
-      ownerUid: uids.get(probe.namespace) ?? "",
     });
   });
 
-  await kubectlJson(
-    kubectl,
-    ["create", "-f", "-", "-o", "json"],
-    JSON.stringify({ apiVersion: "v1", kind: "List", items: pods }),
-  );
+  const created = await kubectl(["create", "-f", "-"], {
+    stdin: JSON.stringify({ apiVersion: "v1", kind: "List", items: pods }),
+  });
+
+  if (created.exitCode !== 0 || created.timedOut) {
+    throw new Error(
+      `kubectl create probes failed: ${created.stderr.trim() || "timed out"}`,
+    );
+  }
 
   await Promise.all(
     namespaces.map(async (namespace) => {
@@ -616,8 +594,18 @@ async function verify(
       offset += plan.checks.length;
     }
 
-    for (const result of results) {
-      console.log(formatResult(result));
+    const verbose = process.argv.includes("--verbose");
+    const lines = results.map((result) => formatResult(result));
+    const skipped = lines.filter((line) => line.startsWith("SKIP"));
+
+    for (const line of verbose
+      ? lines
+      : lines.filter((l) => !skipped.includes(l))) {
+      console.log(line);
+    }
+
+    if (!verbose && skipped.length > 0) {
+      console.log(`SKIP  ${skipped.length} checks (--verbose lists them)`);
     }
 
     console.log(summarize(results));

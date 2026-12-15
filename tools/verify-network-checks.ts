@@ -241,7 +241,7 @@ export function buildBaselineChecks(inputs: BaselineInputs): CheckPlan {
       check(
         "baseline",
         sender,
-        { kind: "dns", name: "kubernetes.default.svc" },
+        { kind: "dns", name: "kubernetes.default.svc.cluster.local" },
         "succeed",
       ),
     ],
@@ -647,24 +647,11 @@ export function buildNamespace(name: string, runId: string): ResourceLike {
   };
 }
 
-export function buildOwner(namespace: string, runId: string): ResourceLike {
-  return {
-    apiVersion: "v1",
-    kind: "ConfigMap",
-    metadata: {
-      name: `netcheck-${runId}`,
-      namespace,
-      labels: { [netcheckLabel]: runId },
-    },
-  };
-}
-
 export type ProbePodOptions = {
   readonly name: string;
   readonly probe: ProbeSpec;
   readonly runId: string;
   readonly image: string;
-  readonly ownerUid: string;
 };
 
 export function buildProbePod(options: ProbePodOptions): ResourceLike {
@@ -681,15 +668,6 @@ export function buildProbePod(options: ProbePodOptions): ResourceLike {
       name: options.name,
       namespace: probe.namespace,
       labels: { ...probe.labels, [netcheckLabel]: options.runId },
-      ownerReferences: [
-        {
-          apiVersion: "v1",
-          kind: "ConfigMap",
-          name: `netcheck-${options.runId}`,
-          uid: options.ownerUid,
-          controller: true,
-        },
-      ],
     },
     spec: {
       restartPolicy: "Never",

@@ -315,7 +315,7 @@ describe("baseline checks", () => {
     ).toHaveLength(8);
     expect(checks.at(-1)?.target).toEqual({
       kind: "dns",
-      name: "kubernetes.default.svc",
+      name: "kubernetes.default.svc.cluster.local",
     });
     expect(checks.at(-1)?.expect).toBe("succeed");
   });
@@ -438,10 +438,9 @@ describe("probe pod", () => {
     name: "probe-0",
     runId: "abc",
     image: "docker.io/library/busybox:1.37.0",
-    ownerUid: "uid-1",
   };
 
-  test("carries the source labels, a deadline, limits and an owner", () => {
+  test("carries the source labels, a deadline and limits", () => {
     const pod = JSON.parse(
       JSON.stringify(
         buildProbePod({
@@ -455,7 +454,6 @@ describe("probe pod", () => {
       app: "web",
       "lab53.net/netcheck": "abc",
     });
-    expect(pod.metadata.ownerReferences[0].controller).toBe(true);
     expect(pod.spec.activeDeadlineSeconds).toBeGreaterThan(0);
     expect(pod.spec.containers[0].resources.limits).toBeDefined();
     expect(pod.spec.containers[0].resources.requests).toBeDefined();
