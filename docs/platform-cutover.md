@@ -50,13 +50,49 @@ Moves the shared services from cluster0 to the platform cluster, one at a time. 
 - Cutover (18:00 to 18:20): cluster0's three CronJobs were suspended by hand (none active), then removed from git with the Gatus heartbeats and secret reader. First platform runs, manual and one at a time: UniFi, Proxmox, TrueNAS. Each appliance now serves the platform-issued leaf (Proxmox: five addresses of two nodes), `ui.int`, `pve.int` and `truenas.int` through cluster0's Traefik still answer, all three heartbeats are green and 49 of 49 checks pass. The TrueNAS restart caused no visible storage errors.
 - Rollback (not needed): suspend the platform CronJobs, revert #395 and resume cluster0's.
 
-## Open: zot warm-up
+### Gatus and Apprise: cluster0's copies removed (PR #397)
 
-The platform zot was warmed by requesting every `repo:tag` cluster0 runs through it (on-demand pull-through). Docker Hub answered 429 (anonymous rate limit), so the index manifests are cached but some `linux/amd64` child manifests are not (checked: postgres 16 and 17, restic rest-server, trilium). Re-run only after the limit window has passed, and request the missing digests only. Do not move `zot.int.lab53.net` before every image cluster0 runs is cached.
+- Removed once the status page, the cert-deploy heartbeats and Alertmanager had all moved. The two `gatus` PVs on cluster0 were set to `Retain` first; Gatus history on the platform starts fresh (decision: not worth restoring; the old database is retained on the NAS and in its restic repository).
+- TESTED on the platform: Alertmanager to Apprise to SES (a labelled test alert was delivered by email) and Gatus to Apprise (a real alert and its resolution, see below).
+
+### zot.int.lab53.net moved to the platform (PRs #398 and #399)
+
+- Warm-up: requesting every `repo:tag` through the platform zot pulled from Docker Hub, which answered 429 (anonymous limit), leaving child manifests missing. Instead the platform zot got cluster0's zot as a temporary first sync peer (a `syncPeers` option plus egress to the cluster0 VIP on 443, both removed in #399) and every linux/amd64 manifest of the 77 refs cluster0 runs was requested. Verified (TESTED): 783 blobs checked by `HEAD`, none missing.
+- Cutover: cluster0's zot lost its HTTPRoute; cluster0's external-dns deleted `zot.int.lab53.net` and the platform's created `10.53.30.50` (about three minutes in total). A fresh pod with `imagePullPolicy: Always` on each of cluster0's two nodes pulled `docker/library/busybox:1.37` through the platform zot. Anonymous uploads and deletes on the platform zot return 401, reads return 200 (TESTED).
+- cluster0's zot still runs, without a route, as the rollback target. Rollback: revert #399 and delete the platform-owned `zot.int` records (platform external-dns scaled to zero) so cluster0's recreates them.
+- Not exercised: `bun run verify-zot-access`'s pull-through of all five prefixes (it would hit Docker Hub while it is rate limiting). A cold pull of an image that is not cached still depends on Docker Hub's anonymous limit.
+
+## Findings and runbook notes
+
+- **Gatus keeps connections to the old address after a DNS move** and reports a false failure for several minutes (Grafana, then Zot). With alerts on, Zot produced a real "failing" and "resolved" email pair. Restart Gatus (`kubectl -n gatus rollout restart deploy/gatus`) right after any DNS move, before the failure threshold.
+- **A DNS name moves by removing the route from the cluster that owns it.** The other cluster's external-dns creates the record within one to three minutes. There is no dry-run (the UniFi webhook ignores it), so test with a throwaway route.
+- **A public check through a Cloudflare edge address needs `--resolve`**; a plain `curl` from the LAN resolves the UniFi record and tests the LAN path instead.
+- **Cilium polices Gateway traffic as client pod to backend pod**: every app reachable through the tunnel needs ingress from cloudflared and cloudflared needs egress to it (see `docs/network.md` section 5).
+- **Removing an operator-managed app can hang on a finalizer** (VMSingle). Clear the finalizer on the resource that is already deleting.
+- The pre-commit checks flagged the Pulumi-generated config lines (line length): not fixable.
+
+## What each cluster depends on in the other now
+
+- cluster0 depends on the platform for: image pulls (`zot.int.lab53.net`), the status page and alerts that watch it. Nothing else yet: login (authentik) still runs on cluster0.
+- The platform depends on cluster0 for: nothing at runtime except the names that still resolve to cluster0 (`auth.lab53.net`) and the NAS, PVE and UniFi appliances it shares. Gatus checks cluster0's routes at `192.168.53.201:443`.
+- Both depend on the NAS (iSCSI, NFS, API) and on the shared Pulumi-owned AWS secrets.
+
+## Not done (needs the user)
+
+- **authentik** and everything that follows from it: the OIDC hand-off, the client registration of cluster0's apps, the forward-auth address, state restore, the freeze window, the Grafana OIDC login test, `docs/authentik.md` and `docs/forward-auth.md`.
+- **cluster0's zot**: retire after a soak (the PVC `zot/zot-data` is 50Gi, `Delete` reclaim: set `Retain` first).
+- **cassiopeia** (`10.53.10.23`): serves Proxmox's own certificate; a one-time manual upload lets the deployer add it.
 
 ## Cleanup list (not done: needs a decision to delete)
 
-| Item                                                                                                                         | Where          | State                                                                                                         |
-| ---------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------- |
-| `monitoring/vmsingle-vm` (25Gi), `vlsingle-vm` (20Gi), `vtsingle-vm` (5Gi), `vm-grafana` (2Gi), `queue-otel-gateway-0` (2Gi) | cluster0 zvols | PV `Retain`; `vmsingle-vm` and `vm-grafana` are Released, the others still Bound to PVCs the operator created |
-| 27 VictoriaMetrics CRDs                                                                                                      | cluster0       | left behind by the removed chart (the Application did not delete them)                                        |
+| Item                                                                                                                                                                | Where                                           | State                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `monitoring/vmsingle-vm` (25Gi), `vlsingle-vm` (20Gi), `vtsingle-vm` (5Gi), `vm-grafana` (2Gi), `queue-otel-gateway-0` (2Gi)                                        | cluster0 zvols                                  | PV `Retain`; `vmsingle-vm` and `vm-grafana` are Released, the others still Bound to PVCs the operator created |
+| 27 VictoriaMetrics CRDs and the `monitoring` namespace                                                                                                              | cluster0                                        | left behind by the removed chart                                                                              |
+| `gatus/data-gatus-postgres-0` (10Gi), `gatus/volsync-src-data-gatus-postgres-0-backup-cache` (1Gi), restic repository `backups/volsync/gatus/data-gatus-postgres-0` | cluster0 zvols and NAS                          | PV `Retain`; the cache PV is Released, the data PVC is still Bound (the StatefulSet's claim)                  |
+| `apprise` namespace secrets `lab53/cluster0/apprise/*`                                                                                                              | AWS Secrets Manager (Pulumi `cluster0-secrets`) | unused by cluster0 now; owned by Pulumi, delete with the inventory entries                                    |
+| the three `<app>-backend-cert` Certificates in `apps/traefik/externalApps.ts`                                                                                       | cluster0                                        | no longer deployed by anything; remove once the platform's runs are trusted                                   |
+| `traefik/{proxmox,truenas,unifi}-deploy-creds` in cluster0's Pulumi inventory and AWS                                                                               | cluster0 secrets project                        | unused by cluster0 now; the platform has its own copies                                                       |
+| `cluster0/zot` (app without route) and `zot/zot-data` (50Gi)                                                                                                        | cluster0                                        | rollback target, retire after the soak                                                                        |
+| `external-dns-unifi-secret` on cluster0                                                                                                                             | cluster0                                        | still used by cluster0's `external-dns-int`                                                                   |
+| `aaronkyriesenbach/kyoo_front` in cluster0's zot                                                                                                                    | cluster0 zot                                    | stray, unprefixed repository (kyoo's front is scaled to 0), not copied                                        |

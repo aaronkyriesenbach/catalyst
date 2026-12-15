@@ -145,8 +145,8 @@ bunx prettier --write .                      # Format the repo (config: .prettie
 ### Image sources
 
 - Every container image and Helm chart version is declared in `packages/versions/versions.ts` (`images`, `postgresImages`, `helmCharts`) and consumed via `image(key)`, `postgresImage(major)` and `HelmRelease.chart` keys. Do not write image strings in `apps/*.ts`.
-- **Mirroring**: every entry sets `mirrored`. On a cluster whose `imageSource` (`cluster.ts`) is `"mirror"`, `true` renders `zot.int.lab53.net/<prefix>/<path>:<tag>` (the zot app, `apps/zot.ts`), where the prefix comes from `site.mirror.prefixes` in `site.ts` and must match the sync `destination` in `apps/zot/config.json`, and `false` renders the upstream name unchanged. On a cluster whose `imageSource` is `"upstream"` (the clusters that zot depends on: Omni and the platform cluster) every image renders upstream, `mirrored` is ignored, and `render-charts` skips the zot check. `mirrorRepository(name)` in `@catalyst/versions/images` does the same mapping for images set in Helm values.
-- **Registries** are the `ImageRegistry` union in `versions.ts` (docker.io, ghcr.io, quay.io, registry.k8s.io, docker.dragonflydb.io). Adding one means extending the union, `site.mirror.prefixes`, and a sync entry in `apps/zot/config.json`.
+- **Mirroring**: every entry sets `mirrored`. On a cluster whose `imageSource` (`cluster.ts`) is `"mirror"`, `true` renders `zot.int.lab53.net/<prefix>/<path>:<tag>` (the zot app, `packages/shared-apps/zot.ts`, which runs on the platform), where the prefix comes from `site.mirror.prefixes` in `site.ts` and must match the sync `destination` in `packages/shared-apps/zot/config.json`, and `false` renders the upstream name unchanged. On a cluster whose `imageSource` is `"upstream"` (the clusters that zot depends on: Omni and the platform cluster) every image renders upstream, `mirrored` is ignored, and `render-charts` skips the zot check. `mirrorRepository(name)` in `@catalyst/versions/images` does the same mapping for images set in Helm values.
+- **Registries** are the `ImageRegistry` union in `versions.ts` (docker.io, ghcr.io, quay.io, registry.k8s.io, docker.dragonflydb.io). Adding one means extending the union, `site.mirror.prefixes`, and a sync entry in `packages/shared-apps/zot/config.json`.
 - `versions.ts` is parsed by Renovate regexes: keep the exact field order and one-entry-per-object shape, then run `bun run check-versions` and `bun run typecheck`.
 - Exceptions: digest-pinned images (`apps/iso-archive.ts`) and images inside YAML files (`bootstrap/*.yaml`, `apps/*/values.yaml`) that are not Helm chart images.
 - **Chart images** are mirrored through `parameters`, not by editing `apps/*/values.yaml`, so Renovate keeps reading the upstream repository and tag from the YAML. Set each image's `repository` key (or the chart's registry key) to `mirrorRepository(...)`. An image that is a single `repo:tag` string in a CR lives in `versions.ts` and is passed as `image(key)`.
@@ -190,8 +190,8 @@ Constants that more than one app or tool needs live in a module that imports not
 
 - `apps/traefik/common.ts` → `traefikNamespace`
 - `apps/cert-manager/common.ts` → `certManagerNamespace`, `internalCaSecretName`
-- `apps/apprise/common.ts` → `appriseName`, `apprisePort`, `appriseUrl`, `appriseNotifiers`
-- `apps/gatus/common.ts` → `gatusUrl`, `heartbeatKey`, `heartbeatSecretName`
+- `packages/shared-apps/apprise/common.ts` → `appriseName`, `apprisePort`, `appriseUrl`, `appriseNotifiers`
+- `packages/shared-apps/gatus/common.ts` → `gatusUrl`, `heartbeatKey`, `heartbeatSecretName`
 - `apps/rustnzb/common.ts` → `rustnzbName`, `rustnzbNamespace`, `rustnzbPort`, `rustnzbApiKeySecret`
 - `apps/traefik/externalApps.config.ts` → `externalApps`, helper functions
 - `packages/platform/waf.ts` → `wafProfiles`, `resolveWaf`, `buildWafMiddleware`, crowdsec namespace and secret names
