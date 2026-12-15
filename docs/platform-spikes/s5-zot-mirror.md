@@ -50,3 +50,4 @@ Run zot on the platform behind the internal Gateway with TLS from the internal C
 3. **How Talos gets the CA**: embedded in the shared patch (tested) versus another channel.
 4. **DNS for the mirror name** before nodes boot.
 5. **UniFi policy** for each downstream VLAN to the zot VIP on 443 (the spike VLAN is also the platform's, so none was needed except for the admin LAN).
+6. **Authentication to zot**: resolved after the spike. zot is anonymous and read-only (`anonymousPolicy: ["read"]`); nothing pushes except its sync extension, and `bun run verify-zot-access` checks it. The downstream UniFi rules in item 5 now exist (`internal-cluster-to-platform-gateway`, `external-cluster-to-platform-gateway`, TCP 443 to `10.53.30.50`). See `docs/network.md`.

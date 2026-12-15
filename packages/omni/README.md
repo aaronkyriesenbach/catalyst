@@ -84,6 +84,7 @@ Restore works only while the `Cluster` resource exists; deleting the cluster los
 - Removing a `full` manifest from the template deletes what it applied. Removing the Gateway API CRD entry deletes every Gateway and HTTPRoute; removing Cilium removes the CNI.
 - A hand-deleted object from a `full` manifest is recreated only on the next template change.
 - A machine class edit never resizes running machines; the class name is permanent.
+- Cilium policy audit mode is not used. It is an agent setting in the Cilium manifest this template generates, so enabling and later disabling it would each need a template sync, and it applies to the whole cluster. The platform's network policies are owned by Flux and enforced namespace by namespace through `networkPolicy.stagedNamespaces` instead (`docs/network.md`). zot is anonymous and read-only for downstream clusters, so no policy has to guard against pushes.
 
 ## Registry mirror for downstream clusters
 
