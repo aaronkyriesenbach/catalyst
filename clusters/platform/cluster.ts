@@ -20,7 +20,6 @@ const cluster: ClusterDefinition = {
   networkPolicy: {
     exemptNamespaces: ["kube-system", "flux-system"],
     stagedNamespaces: [
-      "apprise",
       "authentik",
       "cert-manager",
       "cloudflared",
@@ -28,7 +27,6 @@ const cluster: ClusterDefinition = {
       "gatus",
       "kube-system",
       "monitoring",
-      "reloader",
       "restic-server",
       "truenas-csi",
       "volsync-system",
