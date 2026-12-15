@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { loadAppConfig } from "@catalyst/core/apps";
 import { loadCluster } from "@catalyst/core/clusters";
 import { runInCluster } from "@catalyst/core/context";
 import type { StaticApp } from "@catalyst/core/types";
@@ -397,4 +398,24 @@ test("content hash depends on paths and bytes and not on insertion order", () =>
       ]),
     ),
   ).not.toBe(a);
+});
+
+test("the cluster-wide policies select only namespaced endpoints", async () => {
+  const config = await loadAppConfig("network-policy.ts", "platform");
+  const resources = config.kind === "static" ? (config.resources ?? []) : [];
+  const policies = JSON.parse(JSON.stringify(resources)) as {
+    kind: string;
+    spec: { endpointSelector: { matchExpressions: { operator: string }[] } };
+  }[];
+
+  expect(policies).toHaveLength(2);
+
+  for (const policy of policies) {
+    expect(policy.kind).toBe("CiliumClusterwideNetworkPolicy");
+    expect(
+      policy.spec.endpointSelector.matchExpressions.map(
+        ({ operator }) => operator,
+      ),
+    ).toEqual(["Exists", "NotIn"]);
+  }
 });
