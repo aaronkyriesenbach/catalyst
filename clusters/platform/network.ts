@@ -29,6 +29,12 @@ export const resticServerPods = pods("restic-server", {
 
 export const apprisePods = pods("apprise", { app: "apprise" });
 
+export const cloudflaredPods = pods("cloudflared", { app: "cloudflared" });
+
+export const authentikServerPods = pods("authentik", {
+  "app.kubernetes.io/component": "server",
+});
+
 export const externalDnsLabels = { "app.kubernetes.io/name": "external-dns" };
 
 export const volsyncMoverLabels = VOLSYNC_MOVER_POD_LABELS;

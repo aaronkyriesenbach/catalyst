@@ -7,6 +7,7 @@ import {
 } from "@catalyst/k8s/network-policy";
 import {
   anyExternalChecks,
+  cloudflaredPods,
   externalDnsLabels,
   resticEgress,
   volsyncMoverAllow,
@@ -31,7 +32,10 @@ const network: NetworkSetting = {
     {
       name: "main",
       pods: { app: "gatus" },
-      ingress: [{ peer: gateway(), ports: tcp(8080) }],
+      ingress: [
+        { peer: gateway(), ports: tcp(8080) },
+        { peer: cloudflaredPods, ports: tcp(8080) },
+      ],
       egress: [
         checkedService("apprise", { app: "apprise" }, 8000),
         checkedService("external-dns", externalDnsLabels, 7979),

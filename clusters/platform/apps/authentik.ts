@@ -7,6 +7,7 @@ import {
 } from "@catalyst/k8s/network-policy";
 import {
   authentikTelemetryEgress,
+  cloudflaredPods,
   gatusPods,
   sesSmtpEgress,
   volsyncMoverAllow,
@@ -40,6 +41,7 @@ const network: NetworkSetting = {
       ingress: [
         { peer: gateway(), ports: tcp(9000) },
         { peer: gatusPods, ports: tcp(9000) },
+        { peer: cloudflaredPods, ports: tcp(9000) },
       ],
       egress: outbound,
     },
