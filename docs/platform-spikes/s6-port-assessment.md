@@ -1,6 +1,6 @@
 # S6: platform app port assessment
 
-Status: static analysis, run on 2026-12-13 against `origin/master` (5a04f18). Nothing here ran on a cluster, in AWS, on the network or against an appliance. Read-only `bun run render <app>` was used to look at the rendered output of `authentik`, `gatus`, `zot`, `apprise` and `victoria-metrics`.
+Status: static analysis (the cutover it plans is logged in `docs/platform-cutover.md`; where the two differ, that log wins), run on 2026-12-13 against `origin/master` (5a04f18). Nothing here ran on a cluster, in AWS, on the network or against an appliance. Read-only `bun run render <app>` was used to look at the rendered output of `authentik`, `gatus`, `zot`, `apprise` and `victoria-metrics`.
 
 Evidence labels:
 
