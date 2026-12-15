@@ -38,7 +38,7 @@ export const images = {
   },
   bookorbitPostgres: {
     name: "docker.io/pgvector/pgvector",
-    tag: "0.8.7-pg18",
+    tag: "1.0.0-pg18",
     mirrored: true,
   },
   astrolabe: {
