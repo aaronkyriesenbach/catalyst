@@ -26,9 +26,13 @@ function wildcardCertificate(): Certificate {
   });
 }
 
-function gateway(gatewayName: string, address: string): Gateway {
+function gateway(
+  gatewayName: string,
+  address: string,
+  annotations?: Record<string, string>,
+): Gateway {
   return new Gateway({
-    metadata: { name: gatewayName },
+    metadata: { name: gatewayName, annotations },
     spec: {
       gatewayClassName: "cilium",
       addresses: [{ type: "IPAddress", value: address }],
@@ -132,7 +136,9 @@ const config: StaticApp = {
     ...loadBalancing(),
     wildcardCertificate(),
     gateway(cluster.routing.internal.name, site.platform.gateways.internal),
-    gateway(cluster.routing.external.name, site.platform.gateways.external),
+    gateway(cluster.routing.external.name, site.platform.gateways.external, {
+      "external-dns.alpha.kubernetes.io/target": `${cluster.edge.cloudflareTunnelId}.cfargotunnel.com`,
+    }),
     httpsRedirect(),
   ],
 };

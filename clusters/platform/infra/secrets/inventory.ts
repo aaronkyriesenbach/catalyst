@@ -34,6 +34,7 @@ export const truenasCsiApiCredentials: SecretId = {
 export const suppliedSecrets: readonly SecretId[] = [
   { namespace: "apprise", name: "pushover-credentials" },
   { namespace: "authentik", name: "authentik-secret-key" },
+  { namespace: "external-dns", name: "unifi-api-key" },
 ];
 
 export const resticPassword: SecretId = resticPasswordId;

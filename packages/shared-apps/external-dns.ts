@@ -113,7 +113,7 @@ export async function externalDns(
           "1.1.1.1",
           appHostname("status", { externallyAccessible: true }),
         ),
-        dnsTarget("LAN DNS", "192.168.1.1", appHostname("zot")),
+        dnsTarget("LAN DNS", site.unifiGateway, appHostname("zot")),
       ],
     },
     resources: [
