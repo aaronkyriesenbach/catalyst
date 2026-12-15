@@ -30,6 +30,7 @@ export type GatusOptions = {
   heartbeatConsumerNamespaces: readonly string[];
   notify?: boolean;
   monitoredClusters?: readonly string[];
+  selfRouteChecks?: boolean;
 };
 
 const routeGroups: readonly StatusGroup[] = [
@@ -67,10 +68,20 @@ function buildConfigMap(
   remote: (own: readonly StatusTarget[]) => StatusTarget[],
   heartbeats: readonly Heartbeat[],
   notify: boolean,
+  selfRouteChecks: boolean,
 ) {
-  const own = configs
-    .filter((config) => config.name !== gatusName)
-    .flatMap(resolveStatusTargets);
+  const selfTargets = selfRouteChecks
+    ? configs
+        .filter((config) => config.name === gatusName)
+        .flatMap(resolveStatusTargets)
+        .filter((target) => routeGroups.includes(target.group))
+    : [];
+  const own = [
+    ...configs
+      .filter((config) => config.name !== gatusName)
+      .flatMap(resolveStatusTargets),
+    ...selfTargets,
+  ];
   const targets = [...own, ...remote(own)];
   const gatusConfig = buildGatusConfig(targets, heartbeats, {
     storagePath: `postgres://${gatusName}:${gatusName}@${gatusName}-postgres:5432/${gatusName}?sslmode=disable`,
@@ -155,6 +166,7 @@ const base = (options: GatusOptions): WorkloadApp => ({
           remoteRouteTargets(catalog, options.monitoredClusters ?? [], own),
         options.heartbeats,
         options.notify !== false,
+        options.selfRouteChecks === true,
       ),
     ],
   }),

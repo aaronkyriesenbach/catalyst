@@ -89,6 +89,7 @@ export default {
     heartbeatConsumerNamespaces: [],
     notify: true,
     monitoredClusters: ["cluster0"],
+    selfRouteChecks: true,
   }),
   dependsOn: [
     "external-secrets",
