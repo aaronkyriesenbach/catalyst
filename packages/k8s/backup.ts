@@ -1,10 +1,14 @@
 import { ExternalSecret } from "@kubernetes-models/external-secrets/external-secrets.io/v1";
 import { cron, type CronExpression } from "./cron";
 import type { ResourceLike } from "@catalyst/core/types";
+import { cluster } from "@catalyst/core/cluster";
 import { RESTIC_PASSWORD_PROPERTY, resticPasswordId } from "./restic-password";
 import { AWS_STORE, awsRemoteKey } from "./secrets";
 
 const RESTIC_SERVER_URL = "rest:http://restic-server.restic-server:8000";
+export const VOLSYNC_MOVER_POD_LABELS = {
+  "lab53.net/backup-mover": "true",
+} as const;
 const VOLSYNC_API_VERSION = "volsync.backube/v1alpha1";
 const DEFAULT_SNAPSHOT_CLASS = "truenas-iscsi";
 const DEFAULT_STORAGE_CLASS = "truenas-iscsi";
@@ -120,6 +124,9 @@ function buildReplicationSource(
         repository: secretName,
         pruneIntervalDays: DEFAULT_PRUNE_INTERVAL_DAYS,
         retain,
+        ...(cluster.networkPolicy === undefined
+          ? {}
+          : { moverPodLabels: VOLSYNC_MOVER_POD_LABELS }),
         moverSecurityContext: {
           runAsUser,
           runAsGroup,

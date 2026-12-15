@@ -214,6 +214,8 @@ Two traps in the current data: (1) the Proxmox list names two nodes at `192.168.
 
 ## 6. Network-flow matrix
 
+Current zones, allowed flows and the Cilium policies that implement them: `docs/network.md`.
+
 Source column: "platform nodes" means node addresses on the platform VLAN; pod traffic leaves through the node IP when masqueraded (DOCS-ONLY for the Cilium configuration chosen). `Policy today` is what `infra/unifi/policies.ts` already allows from the **omni** zone (the closest precedent); the platform VLAN itself has no rules because `site.ts` defines VLANs 10 (lab-mgmt), 20 (omni) and 30 (sandbox) only. All rows are STATIC unless noted.
 
 ### 6.1 Egress from the platform

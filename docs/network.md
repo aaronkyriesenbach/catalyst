@@ -1,0 +1,228 @@
+# Network: zones, policies and flows
+
+Status: the UniFi rules in section 2 are applied. The Cilium policy framework (sections 3 to 5) is in the tree, and every app namespace is still on the staged list, so no default-deny is enforced yet. Tested on the live platform cluster (Cilium 1.20.4, Talos, kube-proxy replacement, WireGuard): the behaviours named TESTED below. Pending: enforcement per namespace, the FQDN lists and every UniFi tightening in section 6.
+
+Two layers decide whether a packet gets through. UniFi zone policies (`infra/unifi/policies.ts`, Pulumi) govern traffic between VLANs. Cilium policies (`packages/k8s/network-policy.ts`, delivered by Flux) govern traffic between pods and from pods to the world on the platform cluster. A flow between clusters needs both layers to allow it.
+
+## 1. Zones, VLANs and VIPs
+
+Each VLAN is a UniFi zone of the same name, and a lab VLAN `N` is `10.53.N.0/24`. Addresses come from `site.network` in `site.ts`; `internal` (the LAN, `192.168.0.0/16`, includes the NAS `192.168.53.120` and the admin workstation `192.168.1.40/32`) and `external` (the internet) are UniFi's built-in zones.
+
+| VLAN | Zone             | Holds                               | VIPs and load balancers                                                                |
+| ---- | ---------------- | ----------------------------------- | -------------------------------------------------------------------------------------- |
+| 10   | lab-mgmt         | Proxmox VE nodes `.21` to `.23`     | none                                                                                   |
+| 20   | omni             | Omni cluster, nodes `.21` to `.23`  | API `10.53.20.10`, Omni Gateway `.50` (HTTPS), SideroLink WireGuard `.51` (UDP)        |
+| 30   | platform         | platform cluster                    | API `10.53.30.10`, internal Gateway `.50` (LAN and downstream), external Gateway `.51` |
+| 40   | internal-cluster | internal workload cluster           | none yet                                                                               |
+| 50   | external-cluster | externally exposed workload cluster | none yet                                                                               |
+
+The platform Gateways are Cilium Gateways in the `gateways` namespace. `.50` serves every `*.lab53.net` and `*.int.lab53.net` host (zot, authentik, Gatus, Grafana); `.51` is reached only by cloudflared, through the in-cluster Service `cilium-gateway-external.gateways.svc`. There is no third VIP for downstream clusters: they use `10.53.30.50:443`, and the mirror host is `zot.int.lab53.net` (needs real DNS before a downstream node boots), the OIDC issuer `auth.lab53.net`. The firewall cannot tell zot, forward auth and the OIDC back-channel apart on that address, so the tightening is at L7 (zot is read-only), in the cluster (section 3) and, later, workload identity (mTLS or SPIFFE).
+
+Cluster pod and service CIDRs (`clusters/platform/cluster.ts`): `10.60.0.0/16` and `10.61.0.0/16`.
+
+## 2. Allowed flows
+
+### UniFi layer (`infra/unifi/policies.ts`)
+
+Every rule is an ALLOW between two zones; return traffic is allowed automatically except towards `external`. Rules apply per port, so a row with several ports is one rule each.
+
+| Rule                                   | From                                         | To                                           | Ports                    | Reason                                                                 |
+| -------------------------------------- | -------------------------------------------- | -------------------------------------------- | ------------------------ | ---------------------------------------------------------------------- |
+| `admin-to-pve`                         | admin workstation (internal)                 | PVE nodes (lab-mgmt)                         | TCP 8006, 22             | Proxmox UI, API and shell                                              |
+| `admin-to-omni`                        | admin workstation                            | omni API VIP and nodes                       | TCP 6443, 50000          | kubectl and talosctl against the Omni cluster                          |
+| `admin-to-<zone>`                      | admin workstation                            | platform, internal-cluster, external-cluster | TCP 6443, 50000          | kubectl and talosctl against each Omni-managed cluster                 |
+| `lan-to-omni-gateway`                  | internal                                     | Omni Gateway `10.53.20.50`                   | TCP 443                  | Omni UI, Dex, `omnictl`                                                |
+| `lan-to-omni-wireguard-50180`          | internal                                     | `10.53.20.51`                                | UDP 50180                | SideroLink for machines on the LAN                                     |
+| `omni-to-pve-api`                      | omni                                         | PVE nodes                                    | TCP 8006                 | Omni's Proxmox infrastructure provider                                 |
+| `omni-to-nas`                          | omni                                         | NAS                                          | TCP 443, 3260, 2049, 111 | CSI API, iSCSI, NFS                                                    |
+| `omni-to-internet`                     | omni                                         | external                                     | all                      | images, charts, ACME, AWS                                              |
+| `platform-to-nas`                      | platform                                     | NAS                                          | TCP 443, 3260, 2049, 111 | truenas-csi API, iSCSI volumes, restic-server NFS                      |
+| `lan-to-platform-gateways`             | internal                                     | platform Gateways `.50` and `.51`            | TCP 80, 443              | browsers reaching apps; `.51` is also reachable from the LAN today     |
+| `internal-cluster-to-platform-gateway` | internal-cluster                             | `10.53.30.50`                                | TCP 443                  | mirror pulls, forward auth, OIDC back-channel                          |
+| `external-cluster-to-platform-gateway` | external-cluster                             | `10.53.30.50`                                | TCP 443                  | same                                                                   |
+| `<zone>-to-omni-gateway`               | platform, internal-cluster, external-cluster | Omni Gateway `.50`                           | TCP 443                  | Talos nodes talk to Omni                                               |
+| `<zone>-to-omni-wireguard-50180`       | the same three                               | `10.53.20.51`                                | UDP 50180                | SideroLink                                                             |
+| `<zone>-to-internet`                   | the same three                               | external                                     | all                      | images, ACME, AWS, Cloudflare tunnel; narrowing is pending (section 6) |
+| `lab-mgmt-to-internet`                 | lab-mgmt                                     | external                                     | all                      | PVE updates, NTP                                                       |
+
+`tv-ad-block` and `roku-ad-block` are BLOCK rules for two LAN devices and unrelated to the clusters.
+
+### Cilium layer (platform cluster, declared in `clusters/platform/apps/*.ts`)
+
+Peers: the Gateway is the `ingress` entity and arrives on the pod port, not the Service port; the API server is the `kube-apiserver` entity on 6443; "internet" is `0.0.0.0/0` except `10/8`, `172.16/12`, `192.168/16` and `169.254/16`.
+
+| Namespace        | Source                                                                          | Destination                                                                                                                                                                                   | Ports                  | Reason                                                                       |
+| ---------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------- |
+| all (global)     | every pod outside kube-system and flux-system                                   | kube-dns                                                                                                                                                                                      | UDP and TCP 53         | name resolution (`dns` policy, see section 3)                                |
+| zot              | Gateway                                                                         | zot                                                                                                                                                                                           | TCP 5000               | mirror and UI via the internal Gateway                                       |
+| zot              | Gatus                                                                           | zot                                                                                                                                                                                           | TCP 5000               | health check                                                                 |
+| zot              | zot                                                                             | internet                                                                                                                                                                                      | TCP 443                | pull-through sync from the five registries                                   |
+| authentik        | Gateway                                                                         | authentik server                                                                                                                                                                              | TCP 9000               | login, forward auth, OIDC                                                    |
+| authentik        | Gatus                                                                           | authentik server                                                                                                                                                                              | TCP 9000               | health check                                                                 |
+| authentik        | server, worker                                                                  | authentik Postgres (same namespace)                                                                                                                                                           | TCP 5432               | `flows`: database                                                            |
+| authentik        | server, worker                                                                  | API server; internet                                                                                                                                                                          | TCP 6443; TCP 443, 587 | outpost management; SES SMTP and other HTTPS                                 |
+| authentik, gatus | VolSync mover pods (label `lab53.net/backup-mover`)                             | restic-server                                                                                                                                                                                 | TCP 8000               | backups of authentik and Gatus data                                          |
+| restic-server    | VolSync movers, Gatus                                                           | restic-server                                                                                                                                                                                 | TCP 8000               | only those two may reach the repository                                      |
+| gatus            | Gateway                                                                         | Gatus                                                                                                                                                                                         | TCP 8080               | status page                                                                  |
+| gatus            | Gatus                                                                           | Gatus Postgres (same namespace)                                                                                                                                                               | TCP 5432               | `flows`: database                                                            |
+| gatus            | Gatus                                                                           | apprise 8000, authentik 9000, cert-manager webhook 10250, trust-manager 6443, external-secrets webhook 10250, restic-server 8000, volsync metrics 8443, zot 5000, vmsingle 8428, Grafana 3000 | as listed              | the checks                                                                   |
+| gatus            | Gatus                                                                           | any address (`world` entity)                                                                                                                                                                  | any                    | public and LAN check targets (broad on purpose, see section 5)               |
+| apprise          | Gatus, vmalertmanager                                                           | apprise                                                                                                                                                                                       | TCP 8000               | health check; alert delivery                                                 |
+| apprise          | apprise                                                                         | internet                                                                                                                                                                                      | TCP 443                | notifier APIs (Pushover, SES)                                                |
+| cert-manager     | controller                                                                      | API server; internet                                                                                                                                                                          | TCP 6443; TCP 443      | ACME DNS-01 against Cloudflare and Let's Encrypt                             |
+| cert-manager     | cainjector, webhook                                                             | API server                                                                                                                                                                                    | TCP 6443               | CA injection, webhook                                                        |
+| cert-manager     | `host`, `remote-node`, `kube-apiserver`; Gatus                                  | webhook                                                                                                                                                                                       | TCP 10250              | admission calls; health check                                                |
+| cert-manager     | `host`, `remote-node`, `kube-apiserver`; Gatus                                  | trust-manager                                                                                                                                                                                 | TCP 6443               | admission calls; health check; trust-manager also egresses to the API server |
+| external-secrets | controller                                                                      | API server; internet                                                                                                                                                                          | TCP 6443; TCP 443      | reconcile; AWS STS and Secrets Manager                                       |
+| external-secrets | cert-controller                                                                 | API server                                                                                                                                                                                    | TCP 6443               | webhook certificate                                                          |
+| external-secrets | `host`, `remote-node`, `kube-apiserver`; Gatus                                  | webhook                                                                                                                                                                                       | TCP 10250              | admission calls; health check                                                |
+| cloudflared      | cloudflared                                                                     | internet                                                                                                                                                                                      | TCP 443, 7844          | Cloudflare tunnel (http2; QUIC times out from this VLAN)                     |
+| truenas-csi      | controller                                                                      | API server; NAS `192.168.53.120/32`                                                                                                                                                           | TCP 6443; TCP 443      | volume provisioning                                                          |
+| monitoring       | vmagent                                                                         | vmsingle, vtsingle, vlsingle, Grafana, kube-state-metrics, operator, vmagent, vmalert, vmalertmanager, vmauth                                                                                 | per component          | `flows`: scrapes of the stack                                                |
+| monitoring       | vmagent                                                                         | kubelets (`host`, `remote-node`, `kube-apiserver`) 10250; kube-dns 9153                                                                                                                       | as listed              | node and DNS metrics                                                         |
+| monitoring       | vmalert, vmauth, Grafana                                                        | vmsingle 8428, vlsingle 9428, vtsingle 10428; vmalert and vmauth to vmalertmanager 9093 / vmauth 8427                                                                                         | per component          | `flows`: queries and alert routing                                           |
+| monitoring       | vmalertmanager                                                                  | apprise                                                                                                                                                                                       | TCP 8000               | alert delivery                                                               |
+| monitoring       | operator, vmagent, vmalert, vmalertmanager, vmauth, kube-state-metrics, Grafana | API server                                                                                                                                                                                    | TCP 6443               | discovery and reconcile                                                      |
+| monitoring       | chart hook pod (`victoria-metrics-k8s-stack`)                                   | API server; internet                                                                                                                                                                          | TCP 6443; TCP 443      | install hook                                                                 |
+| monitoring       | Gateway; Gatus                                                                  | Grafana 3000; vmsingle 8428 (Gatus also Grafana)                                                                                                                                              | as listed              | UI; health checks                                                            |
+| monitoring       | `host`, `remote-node`, `kube-apiserver`                                         | operator                                                                                                                                                                                      | TCP 9443               | admission calls                                                              |
+| volsync-system   | volsync controller                                                              | API server                                                                                                                                                                                    | TCP 6443               | reconcile                                                                    |
+| volsync-system   | Gatus                                                                           | volsync controller                                                                                                                                                                            | TCP 8443               | metrics health check                                                         |
+| reloader         | reloader                                                                        | API server                                                                                                                                                                                    | TCP 6443               | watches Secrets and ConfigMaps                                               |
+| kube-system      | snapshot-controller                                                             | API server                                                                                                                                                                                    | TCP 6443               | reconcile (`scope` policy, see section 3)                                    |
+
+Exempt apps (no pods): `limit-ranges`, `gateways` (the Envoy proxies run in `kube-system`), `network-policy`.
+
+## 3. Cluster-wide default-deny and staging
+
+`clusters/platform/apps/network-policy.ts` renders two `CiliumClusterwideNetworkPolicy` objects:
+
+- `default-deny` selects every pod whose namespace is not in `exemptNamespaces` (`kube-system`, `flux-system`) or in `stagedNamespaces`, with empty ingress and egress rules. That denies every connection, including between pods of one namespace.
+- `dns` selects every pod outside `exemptNamespaces` and allows egress to kube-dns on port 53 with a DNS rule `*`. It sets `enableDefaultDeny` to false, so it never denies by itself: for a staged namespace it only makes Hubble log the names the pods query (the input for the FQDN lists).
+
+Each app declares `network: { allow, flows? }` or `network: { exempt: "<reason>" }` (`NetworkSetting`, `packages/k8s/network-policy.ts`); with no declaration the Flux render fails (`packages/flux/network.ts`). A declaration becomes one `CiliumNetworkPolicy` per allow, in the app's namespace. A chart-only app gets a `network-policy.yaml` beside its chart so its Kustomization names do not change (a rename would prune and reinstall the HelmRelease).
+
+Staging: `cluster.networkPolicy.stagedNamespaces` lists the namespaces whose declared policies render inert (`enableDefaultDeny` false on ingress and egress, so they add allows without selecting the pod for default-deny) and that `default-deny` does not select yet. Today every app namespace is on the list. Enforcement is turned on one namespace at a time by removing it from the list in a PR, in this order: apprise, reloader; restic-server, volsync-system, truenas-csi, zot, cloudflared; gatus, monitoring; cert-manager, external-secrets; authentik. Verify health and run the verifier after each step. Once the list is empty the mechanism (the list and the `staged` option) is removed. Cilium policy audit mode is not used (see `packages/omni/README.md`).
+
+`kube-system` and `flux-system` are exempt: the Cilium agents, Envoy proxies, kube-dns and the Flux controllers live there. `snapshot-controller` also runs in `kube-system`, so it sets `scope` (a label selector), which renders its own default-deny and DNS policy for just those pods; those policies are skipped while `kube-system` is staged.
+
+What the TESTED runs established:
+
+- Under default-deny, kubelet probes still work, so a pod stays Ready.
+- A namespace not excluded from the global policy is denied everything, including a pod in the same namespace, the internet and DNS until the `dns` allow exists. The `dns` allow restores name resolution only.
+- Gateway traffic reaches pods with the `ingress` entity as source, on the pod port (zot 5000, Gatus 8080, authentik 9000).
+- API-server webhook calls arrive from `host`, `remote-node` or `kube-apiserver` (cert-manager webhook 10250, trust-manager 6443, external-secrets webhook 10250, VM operator 9443). Pods reach the API server as `kube-apiserver` on 6443, and kubelet scrapes match `host`, `remote-node` and `kube-apiserver`.
+- `toFQDNs` works: allowed names and patterns were reachable, other names and the same addresses by IP were blocked. `enableDefaultDeny: { egress: false }` with a DNS rule `*` keeps traffic open and logs DNS queries and answers.
+
+## 4. Denied on purpose
+
+UniFi (no allow rule, so the zone pair is blocked):
+
+- Downstream zones (internal-cluster, external-cluster) reach the platform only at `10.53.30.50:443`: not the external Gateway `.51`, not the API VIP, not nodes, not restic-server or apprise. The two downstream zones do not reach each other.
+- The platform zone reaches the LAN only at the NAS; it has no path to PVE or the admin workstation.
+- Only the admin workstation `192.168.1.40` reaches the API and Talos ports of any cluster.
+
+Cilium (once a namespace is enforced):
+
+- Any pod-to-pod connection not declared, including inside a namespace.
+- Any egress not declared. The "internet" peer excludes private and link-local ranges, so no pod reaches the LAN, the NAS (except truenas-csi) or other VLANs by that rule.
+- Ingress to restic-server from anything but VolSync movers and Gatus.
+- Writes to zot: it is anonymous and read-only (`accessControl`, `anonymousPolicy: ["read"]`); uploads, pushes and deletes return 401, and only the sync extension writes. TESTED: before the change an anonymous client could list, upload, push and delete; after, reads and pull-through of the five prefixes work and the writes are refused.
+
+## 5. Known gaps
+
+- **The Gateways are reachable from any pod.** Traffic to the Gateway Services and VIPs (`.50`, `.51`, `cilium-gateway-*.gateways.svc`) is not stopped by a pod's egress default-deny (TESTED). That is why cloudflared and Gatus declare no egress rule for them. The Gateways rely on authentik and route-level controls.
+- **Broad rules for zot and Gatus.** zot has egress to the whole public internet on 443 (it syncs from five registries whose CDN hosts change), and Gatus egress to any address, because its checks target public hosts and LAN appliances. FQDN lists (`toFQDNs`) are a follow-up for authentik, external-secrets, cert-manager, cloudflared and apprise only, built from the DNS capture; zot and Gatus keep the broad rules.
+- **UniFi is not tightened (pending).** `<zone>-to-internet` allows all ports, and the LAN can still reach the external Gateway `.51`. Section 6 lists what is prepared.
+- **No workload identity.** The firewall and the Cilium policies identify pods and addresses, not callers; `10.53.30.50:443` serves zot, forward auth and the OIDC back-channel alike. mTLS or SPIFFE is intended later.
+- **Enforcement is staged.** Until a namespace leaves `stagedNamespaces`, its declarations only document intent.
+
+## 6. UniFi tightening (pending, needs explicit approval)
+
+Prepared in `infra/unifi/policies.ts` but not applied; each `pulumi up` is its own approval, with a rollback:
+
+- Drop the external Gateway `.51` from `lan-to-platform-gateways` (the tunnel reaches it through the in-cluster Service).
+- Narrow the admin rules (undecided).
+- Restrict zone egress to TCP 443, 587, 7844, 53, 123 and the existing Omni UDP 50180 (recommended, undecided).
+
+A new cluster needs its own UniFi rules for anything beyond Omni, the platform Gateway and the internet (for example NAS iSCSI), and its own Cilium declarations. A cluster that sets `networkPolicy` in its `ClusterDefinition` gets the same builder, the render-time requirement and, by copying `apps/network-policy.ts`, the same global policies.
+
+## 7. Add a flow
+
+The helpers are in `packages/k8s/network-policy.ts`; shared platform peers (Gatus, vmagent, apprise, restic-server, VolSync movers, NAS API) are in `clusters/platform/network.ts`. Edit the app's `network` and run `bun run render-flux platform <outdir>`: it fails for a missing declaration.
+
+**Pod to pod in one namespace: `flows`.** Written once, expanded to an egress rule on the source and an ingress rule on the destination (authentik, `clusters/platform/apps/authentik.ts`):
+
+```ts
+flows: [
+  {
+    name: "server-to-postgres",
+    from: { "app.kubernetes.io/component": "server" },
+    to: { app: "authentik-postgres" },
+    ports: tcp(5432),
+  },
+],
+```
+
+**Across namespaces: both sides.** The caller declares egress and the callee declares ingress, each in its own app. Gatus to zot: in `apps/gatus.ts` the egress is `{ peer: pods("zot", { app: "zot" }), ports: tcp(5000) }`, and in `apps/zot.ts` the ingress is
+
+```ts
+allow: [
+  {
+    name: "main",
+    ingress: [
+      { peer: gateway(), ports: tcp(5000) },
+      { peer: gatusPods, ports: tcp(5000) },
+    ],
+    egress: [internetHttps],
+  },
+],
+```
+
+Omitting either side blocks the flow once both namespaces are enforced. `pods(namespace, labels)` names a peer in one namespace, `podsAnywhere(labels)` in any (the VolSync movers).
+
+**Egress to the internet.** Use the `internet()` peer with the ports the app needs (cloudflared, `apps/cloudflared.ts`):
+
+```ts
+allow: [
+  {
+    name: "main",
+    egress: [{ peer: internet(), ports: tcp(443, 7844) }],
+  },
+],
+```
+
+Public addresses only; for one or two named hosts use `fqdns(names, patterns)` (egress only). A host on the LAN needs `cidrs("<ip>/32")` (as `nasApiEgress` does) and a UniFi rule if it is in another zone. Other peers: `gateway()`, `apiServer()` with `apiServerEgress()`, `webhookCallers()`, `entities(...)`.
+
+**Exempt an app.** Only when it runs no pods or cannot be selected, and always with a reason (an empty reason fails the render):
+
+```ts
+const network: NetworkSetting = {
+  exempt: "renders only LimitRange objects and runs no pods",
+};
+```
+
+After a change in a namespace that is still staged, nothing changes at runtime. Enforcement happens when the namespace leaves `stagedNamespaces`; see section 3.
+
+## 8. Verify
+
+- `bun run tools/audit-network-flows.ts <hubble-json-dir> [--cluster platform]` replays captured Hubble flows against the declared policies, offline, and lists what would be dropped. Capture per node (the agents run Hubble without a relay):
+
+  ```bash
+  kubectl -n kube-system exec <cilium pod> -c cilium-agent -- \
+    hubble observe --follow --protocol tcp --tcp-flags SYN -o json
+  ```
+
+  and the same with `--protocol udp`. Drive real traffic (a Gatus run, a Flux reconcile, a backup, a pull through zot) while capturing. The audit treats every non-exempt namespace as default-deny and approximates an `fqdns` peer by any public address.
+
+- `bun run verify-zot-access [--url <base>] [--resolve <ip>]` is an anonymous client against the mirror: reads and pull-through of every prefix must succeed, uploads, pushes and deletes must be refused. Run it after any zot or Gateway change.
+
+- `bun run verify-network` (`tools/verify-network.ts`) runs throwaway pods in the cluster and asserts the matrix: each declared flow connects and the denied ones time out. Run it after every namespace leaves the staged list, together with a check that Gatus is green and the Flux Kustomizations are Ready.
+
+## 9. Roll back
+
+Policies are owned by Flux and never applied by hand.
+
+- Revert the PR (for example, add the namespace back to `stagedNamespaces`). Flux applies it on the next poll, about two minutes.
+- To act faster, `flux suspend kustomization <app>` and delete the policies by hand (`kubectl delete cnp -n <namespace> --all`; for the cluster-wide ones, `kubectl delete ccnp default-deny`), then revert and `flux resume`.
+- The UniFi layer is Pulumi: revert the change in `infra/unifi/policies.ts` and run `pulumi up`.

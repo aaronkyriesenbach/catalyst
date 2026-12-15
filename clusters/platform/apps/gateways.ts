@@ -108,6 +108,10 @@ const config: StaticApp = {
   name,
   namespace: name,
   dependsOn: ["cert-manager"],
+  network: {
+    exempt:
+      "holds Gateway resources only; the Envoy proxies run in kube-system on the host network",
+  },
   status: {
     targets: [
       tcpTarget(

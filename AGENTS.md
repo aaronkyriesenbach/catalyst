@@ -47,6 +47,9 @@ bun run publish-flux <cluster> [--dry-run]   # Push the artifact to ghcr.io when
 bun run omni-template <cluster> <outdir>     # Generate the Omni cluster template and bootstrap manifests (never committed)
 bun run test-omni                            # Tests of the Omni generator; `bun test packages/flux` tests the Flux renderer
 bun run check-truenas-csi                    # Render the truenas-csi chart and fail if the iSCSI volume patch no longer applies
+bun run verify-zot-access [--url <base>]     # Anonymous client checks for the zot mirror: reads work, pushes and deletes are refused
+bun run tools/audit-network-flows.ts <dir>   # Offline replay of captured Hubble JSON flows against the declared network policies
+bun run verify-network                       # Throwaway pods assert the platform network matrix (tools/verify-network.ts)
 bun run render-charts <outdir>               # render-chart for every app with helmReleases (needs helm)
 bun run check-versions                       # Verify versions.ts matches the Renovate-parsed format
 bun run install-argo                         # helm upgrade --install ArgoCD with custom values
@@ -69,6 +72,7 @@ bunx prettier --write .                      # Format the repo (config: .prettie
 - **Placement is the directory**: an app runs on the cluster whose `apps/` directory contains it. There is no `cluster` field and no registry.
 - **Shared apps are factories**: an app that runs on several clusters lives in `packages/shared-apps/<name>.ts` (data files in `packages/shared-apps/<name>/`) and each cluster's `apps/<name>.ts` is `export default <name>(options)`. Anything that reads `cluster`, `awsRemoteKey()` or `image()` runs inside the factory, never at the top level of a shared module, because the module is cached by the first cluster that loads it.
 - **Delivery**: `cluster.delivery` is `argocd` (cluster0, rendered by the CMP) or `flux` (the platform: `bun run render-flux`, published as an OCI artifact per cluster). `cluster.routing` is `traefik` or `cilium`: `buildRoute` emits Traefik Middleware filters or Gateway API `ExternalAuth` accordingly, and the WAF exists only on Traefik clusters.
+- **Network policy**: a cluster that sets `networkPolicy` in `cluster.ts` requires every app to declare `network: { allow, flows? }` (Cilium policies built by `packages/k8s/network-policy.ts`) or `network: { exempt: "<reason>" }`; the Flux render fails otherwise. The platform has a cluster-wide default-deny (everything outside `kube-system` and `flux-system`, including pods of one namespace) plus a DNS allow, and a namespace in `networkPolicy.stagedNamespaces` renders its policies inert until it is removed from the list. Policies are owned by Flux, never applied by hand, and Cilium audit mode is not used. A cross-namespace flow needs both sides declared. Flows, gaps and rollback: `docs/network.md`.
 - **Bun and the cluster context**: app modules are evaluated by `importInCluster` (`packages/core/context.ts`), which sets the cluster for the whole import. Do not rely on `AsyncLocalStorage` alone while a module loads: under Bun 1.4.5 the context is lost during module evaluation (a platform render silently used cluster0's identity). CI and the CMP run Bun 1.4.5; the Flux renderer fails when an `upstream` cluster renders a mirror image.
 
 ### App System

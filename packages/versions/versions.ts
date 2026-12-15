@@ -216,6 +216,11 @@ export const images = {
     tag: "2.43.4",
     mirrored: false,
   },
+  busybox: {
+    name: "docker.io/library/busybox",
+    tag: "1.37.0",
+    mirrored: false,
+  },
 } as const satisfies Record<string, ImageEntry>;
 
 export const postgresImages = {

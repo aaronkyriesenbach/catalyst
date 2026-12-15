@@ -9,6 +9,7 @@ import { IPodSpec } from "kubernetes-models/v1";
 import type { Project } from "./constants";
 import type { HelmChartKey } from "@catalyst/versions/versions";
 import type { StatusDeclaration } from "@catalyst/platform/status";
+import type { NetworkSetting } from "@catalyst/k8s/network-policy";
 import type { WafSetting } from "@catalyst/platform/waf";
 
 export type WorkloadStrategy = Pick<IDeploymentStrategy, "type">;
@@ -87,6 +88,7 @@ type BaseApp = {
   /** Registered next to `oidc`, in the app's namespace. The app builds the routes and Middleware itself. */
   additionalOidc?: readonly AdditionalOidcApp[];
   status?: StatusDeclaration;
+  network?: NetworkSetting;
 };
 
 export type WorkloadApp = BaseApp & {
@@ -162,12 +164,18 @@ export type Routing =
 export type Delivery =
   { kind: "argocd" } | { kind: "flux"; artifactRepository: string };
 
+export type NetworkPolicySettings = {
+  readonly exemptNamespaces: readonly string[];
+  readonly stagedNamespaces: readonly string[];
+};
+
 export type Cluster = {
   name: string;
   kind: "standalone";
   imageSource: "upstream" | "mirror";
   routing: Routing;
   delivery: Delivery;
+  networkPolicy?: NetworkPolicySettings;
   network: {
     podCidr: string;
     serviceCidr: string;
