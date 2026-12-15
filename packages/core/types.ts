@@ -166,7 +166,6 @@ export type Delivery =
 
 export type NetworkPolicySettings = {
   readonly exemptNamespaces: readonly string[];
-  readonly stagedNamespaces: readonly string[];
 };
 
 export type Cluster = {

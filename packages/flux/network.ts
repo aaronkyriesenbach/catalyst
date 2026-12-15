@@ -7,9 +7,7 @@ export function networkPolicyDocuments(
   config: AppConfig,
   namespace: string,
 ): string[] {
-  const settings = cluster.networkPolicy;
-
-  if (settings === undefined) {
+  if (cluster.networkPolicy === undefined) {
     return [];
   }
 
@@ -31,7 +29,7 @@ export function networkPolicyDocuments(
     return [];
   }
 
-  return buildNetworkPolicies(config.name, namespace, setting, {
-    staged: settings.stagedNamespaces.includes(namespace),
-  }).map((policy) => toYaml(policy));
+  return buildNetworkPolicies(config.name, namespace, setting).map((policy) =>
+    toYaml(policy),
+  );
 }

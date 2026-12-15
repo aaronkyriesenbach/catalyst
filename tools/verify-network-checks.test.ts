@@ -23,14 +23,12 @@ import {
   pickClusterIp,
   pickRunningPod,
   summarize,
-  unenforcedReason,
   type AppNetwork,
   type EnforcementSettings,
 } from "./verify-network-checks";
 
 const enforced: EnforcementSettings = {
   exemptNamespaces: ["kube-system"],
-  stagedNamespaces: [],
 };
 
 function app(
@@ -159,19 +157,6 @@ describe("matrix construction", () => {
     ]);
   });
 
-  test("a staged namespace turns its checks into skips", () => {
-    const { checks, skipped } = buildMatrixChecks([web], {
-      ...enforced,
-      stagedNamespaces: ["web", "db"],
-    });
-
-    expect(checks).toEqual([]);
-    expect(skipped.map(({ reason }) => reason)).toContain(
-      "namespace web, db is staged, not enforced yet",
-    );
-    expect(skipped).toHaveLength(3);
-  });
-
   test("a source that selects every pod has no negative check", () => {
     const { checks, skipped } = buildMatrixChecks(
       [
@@ -264,7 +249,7 @@ describe("internet checks", () => {
   });
 
   test("the app's pods reach the internet and not the NAS", () => {
-    const { checks } = buildInternetChecks([zot], enforced, {
+    const { checks } = buildInternetChecks([zot], {
       app: "zot",
       nasIp: "192.168.53.120",
     });
@@ -278,19 +263,8 @@ describe("internet checks", () => {
     expect(checks[0]?.probe).toEqual({ namespace: "zot", labels: {} });
   });
 
-  test("a staged namespace skips both checks", () => {
-    const { checks, skipped } = buildInternetChecks(
-      [zot],
-      { ...enforced, stagedNamespaces: ["zot"] },
-      { app: "zot", nasIp: "192.168.53.120" },
-    );
-
-    expect(checks).toEqual([]);
-    expect(skipped).toHaveLength(2);
-  });
-
   test("an app without an internet rule is skipped", () => {
-    const { checks, skipped } = buildInternetChecks([web], enforced, {
+    const { checks, skipped } = buildInternetChecks([web], {
       app: "web",
       nasIp: "192.168.53.120",
     });
@@ -423,14 +397,6 @@ describe("kubectl inputs", () => {
       "10.61.0.5",
     );
     expect(pickClusterIp({ spec: { clusterIP: "None" } })).toBeUndefined();
-  });
-
-  test("staging is reported for the first staged namespace", () => {
-    expect(unenforcedReason(["a", undefined, "b"], ["a", "b"])).toBe(
-      "namespace a, b is staged, not enforced yet",
-    );
-    expect(unenforcedReason(["a", "b"], ["b"])).toBeUndefined();
-    expect(unenforcedReason(["a"], ["b"])).toBeUndefined();
   });
 });
 

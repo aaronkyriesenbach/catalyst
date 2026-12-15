@@ -51,8 +51,6 @@ export type NetworkPolicyDeclaration = {
 export type NetworkSetting =
   NetworkPolicyDeclaration | { readonly exempt: string };
 
-export type NetworkPolicyOptions = { readonly staged?: boolean };
-
 export const tcp = (...ports: readonly number[]): NetworkPort[] =>
   ports.map((port) => ({ port, protocol: "TCP" }));
 
@@ -208,26 +206,17 @@ export function toCilium(
   }));
 }
 
-const inertDefaultDeny = { ingress: false, egress: false } as const;
-
 function policy(
   name: string,
   namespace: string,
   endpointSelector: Selector,
   spec: { ingress?: CiliumRule[]; egress?: CiliumRule[] },
-  options: NetworkPolicyOptions,
 ): ResourceLike {
   return {
     apiVersion: "cilium.io/v2",
     kind: "CiliumNetworkPolicy",
     metadata: { name, namespace },
-    spec: {
-      endpointSelector,
-      ...(options.staged === true
-        ? { enableDefaultDeny: inertDefaultDeny }
-        : {}),
-      ...spec,
-    },
+    spec: { endpointSelector, ...spec },
   };
 }
 
@@ -235,7 +224,6 @@ function allowPolicy(
   app: string,
   namespace: string,
   allow: NetworkAllow,
-  options: NetworkPolicyOptions,
 ): ResourceLike[] {
   const ingress = toCilium(allow.ingress ?? [], "from");
   const egress = toCilium(allow.egress ?? [], "to");
@@ -245,16 +233,10 @@ function allowPolicy(
   }
 
   return [
-    policy(
-      `${app}-${allow.name}`,
-      namespace,
-      selector(allow.pods),
-      {
-        ...(ingress.length > 0 ? { ingress } : {}),
-        ...(egress.length > 0 ? { egress } : {}),
-      },
-      options,
-    ),
+    policy(`${app}-${allow.name}`, namespace, selector(allow.pods), {
+      ...(ingress.length > 0 ? { ingress } : {}),
+      ...(egress.length > 0 ? { egress } : {}),
+    }),
   ];
 }
 
@@ -296,7 +278,6 @@ export function buildNetworkPolicies(
   app: string,
   namespace: string,
   declaration: NetworkPolicyDeclaration,
-  options: NetworkPolicyOptions = {},
 ): ResourceLike[] {
   const allows = declaredAllows(namespace, declaration);
   const names = allows.map((allow) => allow.name);
@@ -306,27 +287,25 @@ export function buildNetworkPolicies(
   }
 
   const scoped =
-    declaration.scope === undefined || options.staged === true
+    declaration.scope === undefined
       ? []
       : [
           policy(
             `${app}-default-deny`,
             namespace,
             selector(declaration.scope),
-            { ingress: [{}], egress: [{}] },
-            options,
+            {
+              ingress: [{}],
+              egress: [{}],
+            },
           ),
-          policy(
-            `${app}-dns`,
-            namespace,
-            selector(declaration.scope),
-            { egress: toCilium([{ peer: dnsPeer, ports: dnsPorts }], "to") },
-            options,
-          ),
+          policy(`${app}-dns`, namespace, selector(declaration.scope), {
+            egress: toCilium([{ peer: dnsPeer, ports: dnsPorts }], "to"),
+          }),
         ];
 
   return [
     ...scoped,
-    ...allows.flatMap((allow) => allowPolicy(app, namespace, allow, options)),
+    ...allows.flatMap((allow) => allowPolicy(app, namespace, allow)),
   ];
 }
