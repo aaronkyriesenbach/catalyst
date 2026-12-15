@@ -36,8 +36,6 @@ const caBundleConfigMap = "internal-root-ca-bundle";
 const caMountPath = "/ca";
 const podLabels = { app: appName };
 
-const suspended = true;
-
 if (!appriseNotifiers.includes(appName)) {
   throw new Error(`${appName} has no Apprise config`);
 }
@@ -171,7 +169,6 @@ function cronJob(target: DeployTarget): CronJob {
     metadata: { name: cronJobName(target) },
     spec: {
       schedule: target.schedule,
-      suspend: suspended,
       concurrencyPolicy: "Forbid",
       successfulJobsHistoryLimit: 1,
       failedJobsHistoryLimit: 3,
