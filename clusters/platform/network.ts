@@ -77,7 +77,7 @@ export const authentikTelemetryEgress: NetworkRule = {
 
 export const cloudflareTunnelEgress: NetworkRule[] = [
   {
-    peer: fqdns(["region1.v2.argotunnel.com", "region2.v2.argotunnel.com"]),
+    peer: cidrs("198.41.192.0/24", "198.41.200.0/24"),
     ports: tcp(7844),
   },
   { peer: fqdns(["api.cloudflare.com"]), ports: tcp(443) },
