@@ -15,6 +15,7 @@
     "check-versions": "bun run tools/check-versions.ts",
     "check-truenas-csi": "bun run tools/check-truenas-csi.ts",
     "verify-zot-access": "bun run tools/verify-zot-access.ts",
+    "verify-network": "bun run tools/verify-network.ts",
     "validate": "bun run tools/validate.ts",
     "omni-template": "bun run tools/omni-template.ts",
     "test-omni": "bun test packages/omni",
