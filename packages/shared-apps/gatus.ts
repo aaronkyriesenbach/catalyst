@@ -2,7 +2,8 @@ import { stringify } from "yaml";
 import { applyModifiers, withPostgres } from "@catalyst/platform/modifiers";
 import { httpCheck, readiness, startup } from "@catalyst/k8s/probes";
 import { resolveStatusTargets, StatusGroup } from "@catalyst/platform/status";
-import type { AppConfig, WorkloadApp } from "@catalyst/core/types";
+import type { StatusTarget } from "@catalyst/platform/status";
+import type { AppConfig, Catalog, WorkloadApp } from "@catalyst/core/types";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { buildGeneratedSecret } from "@catalyst/k8s/secrets";
 import { buildNamespaceSecretReader } from "@catalyst/k8s/cross-namespace";
@@ -28,16 +29,49 @@ export type GatusOptions = {
   heartbeats: readonly Heartbeat[];
   heartbeatConsumerNamespaces: readonly string[];
   notify?: boolean;
+  monitoredClusters?: readonly string[];
 };
+
+const routeGroups: readonly StatusGroup[] = [
+  StatusGroup.Routes,
+  StatusGroup.Public,
+];
+
+const targetKey = ({ group, name }: StatusTarget): string => `${group}/${name}`;
+
+function remoteRouteTargets(
+  catalog: Catalog,
+  clusters: readonly string[],
+  own: readonly StatusTarget[],
+): StatusTarget[] {
+  const seen = new Set(own.map(targetKey));
+
+  return clusters
+    .flatMap((name) => catalog.onCluster(name))
+    .flatMap(resolveStatusTargets)
+    .filter((target) => routeGroups.includes(target.group))
+    .filter((target) => {
+      const key = targetKey(target);
+
+      if (seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+
+      return true;
+    });
+}
 
 function buildConfigMap(
   configs: readonly AppConfig[],
+  remote: (own: readonly StatusTarget[]) => StatusTarget[],
   heartbeats: readonly Heartbeat[],
   notify: boolean,
 ) {
-  const targets = configs
+  const own = configs
     .filter((config) => config.name !== gatusName)
     .flatMap(resolveStatusTargets);
+  const targets = [...own, ...remote(own)];
   const gatusConfig = buildGatusConfig(targets, heartbeats, {
     storagePath: `postgres://${gatusName}:${gatusName}@${gatusName}-postgres:5432/${gatusName}?sslmode=disable`,
     alerting: notify ? buildAlerting() : {},
@@ -117,6 +151,8 @@ const base = (options: GatusOptions): WorkloadApp => ({
     extraResources: [
       buildConfigMap(
         catalog.onCluster(cluster.name),
+        (own) =>
+          remoteRouteTargets(catalog, options.monitoredClusters ?? [], own),
         options.heartbeats,
         options.notify !== false,
       ),
