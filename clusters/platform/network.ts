@@ -31,6 +31,10 @@ export const apprisePods = pods("apprise", { app: "apprise" });
 
 export const cloudflaredPods = pods("cloudflared", { app: "cloudflared" });
 
+export const certDeployerPods = pods("external-cert-deployer", {
+  app: "external-cert-deployer",
+});
+
 export const authentikServerPods = pods("authentik", {
   "app.kubernetes.io/component": "server",
 });

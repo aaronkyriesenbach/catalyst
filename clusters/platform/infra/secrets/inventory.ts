@@ -35,6 +35,9 @@ export const suppliedSecrets: readonly SecretId[] = [
   { namespace: "apprise", name: "pushover-credentials" },
   { namespace: "authentik", name: "authentik-secret-key" },
   { namespace: "external-dns", name: "unifi-api-key" },
+  { namespace: "external-cert-deployer", name: "proxmox-deploy-creds" },
+  { namespace: "external-cert-deployer", name: "truenas-deploy-creds" },
+  { namespace: "external-cert-deployer", name: "unifi-deploy-creds" },
 ];
 
 export const resticPassword: SecretId = resticPasswordId;

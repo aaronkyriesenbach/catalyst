@@ -7,6 +7,7 @@ import {
 } from "@catalyst/k8s/network-policy";
 import {
   anyExternalChecks,
+  certDeployerPods,
   cloudflaredPods,
   externalDnsLabels,
   resticEgress,
@@ -35,6 +36,7 @@ const network: NetworkSetting = {
       ingress: [
         { peer: gateway(), ports: tcp(8080) },
         { peer: cloudflaredPods, ports: tcp(8080) },
+        { peer: certDeployerPods, ports: tcp(8080) },
       ],
       egress: [
         checkedService("apprise", { app: "apprise" }, 8000),
@@ -86,7 +88,7 @@ const network: NetworkSetting = {
 export default {
   ...gatus({
     heartbeats: [],
-    heartbeatConsumerNamespaces: [],
+    heartbeatConsumerNamespaces: ["external-cert-deployer"],
     notify: true,
     monitoredClusters: ["cluster0"],
     selfRouteChecks: true,
