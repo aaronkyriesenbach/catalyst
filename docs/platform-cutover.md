@@ -29,12 +29,20 @@ Moves the shared services from cluster0 to the platform cluster, one at a time. 
 - cluster0's Grafana volume was inspected read-only through a temporary pod: no dashboards, no alert rules, provisioned datasources only, users `admin` and the OIDC account. Nothing to preserve; the temporary pod and the local copy of the database were deleted.
 - All five `monitoring` PVs on cluster0 were set to `Retain` before the apps were removed (see the cleanup list).
 
+### Observability: cluster0's apps removed, Grafana moved (PR #388)
+
+- The merge pruned cluster0's `victoria-metrics` Application. Its `VMSingle` resource hung in deletion because the operator was removed first and its finalizer could not run; the finalizer was cleared by hand and the Application finished deleting. Expect this whenever the app is removed again.
+- The authentik blueprint on cluster0 lost the Grafana client; only the worker pod rolled and `auth.lab53.net` stayed ready throughout.
+- `grafana.int.lab53.net` moved by itself: cluster0's external-dns removed its record when the route went, the platform's created `10.53.30.50` (owner `external-dns-int-platform-webhook`), and the page answers 200. Grafana signs in with its local admin account until authentik moves; the OIDC button does not work yet.
+- Gatus held a keep-alive connection to the old address for several minutes and reported 404; restarting the pod cleared it. After that all 46 checks were green.
+
 ## Open: zot warm-up
 
 The platform zot was warmed by requesting every `repo:tag` cluster0 runs through it (on-demand pull-through). Docker Hub answered 429 (anonymous rate limit), so the index manifests are cached but some `linux/amd64` child manifests are not (checked: postgres 16 and 17, restic rest-server, trilium). Re-run only after the limit window has passed, and request the missing digests only. Do not move `zot.int.lab53.net` before every image cluster0 runs is cached.
 
 ## Cleanup list (not done: needs a decision to delete)
 
-| Item                                                                                                                         | Where          | State                                 |
-| ---------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------- |
-| `monitoring/vmsingle-vm` (25Gi), `vlsingle-vm` (20Gi), `vtsingle-vm` (5Gi), `vm-grafana` (2Gi), `queue-otel-gateway-0` (2Gi) | cluster0 zvols | PV `Retain`, PVC removed with the app |
+| Item                                                                                                                         | Where          | State                                                                                                         |
+| ---------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------- |
+| `monitoring/vmsingle-vm` (25Gi), `vlsingle-vm` (20Gi), `vtsingle-vm` (5Gi), `vm-grafana` (2Gi), `queue-otel-gateway-0` (2Gi) | cluster0 zvols | PV `Retain`; `vmsingle-vm` and `vm-grafana` are Released, the others still Bound to PVCs the operator created |
+| 27 VictoriaMetrics CRDs                                                                                                      | cluster0       | left behind by the removed chart (the Application did not delete them)                                        |

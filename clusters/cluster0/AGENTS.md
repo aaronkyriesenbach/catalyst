@@ -7,6 +7,7 @@ Paths in this file are relative to `clusters/cluster0/`.
 
 The shared services are leaving this cluster for the `platform` cluster (`clusters/platform/AGENTS.md`); the cutover log is in `docs/platform-cutover.md`. Already gone:
 
+- **Status page route** (`status.lab53.net`): served by the platform's Gatus. This cluster's Gatus keeps running only for the cert-deploy heartbeats and its own checks until the deployer moves; it has no route and `status: { exempt }`.
 - **Observability** (`victoria-metrics`, `otel-collector`): the stack was scaled to zero and is removed. Its volumes (`vmsingle-vm`, `vlsingle-vm`, `vtsingle-vm`, `vm-grafana`, `queue-otel-gateway-0` in `monitoring`) were set to `Retain` first and still exist on the NAS until they are deleted by hand. `grafana.int.lab53.net` is served by the platform.
 
 ### Notifications
