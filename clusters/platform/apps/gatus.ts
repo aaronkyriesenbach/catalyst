@@ -1,4 +1,4 @@
-import { gatus } from "@catalyst/shared-apps/gatus";
+import { gatus, HEARTBEAT_INTERVAL } from "@catalyst/shared-apps/gatus";
 import {
   gateway,
   pods,
@@ -87,7 +87,10 @@ const network: NetworkSetting = {
 
 export default {
   ...gatus({
-    heartbeats: [],
+    heartbeats: ["unifi", "truenas", "proxmox"].map((name) => ({
+      name: `${name}-cert-deploy`,
+      interval: HEARTBEAT_INTERVAL,
+    })),
     heartbeatConsumerNamespaces: ["external-cert-deployer"],
     notify: true,
     monitoredClusters: ["cluster0"],
