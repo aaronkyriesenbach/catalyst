@@ -26,6 +26,7 @@ const config: StaticApp = {
       spec: {
         endpointSelector: {
           matchExpressions: [
+            { key: namespaceKey, operator: "Exists" },
             {
               key: namespaceKey,
               operator: "NotIn",
@@ -49,6 +50,7 @@ const config: StaticApp = {
       spec: {
         endpointSelector: {
           matchExpressions: [
+            { key: namespaceKey, operator: "Exists" },
             {
               key: namespaceKey,
               operator: "NotIn",
