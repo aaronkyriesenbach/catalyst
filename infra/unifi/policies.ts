@@ -213,6 +213,11 @@ export const policyRules: readonly PolicyRule[] = [
     "lan-to-internal-gateway",
   ),
   ...tcpPorts(
+    [563],
+    { from: internalClusterZone, to: "external" },
+    "internal-cluster-to-nntps",
+  ),
+  ...tcpPorts(
     [443],
     {
       from: externalClusterZone,
