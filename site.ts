@@ -92,6 +92,7 @@ export const site = {
   lanCidr: "192.168.0.0/16",
   nas: { ip: "192.168.53.120", path: "/mnt/tank/data" },
   unifiGateway: "192.168.1.1",
+  cluster0ApiVip: "192.168.53.200",
   cluster0GatewayVip: "192.168.53.201",
   network: {
     vlans,
