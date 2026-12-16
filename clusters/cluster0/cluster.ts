@@ -1,4 +1,5 @@
 import { Project } from "@catalyst/core/constants";
+import { readFile } from "@catalyst/core/files";
 import type { ClusterDefinition } from "@catalyst/core/types";
 import { site } from "@catalyst/site";
 
@@ -9,8 +10,14 @@ const cluster: ClusterDefinition = {
     kind: "traefik",
     internal: { name: "traefik-internal", namespace: "traefik" },
     external: { name: "traefik-external", namespace: "traefik" },
+    forwardAuth: { kind: "remote", address: site.platform.gateways.internal },
   },
   delivery: { kind: "argocd" },
+  oidcSecrets: {
+    kind: "pushed",
+    server: `https://${site.cluster0ApiVip}:6443`,
+    caBundle: await readFile("./api-ca.crt", import.meta.url),
+  },
   network: {
     podCidr: "10.42.0.0/16",
     serviceCidr: "10.43.0.0/16",
