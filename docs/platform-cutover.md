@@ -62,6 +62,14 @@ Moves the shared services from cluster0 to the platform cluster, one at a time. 
 - cluster0's zot still runs, without a route, as the rollback target. Rollback: revert #399 and delete the platform-owned `zot.int` records (platform external-dns scaled to zero) so cluster0's recreates them.
 - Not exercised: `bun run verify-zot-access`'s pull-through of all five prefixes (it would hit Docker Hub while it is rate limiting). A cold pull of an image that is not cached still depends on Docker Hub's anonymous limit.
 
+### authentik moved to the platform (2026-12-16)
+
+- Preparation: the OIDC client secrets are generated on the platform and pushed to cluster0 by ESO (PRs on master `a62029c`, `49859ec`, `7c90be4`), the Pulumi rule `platform-to-cluster0-api-6443` (UniFi) and an ESO egress rule on the platform. Rehearsed (TESTED, details in `docs/authentik-cutover-runbook.md`): the push into a throwaway namespace on cluster0, a scratch restore with a real password login, and Traefik to the platform Gateway through a selector-less Service.
+- Window (03:33 to 03:37 UTC): cluster0's authentik scaled to zero, the platform's database dropped and recreated from a streamed `pg_dump` (62 s), all 241 tables with identical row counts and identical content hashes for users, groups, applications, OAuth2 providers, password devices, tokens and flows. The platform's authentik was Ready 75 s after scale-up. Then the cutover commit: cluster0's route removed, the Middleware address and per-app outpost rule pointed at the platform, the seven OIDC clients' secrets regenerated and pushed.
+- Verified (TESTED, by queries; nobody logged in): each of the six deployed OIDC apps' own `<app>-oidc-credentials` is accepted by the platform's token endpoint (`invalid_grant` for a bogus code, `invalid_client` with a wrong secret), as is Grafana's on the platform; authentik's stored secrets, the platform Secrets, the pushed Secrets and the apps' Secrets all hash the same; authorize requests for jellyfin, shakedown and stalwart (public) reach the login flow; calino, etree and forscore return the login redirect through cluster0's Traefik; `auth.lab53.net` resolves to `10.53.30.50` in UniFi and to the platform tunnel in Cloudflare; all 46 Gatus checks pass.
+- Surprises: a Traefik replica on cluster0 kept returning `404` for the protected hosts after the config change (about half the requests, none reaching authentik) until its pod was deleted; restart both after changing the forward-auth Middleware. The `catalyst` Application needed a hard refresh before Argo created `oidc-secrets`. `EndpointSlice`s need `conditions.ready: true` for Traefik. The authentik chart's `server`/`worker` need `replicas: 0` in values to stay scaled down across syncs.
+- Rollback (not used): revert the cutover commit, scale cluster0's authentik back up, and let cluster0's external-dns recreate the records (details in the runbook). cluster0's database is untouched.
+
 ## Findings and runbook notes
 
 - **Gatus keeps connections to the old address after a DNS move** and reports a false failure for several minutes (Grafana, then Zot). With alerts on, Zot produced a real "failing" and "resolved" email pair. Restart Gatus (`kubectl -n gatus rollout restart deploy/gatus`) right after any DNS move, before the failure threshold.
@@ -73,13 +81,14 @@ Moves the shared services from cluster0 to the platform cluster, one at a time. 
 
 ## What each cluster depends on in the other now
 
-- cluster0 depends on the platform for: image pulls (`zot.int.lab53.net`), the status page and alerts that watch it. Nothing else yet: login (authentik) still runs on cluster0.
-- The platform depends on cluster0 for: nothing at runtime except the names that still resolve to cluster0 (`auth.lab53.net`) and the NAS, PVE and UniFi appliances it shares. Gatus checks cluster0's routes at `192.168.53.201:443`.
+- cluster0 depends on the platform for: image pulls (`zot.int.lab53.net`), login (authentik, through `https://auth.lab53.net` for forward auth and OIDC, and the client secrets the platform pushes into `oidc-secrets`), and the status page and alerts that watch it.
+- The platform depends on cluster0 for: its API server on 6443 (the OIDC secret pushes) and the names of its own routes that cluster0 serves. Gatus checks cluster0's routes at `192.168.53.201:443`.
 - Both depend on the NAS (iSCSI, NFS, API) and on the shared Pulumi-owned AWS secrets.
 
 ## Not done (needs the user)
 
-- **authentik** and everything that follows from it: the OIDC hand-off, the client registration of cluster0's apps, the forward-auth address, state restore, the freeze window, the Grafana OIDC login test, `docs/authentik.md` and `docs/forward-auth.md`.
+- **cluster0's authentik**: scaled to zero with no route (`replicas: 0` in git) and its database retained, as the rollback. After the soak (two days): back up the platform's database, set the cluster0 PVs to `Retain`, delete `clusters/cluster0/apps/authentik.ts` (`--cascade=false` where resources must survive) and the `k8s-authentik` leftovers, update `docs/authentik.md` again, and delete the platform Secret `authentik/push-cluster0-token` with cluster0.
+- **Pending secrets and tokens**: client-secret rotation (90 days) was exercised only for propagation, not for a real expiry. Federated pusher authentication for the Omni-built clusters is not built.
 - **cluster0's zot**: retire after a soak (the PVC `zot/zot-data` is 50Gi, `Delete` reclaim: set `Retain` first).
 - **cassiopeia** (`10.53.10.23`): serves Proxmox's own certificate; a one-time manual upload lets the deployer add it.
 

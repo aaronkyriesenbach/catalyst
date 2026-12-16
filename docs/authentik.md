@@ -4,17 +4,21 @@ Identity provider for the cluster. Apps use it through forward auth ([forward-au
 
 ## Layout
 
-| Path                                                    | Purpose                                                                          |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `clusters/cluster0/apps/authentik.ts`                   | Helm release, Postgres, secrets, route, `ReferenceGrant`, blueprint ConfigMap    |
-| `clusters/cluster0/apps/authentik/values.yaml`          | Chart values (env from secrets, 2 server replicas, PDB)                          |
-| `clusters/cluster0/apps/authentik/blueprint.ts`         | Generates the `catalyst-apps` blueprint and the per-app client-secret blueprints |
-| `clusters/cluster0/apps/authentik/users.config.ts`      | Users enforced from Git                                                          |
-| `clusters/cluster0/apps/authentik/recovery-flow.yaml`   | Password recovery flow, also used to email a user a set-password link            |
-| `clusters/cluster0/apps/authentik/enrollment-flow.yaml` | Invitation-only enrollment flow                                                  |
-| `packages/platform/auth.ts`                             | authentik URL, forward-auth Middleware, issuer helper                            |
+| Path                                                  | Purpose                                                                                                                   |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `packages/shared-apps/authentik.ts`                   | Helm release, Postgres, secrets, route, `ReferenceGrant`, blueprint ConfigMap, client-secret pushes; runs on the platform |
+| `packages/shared-apps/authentik/values.yaml`          | Chart values (env from secrets, server and worker replicas)                                                               |
+| `packages/shared-apps/authentik/blueprint.ts`         | Generates the `catalyst-apps` blueprint and the per-app client-secret blueprints                                          |
+| `packages/shared-apps/authentik/collect.ts`           | Collects a cluster's declared OIDC apps                                                                                   |
+| `packages/shared-apps/authentik/users.config.ts`      | Users enforced from Git                                                                                                   |
+| `packages/shared-apps/authentik/recovery-flow.yaml`   | Password recovery flow, also used to email a user a set-password link                                                     |
+| `packages/shared-apps/authentik/enrollment-flow.yaml` | Invitation-only enrollment flow                                                                                           |
+| `packages/shared-apps/oidc-secrets.ts`                | Receiver on a consumer cluster for the pushed client secrets                                                              |
+| `packages/platform/auth.ts`                           | authentik URL, forward-auth Middleware, issuer helper                                                                     |
 
-The hostname is `authentikHostOptions` in `packages/platform/auth.ts`: `auth.lab53.net`, externally accessible because public apps send their users to it, so the route gets the default WAF profile (its `crowdsec-appsec` Middleware is emitted by `clusters/cluster0/apps/authentik.ts`). Everything generated from it (provider URLs, the outpost host, each app's issuer) follows. Each hostname the server answers on yields its own issuer URL, so an app must use one consistently.
+authentik runs only on the platform cluster. cluster0 keeps a scaled-to-zero copy (`clusters/cluster0/apps/authentik.ts`, no route) until its soak ends; see [authentik-cutover-runbook.md](authentik-cutover-runbook.md) for how the move was done and rolled back.
+
+The hostname is `authentikHostOptions` in `packages/platform/auth.ts`: `auth.lab53.net`, externally accessible because public apps send their users to it, so the route gets the default WAF profile on a Traefik cluster (the platform has no WAF; Cloudflare is the edge). Everything generated from it (provider URLs, the outpost host, each app's issuer) follows. Each hostname the server answers on yields its own issuer URL, so an app must use one consistently.
 
 ## One-time setup
 
@@ -58,10 +62,10 @@ Apps that run their own OIDC flow use `withOidcClient({ redirectPaths })`. Forwa
 
 A `StaticApp` (such as kyoo) has no modifiers, so it calls `defineOidcClient(name, { redirectPaths })` from `packages/platform/modifiers.ts` instead, which `withOidcClient` itself uses. Put the returned `oidc` on the app and `credentialsSecret` in its `resources`. Only OIDC clients are supported there, since forward auth needs the route the app builder generates. The hostname for the redirect URLs comes from the StaticApp's `subDomain` and `externallyAccessible`, defaulting to `<name>.int.lab53.net`. Endpoint URLs that a Helm chart needs come from `oidcEndpointUrl` and `oidcDiscoveryUrl` in `packages/platform/auth.ts`, so a hostname change reaches them.
 
-1. `clusters/cluster0/apps/authentik.ts` generates the secret (48 characters) in the `authentik` namespace, in a Secret named `oidc-<app>` (key `client_secret`). Every 90 days (`DEFAULT_CLIENT_SECRET_ROTATION`) the generating ExternalSecret's `refreshInterval` fires and ESO generates a new value. The value is never written to AWS.
+1. `packages/shared-apps/authentik.ts` generates the secret (48 characters) on the platform, in the `authentik` namespace, in a Secret named `oidc-<app>` (key `client_secret`), for every OIDC client of the platform and of every cluster that receives pushed secrets. Every 90 days (`DEFAULT_CLIENT_SECRET_ROTATION`) the generating ExternalSecret's `refreshInterval` fires and ESO generates a new value. The value is never written to AWS.
 2. The same Secret holds a small blueprint (`client-secret.yaml`) that sets only the provider's `client_secret`. The chart mounts it through `blueprints.secrets`. Because the secret is part of the file, a rotation changes its hash and authentik re-applies it.
-3. In the app's namespace `withOidcClient` creates `<app>-oidc-credentials` with `client_id`, `client_secret` and `issuer_url`, copied from the authentik Secret through the `k8s-authentik` store. That store can read only the `oidc-<app>` Secrets, and only the namespaces of apps that declare an OIDC client may use it (`buildNamespaceSecretReader`, derived in `apps/authentik.ts`).
-4. The app-side ExternalSecret re-reads every minute, and Reloader restarts the app and the authentik worker when their secret changes.
+3. On the platform, `withOidcClient` creates `<app>-oidc-credentials` with `client_id`, `client_secret` and `issuer_url`, copied from the authentik Secret through the `k8s-authentik` store. For another cluster whose `cluster.ts` sets `oidcSecrets: pushed`, an ESO `PushSecret` (`push-<app>`) writes `client_secret` into `oidc-secrets/oidc-<app>` on that cluster through a `push-<cluster>` ClusterSecretStore (bearer token `push-<cluster>-token`, hand-made, from the consumer's `eso-pusher` ServiceAccount). The consumer's `<app>-oidc-credentials` is then built from its `k8s-oidc-secrets` store, which can read only those named Secrets and is usable only by the namespaces of apps that declare an OIDC client (`buildNamespaceSecretReader`, derived in `packages/shared-apps/oidc-secrets.ts`).
+4. The app-side ExternalSecret re-reads every minute, a rotated source reaches the consumer within seconds, and Reloader restarts the app and the authentik worker when their secret changes.
 
 authentik allows one secret per provider, so for a minute or two after a rotation the two sides can disagree and token exchanges (new logins and token refreshes) fail until both converge. Established sessions aren't affected. Rotation is interval-based, so its time of day is arbitrary. A rebuilt cluster generates new secrets, which converge the same way.
 

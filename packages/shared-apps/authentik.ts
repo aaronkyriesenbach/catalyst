@@ -40,6 +40,7 @@ import {
 } from "@catalyst/platform/status";
 import { mirrorRepository } from "@catalyst/versions/images";
 import { readFile, readYaml } from "@catalyst/core/files";
+import { isRecord } from "@catalyst/core/yaml";
 import { buildWafMiddleware, resolveWaf } from "@catalyst/platform/waf";
 import {
   buildAppsBlueprint,
@@ -176,6 +177,21 @@ function outpostWildcardRoutes(): HTTPRoute[] {
         },
       }),
   );
+}
+
+function withReplicas(
+  values: Record<string, unknown>,
+  replicas: number,
+): Record<string, unknown> {
+  const scaled = { ...values };
+
+  for (const component of ["server", "worker"]) {
+    const current = values[component];
+
+    scaled[component] = { ...(isRecord(current) ? current : {}), replicas };
+  }
+
+  return scaled;
 }
 
 export function authentik(): StaticApp {
@@ -341,7 +357,7 @@ export function authentik(): StaticApp {
             chart: "authentik",
             releaseName: name,
             values: {
-              ...baseValues,
+              ...(servedElsewhere ? withReplicas(baseValues, 0) : baseValues),
               blueprints: {
                 configMaps: [blueprintsConfigMap],
                 secrets: oauth2Apps.map((app) => oidcSecretName(app.name)),

@@ -2,6 +2,17 @@
 
 Moves authentik from cluster0 to the platform: its data, its route (`auth.lab53.net`), forward auth for cluster0's Traefik, and the OIDC client secrets. Every cluster0 login fails between steps 3 and 7. Target: under 20 minutes. Always pass `--context`: `platform` is the default context on this machine, cluster0 is `lab53`.
 
+## Executed on 2026-12-16
+
+Done by the runbook below with these differences and findings:
+
+- `origin/master` had moved (Renovate auto-merges): rebase and push each commit separately.
+- Argo's `catalyst` Application needed `argocd.argoproj.io/refresh=hard` before it created the `oidc-secrets` Application.
+- Freeze 03:33:39 to platform authentik Ready 03:36:25 (restore 62 s; Ready 75 s after scale-up). Flux and Argo applied the cutover commit about two minutes later; all seven pushes were `Synced` within a minute and the platform's worker finished re-applying the client-secret blueprints within about five.
+- After the merge one cluster0 Traefik pod answered `404` for the three forward-auth hosts (about half of all requests, none reaching authentik). `kubectl --context lab53 -n traefik delete pod <pod>` fixed it: restart both Traefik pods after the Middleware changes.
+- `kubectl scale` alone does not survive an Argo sync; `server.replicas` and `worker.replicas` are 0 in git for the cluster0 authentik app (`servedElsewhere`).
+- The old `lidarr`, `prowlarr`, `radarr`, `sonarr`, `sabnzbd`, `torrent`, `reader` and `rustnzb` proxy providers came across in the restore; the blueprint no longer manages them and the embedded outpost serves only calino, forscore and qbittorrent.
+
 ## What changes
 
 | Piece               | Before                                                        | After                                                                                                                                                                                                          |
