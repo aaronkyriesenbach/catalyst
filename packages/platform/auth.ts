@@ -28,6 +28,8 @@ export const REMOTE_OUTPOST_SERVICE_PORT = 443;
 
 const FORWARD_AUTH_ADDRESS = `http://${authentikServiceName}.${authentikNamespace}.svc.cluster.local${OUTPOST_PATH_PREFIX}auth/traefik`;
 
+const REMOTE_FORWARD_AUTH_ADDRESS = `${authentikUrl}${OUTPOST_PATH_PREFIX}auth/traefik`;
+
 const FORWARD_AUTH_RESPONSE_HEADERS = [
   "X-authentik-username",
   "X-authentik-groups",
@@ -50,12 +52,12 @@ export const FORWARD_AUTH_ALLOWED_RESPONSE_HEADERS = [
 
 export const FORWARD_AUTH_IDENTITY_HEADERS = FORWARD_AUTH_RESPONSE_HEADERS;
 
-export function buildForwardAuthMiddleware(): Middleware {
+export function buildForwardAuthMiddleware(remote: boolean): Middleware {
   return new Middleware({
     metadata: { name: FORWARD_AUTH_MIDDLEWARE_NAME },
     spec: {
       forwardAuth: {
-        address: FORWARD_AUTH_ADDRESS,
+        address: remote ? REMOTE_FORWARD_AUTH_ADDRESS : FORWARD_AUTH_ADDRESS,
         trustForwardHeader: true,
         maxResponseBodySize: 4194304,
         authResponseHeaders: FORWARD_AUTH_RESPONSE_HEADERS,

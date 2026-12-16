@@ -143,11 +143,17 @@ function buildTraefikRoute(
           ],
           filters: wafFilters.length > 0 ? wafFilters : undefined,
           backendRefs: [
-            {
-              name: authentikServiceName,
-              namespace: authentikNamespace,
-              port: authentikServicePort,
-            },
+            cluster.routing.kind === "traefik" &&
+            cluster.routing.forwardAuth !== undefined
+              ? {
+                  name: REMOTE_OUTPOST_SERVICE_NAME,
+                  port: REMOTE_OUTPOST_SERVICE_PORT,
+                }
+              : {
+                  name: authentikServiceName,
+                  namespace: authentikNamespace,
+                  port: authentikServicePort,
+                },
           ],
         },
       ]

@@ -3,7 +3,10 @@ import type { IPodSecurityContext } from "kubernetes-models/v1";
 import { buildForwardAuthMiddleware } from "@catalyst/platform/auth";
 import { buildWafMiddleware, resolveWaf } from "@catalyst/platform/waf";
 import { buildRoute } from "@catalyst/k8s/route";
-import { buildRemoteForwardAuthResources } from "@catalyst/k8s/forward-auth";
+import {
+  buildRemoteForwardAuthResources,
+  buildTraefikRemoteForwardAuthResources,
+} from "@catalyst/k8s/forward-auth";
 import { cluster } from "./cluster";
 import { buildDeployment, buildService } from "@catalyst/k8s/workload";
 import type { AppConfig, StaticApp, WorkloadApp } from "./types";
@@ -55,7 +58,17 @@ function renderWorkload(config: WorkloadApp): string[] {
     const { routing } = cluster;
 
     if (routing.kind === "traefik") {
-      resources.push(toYaml(buildForwardAuthMiddleware()));
+      const remote = routing.forwardAuth;
+
+      resources.push(toYaml(buildForwardAuthMiddleware(remote !== undefined)));
+
+      if (remote !== undefined) {
+        resources.push(
+          ...buildTraefikRemoteForwardAuthResources(remote).map((r) =>
+            toYaml(r),
+          ),
+        );
+      }
     } else if (routing.forwardAuth.kind === "remote") {
       resources.push(
         ...buildRemoteForwardAuthResources(routing.forwardAuth).map((r) =>

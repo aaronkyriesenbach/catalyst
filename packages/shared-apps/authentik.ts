@@ -180,6 +180,7 @@ function outpostWildcardRoutes(): HTTPRoute[] {
 
 export function authentik(): StaticApp {
   const smtpSecret = awsRemoteKey(name, "smtp-credentials");
+  const servedElsewhere = cluster.oidcSecrets?.kind === "pushed";
   const wafSetting = authentikHostOptions.externallyAccessible ? {} : undefined;
   const resolvedWaf = resolveWaf(
     name,
@@ -189,21 +190,23 @@ export function authentik(): StaticApp {
 
   const config: StaticApp = {
     kind: "static",
-    status: {
-      targets: [
-        httpTarget(
-          "Authentik",
-          StatusGroup.Platform,
-          serviceUrl(
-            authentikServiceName,
-            authentikNamespace,
-            authentikServicePort,
-            "/-/health/live/",
-          ),
-        ),
-        ...routeTargets("Authentik", "authentik", authentikHostOptions),
-      ],
-    },
+    status: servedElsewhere
+      ? { exempt: "auth.lab53.net is served by the platform's authentik" }
+      : {
+          targets: [
+            httpTarget(
+              "Authentik",
+              StatusGroup.Platform,
+              serviceUrl(
+                authentikServiceName,
+                authentikNamespace,
+                authentikServicePort,
+                "/-/health/live/",
+              ),
+            ),
+            ...routeTargets("Authentik", "authentik", authentikHostOptions),
+          ],
+        },
     name,
     namespace: authentikNamespace,
     derive: ({ catalog, cluster: target }) => {
@@ -319,12 +322,18 @@ export function authentik(): StaticApp {
           ...secrets,
           blueprints,
           ...referenceGrant,
-          ...(resolvedWaf ? [buildWafMiddleware(resolvedWaf)] : []),
-          buildRoute(name, authentikServicePort, {
-            ...authentikHostOptions,
-            serviceName: authentikServiceName,
-            waf: wafSetting,
-          }),
+          ...(resolvedWaf && !servedElsewhere
+            ? [buildWafMiddleware(resolvedWaf)]
+            : []),
+          ...(servedElsewhere
+            ? []
+            : [
+                buildRoute(name, authentikServicePort, {
+                  ...authentikHostOptions,
+                  serviceName: authentikServiceName,
+                  waf: wafSetting,
+                }),
+              ]),
           ...outpostWildcardRoutes(),
         ],
         helmReleases: [

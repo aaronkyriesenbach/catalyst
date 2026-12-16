@@ -153,8 +153,15 @@ export type ForwardAuthBackend =
       caBundleConfigMap: string;
     };
 
+export type TraefikForwardAuth = { kind: "remote"; address: string };
+
 export type Routing =
-  | { kind: "traefik"; internal: GatewayRef; external: GatewayRef }
+  | {
+      kind: "traefik";
+      internal: GatewayRef;
+      external: GatewayRef;
+      forwardAuth?: TraefikForwardAuth;
+    }
   | {
       kind: "cilium";
       internal: GatewayRef;
