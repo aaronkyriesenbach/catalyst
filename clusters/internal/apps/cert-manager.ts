@@ -5,14 +5,14 @@ import {
   webhookCallers,
   type NetworkSetting,
 } from "@catalyst/k8s/network-policy";
-import { acmeEgress } from "../network";
+import { acmeEgress, dnsChallengeEgress } from "../network";
 
 const network: NetworkSetting = {
   allow: [
     {
       name: "controller",
       pods: { "app.kubernetes.io/name": "cert-manager" },
-      egress: [apiServerEgress(), acmeEgress],
+      egress: [apiServerEgress(), acmeEgress, dnsChallengeEgress],
     },
     {
       name: "cainjector",

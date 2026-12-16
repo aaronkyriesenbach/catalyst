@@ -5,6 +5,7 @@ import {
   pods,
   podsAnywhere,
   tcp,
+  udp,
   type NetworkRule,
 } from "@catalyst/k8s/network-policy";
 import { VOLSYNC_MOVER_POD_LABELS } from "@catalyst/k8s/backup";
@@ -40,6 +41,11 @@ export const acmeEgress: NetworkRule = {
     "api.cloudflare.com",
   ]),
   ports: tcp(443),
+};
+
+export const dnsChallengeEgress: NetworkRule = {
+  peer: internet(),
+  ports: [...tcp(53), ...udp(53)],
 };
 
 export const cloudflareApiEgress: NetworkRule = {

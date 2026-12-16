@@ -12,6 +12,7 @@ export {
   acmeEgress,
   awsSecretsEgress,
   cloudflareApiEgress,
+  dnsChallengeEgress,
   externalDnsLabels,
   internetHttps,
   nasApiEgress,
