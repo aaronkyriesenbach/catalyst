@@ -108,7 +108,7 @@ export const images = {
   },
   dragonfly: {
     name: "docker.dragonflydb.io/dragonflydb/dragonfly",
-    tag: "v2.2.0",
+    tag: "v2.2.1",
     mirrored: true,
   },
   garage: {
