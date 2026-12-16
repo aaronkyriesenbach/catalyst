@@ -62,7 +62,7 @@ const tcpPorts = (
     port,
   }));
 
-const internetTcpPorts = [443, 587, 7844, 53] as const;
+const internetTcpPorts = [443, 587, 7844, 53, 4460] as const;
 const internetUdpPorts = [53, 123] as const;
 
 const udpPorts = (
