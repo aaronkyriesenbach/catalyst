@@ -22,7 +22,10 @@ export function oidcSecrets(): StaticApp {
 
       return {
         resources: [
-          ...buildPushReceiver(oidcSecretsNamespace),
+          ...buildPushReceiver(
+            oidcSecretsNamespace,
+            oauth2Apps.map((app) => oidcSecretName(app.name)),
+          ),
           ...buildNamespaceSecretReader({
             sourceNamespace: oidcSecretsNamespace,
             secretNames: oauth2Apps.map((app) => oidcSecretName(app.name)),

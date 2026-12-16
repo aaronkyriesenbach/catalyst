@@ -82,12 +82,23 @@ export function buildSecretPush(push: SecretPush): PushSecret {
           secretKey: key,
           remoteRef: { remoteKey: push.remoteSecret, property: key },
         },
+        metadata: {
+          apiVersion: "kubernetes.external-secrets.io/v1alpha1",
+          kind: "PushSecretMetadata",
+          spec: {
+            sourceMergePolicy: "Replace",
+            targetMergePolicy: "Replace",
+          },
+        },
       })),
     },
   });
 }
 
-export function buildPushReceiver(namespace: string): ResourceLike[] {
+export function buildPushReceiver(
+  namespace: string,
+  secretNames: readonly string[],
+): ResourceLike[] {
   const metadata = { name: PUSHER_NAME, namespace };
 
   return [
@@ -105,15 +116,13 @@ export function buildPushReceiver(namespace: string): ResourceLike[] {
         {
           apiGroups: [""],
           resources: ["secrets"],
-          verbs: [
-            "get",
-            "list",
-            "watch",
-            "create",
-            "update",
-            "patch",
-            "delete",
-          ],
+          verbs: ["create"],
+        },
+        {
+          apiGroups: [""],
+          resources: ["secrets"],
+          resourceNames: [...secretNames].sort(),
+          verbs: ["get", "update", "patch", "delete"],
         },
         {
           apiGroups: ["authorization.k8s.io"],

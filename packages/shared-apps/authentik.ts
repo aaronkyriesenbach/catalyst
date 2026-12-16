@@ -24,7 +24,6 @@ import {
   buildAwsExternalSecret,
   buildGeneratedSecret,
   ROTATING_CONSUMER_REFRESH_INTERVAL,
-  STATIC_CONSUMER_REFRESH_INTERVAL,
 } from "@catalyst/k8s/secrets";
 import { buildNamespaceSecretReader } from "@catalyst/k8s/cross-namespace";
 import {
@@ -121,10 +120,7 @@ function buildPushes(remote: PushedCluster): ResourceLike[] {
         sourceSecret: oidcSecretName(app.name),
         remoteSecret: oidcSecretName(app.name),
         keys: ["client_secret"],
-        refreshInterval:
-          app.oidc.kind === "oauth2" && app.oidc.rotate
-            ? ROTATING_CONSUMER_REFRESH_INTERVAL
-            : STATIC_CONSUMER_REFRESH_INTERVAL,
+        refreshInterval: ROTATING_CONSUMER_REFRESH_INTERVAL,
       }),
     ),
   ];
