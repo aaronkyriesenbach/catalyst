@@ -32,6 +32,10 @@ const base: WorkloadApp = {
   },
   webPort: 8080,
   externallyAccessible: true,
+  waf: {
+    exempt:
+      "CRS scores note content as XSS/RCE and bans the editing client's IP",
+  },
 };
 
 export default applyModifiers(
