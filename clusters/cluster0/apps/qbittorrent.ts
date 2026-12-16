@@ -5,14 +5,14 @@ import {
   withNasMounts,
 } from "@catalyst/platform/modifiers";
 import { readiness, startup, tcpCheck } from "@catalyst/k8s/probes";
-import { StatusGroup } from "@catalyst/platform/status";
 import type { WorkloadApp } from "@catalyst/core/types";
 import { image } from "@catalyst/versions/images";
 
 const base: WorkloadApp = {
   kind: "workload",
   name: "qbittorrent",
-  status: { group: StatusGroup.Media, title: "qBittorrent (etree)" },
+  replicas: 0,
+  status: { exempt: "Scaled to 0 replicas" },
   podSpec: {
     containers: [
       {

@@ -9,6 +9,8 @@ const openvpnSecretName = "openvpn-creds";
 const base: WorkloadApp = {
   kind: "workload",
   name: "transmission",
+  replicas: 0,
+  status: { exempt: "Scaled to 0 replicas" },
   podSpec: {
     containers: [
       {
