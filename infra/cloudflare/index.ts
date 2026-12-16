@@ -60,6 +60,7 @@ const externalDnsToken = dnsToken("cluster0-external-dns");
 const omniCertManagerToken = dnsToken("omni-cert-manager");
 const platformCertManagerToken = dnsToken("platform-cert-manager");
 const platformExternalDnsToken = dnsToken("platform-external-dns");
+const internalCertManagerToken = dnsToken("internal-cert-manager");
 
 export const certManagerApiToken = pulumi.secret(certManagerToken.value);
 export const externalDnsApiToken = pulumi.secret(externalDnsToken.value);
@@ -77,6 +78,9 @@ export const platformCertManagerApiToken = pulumi.secret(
 );
 export const platformExternalDnsApiToken = pulumi.secret(
   platformExternalDnsToken.value,
+);
+export const internalCertManagerApiToken = pulumi.secret(
+  internalCertManagerToken.value,
 );
 export const platformTunnelId = platformTunnel.tunnel.id;
 export const platformTunnelAccountTag = platformTunnel.tunnel.accountId;

@@ -73,6 +73,18 @@ const vlans = {
   40: {
     name: "internal-cluster",
     description: "Internal workload cluster provisioned by Omni.",
+    vip: {
+      10: {
+        name: "internal-api",
+        description: "Kubernetes API address, held by Talos's Layer-2 VIP.",
+      },
+    },
+    loadBalancer: {
+      50: {
+        name: "internal-gateway",
+        description: "Cilium Gateway for LAN and external-cluster traffic.",
+      },
+    },
   },
   50: {
     name: "external-cluster",
@@ -86,7 +98,7 @@ export const site = {
   irsa: {
     bucket: "lab53-oidc",
     region: "us-east-1",
-    clusters: ["platform"] as const,
+    clusters: ["platform", "internal"] as const,
   },
   timezone: "America/New_York",
   lanCidr: "192.168.0.0/16",
@@ -109,6 +121,11 @@ export const site = {
       internal: ipOf(vlans, platformVlan, "loadBalancer", 50),
       external: ipOf(vlans, platformVlan, "loadBalancer", 51),
     },
+  },
+  internal: {
+    vlan: internalClusterVlan,
+    apiVip: ipOf(vlans, internalClusterVlan, "vip", 10),
+    gateway: ipOf(vlans, internalClusterVlan, "loadBalancer", 50),
   },
   proxmox: {
     vlan: proxmoxVlan,

@@ -1,17 +1,14 @@
 import { Middleware } from "@kubernetes-models/traefik/traefik.io/v1alpha1/Middleware";
 import { cluster } from "@catalyst/core/cluster";
-import { appHostname, appUrl, type HostOptions } from "./hostnames";
+import { appUrl } from "./hostnames";
+import { authentikHostname, authentikHostOptions } from "./authentik-host";
+
+export { authentikHostname, authentikHostOptions };
 
 export const authentikNamespace = "authentik";
 export const authentikServiceName = "authentik-server";
 export const authentikServicePort = 80;
 
-export const authentikHostOptions: HostOptions = {
-  subDomain: "auth",
-  externallyAccessible: true,
-};
-
-export const authentikHostname = appHostname("authentik", authentikHostOptions);
 export const authentikUrl = appUrl("authentik", authentikHostOptions);
 
 export const DEFAULT_CLIENT_SECRET_ROTATION = "2160h";

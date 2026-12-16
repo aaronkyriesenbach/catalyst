@@ -10,9 +10,33 @@ import {
 
 export type TrustManagerOptions = {
   targetNamespaces: readonly string[];
+  publicRootsBundle?: string;
 };
 
 export function trustManager(options: TrustManagerOptions): StaticApp {
+  const namespaceSelector = {
+    matchExpressions: [
+      {
+        key: "kubernetes.io/metadata.name",
+        operator: "In",
+        values: [...options.targetNamespaces],
+      },
+    ],
+  };
+
+  const publicRootsBundle =
+    options.publicRootsBundle === undefined
+      ? []
+      : [
+          new Bundle({
+            metadata: { name: options.publicRootsBundle },
+            spec: {
+              sources: [{ useDefaultCAs: true }],
+              target: { configMap: { key: "ca.crt" }, namespaceSelector },
+            },
+          }),
+        ];
+
   const internalRootCaBundle = new Bundle({
     metadata: {
       name: "internal-root-ca-bundle",
@@ -30,15 +54,7 @@ export function trustManager(options: TrustManagerOptions): StaticApp {
         configMap: {
           key: "ca.crt",
         },
-        namespaceSelector: {
-          matchExpressions: [
-            {
-              key: "kubernetes.io/metadata.name",
-              operator: "In",
-              values: [...options.targetNamespaces],
-            },
-          ],
-        },
+        namespaceSelector,
       },
     },
   });
@@ -59,7 +75,7 @@ export function trustManager(options: TrustManagerOptions): StaticApp {
     },
     namespace: certManagerNamespace,
     project: Project.SYSTEM,
-    resources: [internalRootCaBundle],
+    resources: [internalRootCaBundle, ...publicRootsBundle],
     helmReleases: [
       {
         chart: "trustManager",

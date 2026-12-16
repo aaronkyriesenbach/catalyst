@@ -192,7 +192,7 @@ export type Cluster = {
     serviceCidr: string;
     vips: { api: string; gateway: string };
   };
-  edge: { cloudflareTunnelId: string };
+  edge?: { cloudflareTunnelId: string };
   gitops: {
     projects: Record<Project, ProjectSpec>;
     unmanagedNamespaces: readonly string[];

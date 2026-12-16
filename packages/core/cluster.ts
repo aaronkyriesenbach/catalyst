@@ -24,6 +24,16 @@ function resolve(): Cluster {
   return active;
 }
 
+export function cloudflareTunnelId(): string {
+  const id = resolve().edge?.cloudflareTunnelId;
+
+  if (id === undefined) {
+    throw new Error(`Cluster ${resolve().name} has no Cloudflare tunnel`);
+  }
+
+  return id;
+}
+
 export const cluster: Cluster = new Proxy({} as Cluster, {
   get: (_target, property) => resolve()[property as keyof Cluster],
   has: (_target, property) => Reflect.has(resolve(), property),

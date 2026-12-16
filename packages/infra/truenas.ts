@@ -11,6 +11,12 @@ export function platformCsiTruenasApiKey(
   return truenasApiKey(stackName, "platformCsiApiKeyValue");
 }
 
+export function internalCsiTruenasApiKey(
+  stackName: string,
+): pulumi.Output<string> {
+  return truenasApiKey(stackName, "internalCsiApiKeyValue");
+}
+
 function truenasApiKey(
   stackName: string,
   outputName: string,

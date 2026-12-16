@@ -14,7 +14,10 @@ const omniApi = ipOf(vlans, omniVlan, "vip", 10);
 const platformVlan = 30;
 const platformZone = vlans[platformVlan].name;
 const platformGatewayInternal = ipOf(vlans, platformVlan, "loadBalancer", 50);
-const workloadZones = [vlans[40].name, vlans[50].name];
+const internalClusterVlan = site.internal.vlan;
+const internalClusterZone = vlans[internalClusterVlan].name;
+const externalClusterZone = vlans[50].name;
+const workloadZones = [internalClusterZone, externalClusterZone];
 
 type LabZone = (typeof vlans)[keyof typeof vlans]["name"];
 
@@ -176,6 +179,47 @@ export const policyRules: readonly PolicyRule[] = [
       toIps: [site.cluster0ApiVip],
     },
     "platform-to-cluster0-api",
+  ),
+  ...tcpPorts(
+    [6443],
+    {
+      from: platformZone,
+      to: internalClusterZone,
+      toIps: [site.internal.apiVip],
+    },
+    "platform-to-internal-api",
+  ),
+  ...tcpPorts(
+    [443],
+    {
+      from: platformZone,
+      to: internalClusterZone,
+      toIps: [site.internal.gateway],
+    },
+    "platform-to-internal-gateway",
+  ),
+  ...tcpPorts(
+    [443, 3260, 2049, 111],
+    { from: internalClusterZone, to: "internal", toIps: [site.nas.ip] },
+    "internal-cluster-to-nas",
+  ),
+  ...tcpPorts(
+    [80, 443],
+    {
+      from: "internal",
+      to: internalClusterZone,
+      toIps: [site.internal.gateway],
+    },
+    "lan-to-internal-gateway",
+  ),
+  ...tcpPorts(
+    [443],
+    {
+      from: externalClusterZone,
+      to: internalClusterZone,
+      toIps: [site.internal.gateway],
+    },
+    "external-cluster-to-internal-gateway",
   ),
   ...tcpPorts(
     [8006],

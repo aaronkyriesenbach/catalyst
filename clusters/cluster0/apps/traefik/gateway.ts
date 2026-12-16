@@ -1,7 +1,9 @@
 import { Gateway } from "@kubernetes-models/gateway-api/gateway.networking.k8s.io/v1";
 import { cluster } from "@catalyst/core/cluster";
 
-const tunnelTarget = `${cluster.edge.cloudflareTunnelId}.cfargotunnel.com`;
+import { cloudflareTunnelId } from "@catalyst/core/cluster";
+
+const tunnelTarget = `${cloudflareTunnelId()}.cfargotunnel.com`;
 
 export const internalGateway = new Gateway({
   metadata: {

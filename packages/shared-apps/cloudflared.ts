@@ -1,5 +1,5 @@
 import { stringify } from "yaml";
-import { cluster } from "@catalyst/core/cluster";
+import { cloudflareTunnelId } from "@catalyst/core/cluster";
 import { Project } from "@catalyst/core/constants";
 import { httpCheck, readiness } from "@catalyst/k8s/probes";
 import type { StaticApp } from "@catalyst/core/types";
@@ -16,7 +16,7 @@ export function cloudflared(options: {
   protocol?: "http2" | "quic";
 }): StaticApp {
   const tunnelConfig = {
-    tunnel: cluster.edge.cloudflareTunnelId,
+    tunnel: cloudflareTunnelId(),
     "credentials-file": "/etc/cloudflared/credentials/credentials.json",
     ...(options.protocol !== undefined && { protocol: options.protocol }),
     metrics: `0.0.0.0:${metricsPort}`,

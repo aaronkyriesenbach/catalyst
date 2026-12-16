@@ -45,6 +45,16 @@ export function cloudflareOutputs(
   };
 }
 
+export function internalCertManagerApiToken(
+  stackName: string,
+): pulumi.Output<string> {
+  const stack = new pulumi.StackReference(stackName);
+
+  return pulumi.secret(
+    stringOutput(stack, stackName, "internalCertManagerApiToken"),
+  );
+}
+
 export function omniCertManagerApiToken(
   stackName: string,
 ): pulumi.Output<string> {

@@ -21,9 +21,10 @@ const externalRelease = "external-dns-ext";
 const unifiSecretName = "external-dns-unifi-secret";
 
 export type ExternalDnsOptions = {
-  ownerIds: { internal: string; external: string };
+  ownerIds: { internal: string; external?: string };
   managedUnifiSecret?: boolean;
   skipWildcardHosts?: boolean;
+  mirrorImages?: boolean;
 };
 
 const escapeRegex = (text: string): string => text.replaceAll(".", "\\.");
@@ -76,12 +77,16 @@ export async function externalDns(
     options.ownerIds.internal,
     internal,
   );
-  const externalValues = await instanceValues(
-    "external-values.yaml",
-    options.ownerIds.external,
-    external,
-    `int.${site.domain}`,
-  );
+  const externalOwnerId = options.ownerIds.external;
+  const externalValues =
+    externalOwnerId === undefined
+      ? undefined
+      : await instanceValues(
+          "external-values.yaml",
+          externalOwnerId,
+          external,
+          `int.${site.domain}`,
+        );
 
   const cloudflareTokenSecret = buildAwsExternalSecret("cloudflare-api-token", [
     {
@@ -104,19 +109,33 @@ export async function externalDns(
       chart: "externalDns",
       releaseName: internalRelease,
       values: internalValues,
+      ...(options.mirrorImages === true && {
+        parameters: {
+          "image.repository": mirrorRepository(
+            "registry.k8s.io/external-dns/external-dns",
+          ),
+          "provider.webhook.image.repository": mirrorRepository(
+            "ghcr.io/home-operations/external-dns-unifi-webhook",
+          ),
+        },
+      }),
     },
-    {
-      chart: "externalDns",
-      releaseName: externalRelease,
-      skipCrds: true,
-      parameters: {
-        "extraArgs.zone-id-filter": site.cloudflareZoneId,
-        "image.repository": mirrorRepository(
-          "registry.k8s.io/external-dns/external-dns",
-        ),
-      },
-      values: externalValues,
-    },
+    ...(externalValues === undefined
+      ? []
+      : [
+          {
+            chart: "externalDns" as const,
+            releaseName: externalRelease,
+            skipCrds: true,
+            parameters: {
+              "extraArgs.zone-id-filter": site.cloudflareZoneId,
+              "image.repository": mirrorRepository(
+                "registry.k8s.io/external-dns/external-dns",
+              ),
+            },
+            values: externalValues,
+          },
+        ]),
   ];
 
   return {
@@ -130,11 +149,15 @@ export async function externalDns(
           StatusGroup.Platform,
           serviceUrl(internalRelease, name, healthPort, "/healthz"),
         ),
-        httpTarget(
-          "External DNS (public)",
-          StatusGroup.Platform,
-          serviceUrl(externalRelease, name, healthPort, "/healthz"),
-        ),
+        ...(externalValues === undefined
+          ? []
+          : [
+              httpTarget(
+                "External DNS (public)",
+                StatusGroup.Platform,
+                serviceUrl(externalRelease, name, healthPort, "/healthz"),
+              ),
+            ]),
         dnsTarget(
           "Public DNS",
           "1.1.1.1",
@@ -144,7 +167,7 @@ export async function externalDns(
       ],
     },
     resources: [
-      cloudflareTokenSecret,
+      ...(externalValues === undefined ? [] : [cloudflareTokenSecret]),
       ...(options.managedUnifiSecret === true ? [unifiSecret] : []),
     ],
     helmReleases,

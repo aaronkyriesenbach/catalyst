@@ -15,9 +15,13 @@ export function configKey({ namespace, name }: SecretId): string {
 
 export function ownedSecretWriter(
   clusterName: string,
+  resourcePrefix?: string,
 ): (id: SecretId, value: pulumi.Input<string>) => void {
   return (id, value) => {
-    const resourceName = configKey(id);
+    const resourceName =
+      resourcePrefix === undefined
+        ? configKey(id)
+        : `${resourcePrefix}-${configKey(id)}`;
 
     const secret = new aws.secretsmanager.Secret(
       resourceName,

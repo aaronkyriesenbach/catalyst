@@ -81,23 +81,46 @@ function pushedClusters(catalog: Catalog, target: string): PushedCluster[] {
     .sort((a, b) => a.cluster.name.localeCompare(b.cluster.name));
 }
 
-function uniqueByName(apps: readonly DeclaredApp[]): DeclaredApp[] {
-  const seen = new Set<string>();
+function mergeByName(apps: readonly DeclaredApp[]): DeclaredApp[] {
+  const merged = new Map<string, DeclaredApp>();
 
   for (const app of apps) {
-    if (seen.has(app.name)) {
-      throw new Error(
-        `OIDC app '${app.name}' is declared on more than one cluster; authentik names must be unique`,
-      );
+    const existing = merged.get(app.name);
+
+    if (existing === undefined) {
+      merged.set(app.name, app);
+      continue;
     }
 
-    seen.add(app.name);
+    if (
+      existing.url !== app.url ||
+      JSON.stringify(existing.oidc) !== JSON.stringify(app.oidc)
+    ) {
+      throw new Error(
+        `OIDC app '${app.name}' is declared on more than one cluster with different settings`,
+      );
+    }
   }
 
-  return [...apps].sort((a, b) => a.name.localeCompare(b.name));
+  return [...merged.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function buildPushes(remote: PushedCluster): ResourceLike[] {
+function sharedAppNames(remotes: readonly PushedCluster[]): Set<string> {
+  const counts = new Map<string, number>();
+
+  for (const app of remotes.flatMap((remote) => remote.apps)) {
+    counts.set(app.name, (counts.get(app.name) ?? 0) + 1);
+  }
+
+  return new Set(
+    [...counts].filter(([, count]) => count > 1).map(([appName]) => appName),
+  );
+}
+
+function buildPushes(
+  remote: PushedCluster,
+  shared: ReadonlySet<string>,
+): ResourceLike[] {
   const oauth2Apps = remote.apps.filter((app) => app.oidc.kind === "oauth2");
 
   if (oauth2Apps.length === 0) {
@@ -115,7 +138,9 @@ function buildPushes(remote: PushedCluster): ResourceLike[] {
     }),
     ...oauth2Apps.map((app) =>
       buildSecretPush({
-        name: `push-${app.name}`,
+        name: shared.has(app.name)
+          ? `push-${remote.cluster.name}-${app.name}`
+          : `push-${app.name}`,
         namespace: authentikNamespace,
         cluster: remote.cluster.name,
         sourceSecret: oidcSecretName(app.name),
@@ -228,7 +253,7 @@ export function authentik(): StaticApp {
     derive: ({ catalog, cluster: target }) => {
       const localApps = collectOidcApps(catalog.onCluster(target.name));
       const remotes = pushedClusters(catalog, target.name);
-      const oidcApps = uniqueByName([
+      const oidcApps = mergeByName([
         ...localApps,
         ...remotes.flatMap((remote) => remote.apps),
       ]);
@@ -248,7 +273,8 @@ export function authentik(): StaticApp {
         ...new Set(localOauth2Apps.map((app) => app.namespace)),
       ].sort();
 
-      const pushes = remotes.flatMap(buildPushes);
+      const shared = sharedAppNames(remotes);
+      const pushes = remotes.flatMap((remote) => buildPushes(remote, shared));
 
       const secrets: ResourceLike[] = [
         buildAwsExternalSecret(`${name}-secret-key`, [
