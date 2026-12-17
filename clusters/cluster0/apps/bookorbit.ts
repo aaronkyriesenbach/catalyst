@@ -89,31 +89,36 @@ const base: WorkloadApp = {
   ],
 };
 
-export default applyModifiers(
-  base,
-  withIscsiVolumes({
-    main: [
-      {
-        name: "data",
-        mountPath: "/data",
-        storageRequest: "10Gi",
-        backup: true,
-      },
-    ],
-  }),
-  withNasMounts({
-    main: [
-      { mountPath: "/books", subPath: "media/bookorbit" },
-      { mountPath: "/downloads/usenet", subPath: "media/downloads/usenet" },
-    ],
-  }),
-  withPostgres(18, {
-    image: image("bookorbitPostgres"),
-    backup: true,
-  }),
-  withOidcClient({
-    redirectPaths: ["/oauth2-callback"],
-    nativeRedirectUris: ["bookorbit://oauth2-callback"],
-    rotate: false,
-  }),
-);
+export default {
+  ...applyModifiers(
+    base,
+    withIscsiVolumes({
+      main: [
+        {
+          name: "data",
+          mountPath: "/data",
+          storageRequest: "10Gi",
+          backup: true,
+        },
+      ],
+    }),
+    withNasMounts({
+      main: [
+        { mountPath: "/books", subPath: "media/bookorbit" },
+        { mountPath: "/downloads/usenet", subPath: "media/downloads/usenet" },
+      ],
+    }),
+    withPostgres(18, {
+      image: image("bookorbitPostgres"),
+      backup: true,
+    }),
+    withOidcClient({
+      redirectPaths: ["/oauth2-callback"],
+      nativeRedirectUris: ["bookorbit://oauth2-callback"],
+      rotate: false,
+    }),
+  ),
+  replicas: 0,
+  webPort: undefined,
+  status: { exempt: "Moved to the external cluster" },
+};
