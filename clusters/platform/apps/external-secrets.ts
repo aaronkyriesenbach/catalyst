@@ -9,6 +9,7 @@ import {
 import {
   awsSecretsEgress,
   cluster0ApiEgress,
+  externalApiEgress,
   gatusPods,
   internalApiEgress,
 } from "../network";
@@ -26,6 +27,7 @@ const network: NetworkSetting = {
         awsSecretsEgress,
         cluster0ApiEgress,
         internalApiEgress,
+        externalApiEgress,
       ],
     },
     {
