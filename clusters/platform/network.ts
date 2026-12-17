@@ -82,6 +82,11 @@ export const cluster0ApiEgress: NetworkRule = {
   ports: tcp(6443),
 };
 
+export const internalApiEgress: NetworkRule = {
+  peer: cidrs(`${site.internal.apiVip}/32`),
+  ports: tcp(6443),
+};
+
 export const anyExternalChecks: NetworkRule = {
   peer: anyExternal(),
 };

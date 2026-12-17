@@ -5,6 +5,10 @@ import {
   tcp,
   type NetworkRule,
 } from "@catalyst/k8s/network-policy";
+import {
+  resticEgress,
+  volsyncMoverLabels,
+} from "@catalyst/platform/network-peers";
 import { site } from "@catalyst/site";
 
 export {
@@ -14,10 +18,8 @@ export {
   externalDnsLabels,
   internetHttps,
   nasApiEgress,
-  resticEgress,
   resticServerPods,
   unifiApiEgress,
-  volsyncMoverAllow,
   volsyncMoverLabels,
   volsyncMoverPods,
 } from "@catalyst/platform/network-peers";
@@ -35,3 +37,14 @@ export const nntpsEgress: NetworkRule = {
 export const rustnzbPods = pods("rustnzb", { app: "rustnzb" });
 
 export const holyarrsPods = pods("holyarrs", { app: "holyarrs" });
+
+export const migrationEgress: NetworkRule = {
+  peer: pods("restic-migration", { app: "restic-migration" }),
+  ports: tcp(8000),
+};
+
+export const volsyncMoverAllow = {
+  name: "volsync-mover",
+  pods: volsyncMoverLabels,
+  egress: [resticEgress, migrationEgress],
+} as const;

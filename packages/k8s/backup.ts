@@ -57,16 +57,24 @@ export type BackupOptions = {
   };
 };
 
-function buildResticConfigSecret(
+export function buildResticConfigSecret(
   namespace: string,
   pvcName: string,
+  options?: {
+    secretName?: string;
+    serverUrl?: string;
+    explicitNamespace?: boolean;
+  },
 ): ResourceLike[] {
-  const secretName = `${pvcName}-restic-config`;
-  const repoUrl = `${RESTIC_SERVER_URL}/${namespace}/${pvcName}`;
+  const secretName = options?.secretName ?? `${pvcName}-restic-config`;
+  const repoUrl = `${options?.serverUrl ?? RESTIC_SERVER_URL}/${namespace}/${pvcName}`;
 
   return [
     new ExternalSecret({
-      metadata: { name: secretName },
+      metadata: {
+        name: secretName,
+        ...(options?.explicitNamespace === true && { namespace }),
+      },
       spec: {
         refreshInterval: "1h",
         secretStoreRef: AWS_STORE,
