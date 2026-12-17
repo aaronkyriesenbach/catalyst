@@ -26,10 +26,13 @@ const base: WorkloadApp = {
   externallyAccessible: true,
 };
 
-export default applyModifiers(
-  base,
-  withNasMounts({
-    main: [{ mountPath: "/data", subPath: "forscore" }],
-  }),
-  withForwardAuth(),
-);
+export default {
+  ...applyModifiers(
+    base,
+    withNasMounts({
+      main: [{ mountPath: "/data", subPath: "forscore" }],
+    }),
+    withForwardAuth(),
+  ),
+  webPort: undefined,
+};

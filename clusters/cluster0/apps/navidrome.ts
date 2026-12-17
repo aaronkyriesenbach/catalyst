@@ -38,12 +38,15 @@ const base: WorkloadApp = {
   webPort: 4533,
 };
 
-export default applyModifiers(
-  base,
-  withIscsiVolumes({
-    main: [{ name: "data", mountPath: "/data", storageRequest: "10Gi" }],
-  }),
-  withNasMounts({
-    main: [{ mountPath: "/music", subPath: "media/music" }],
-  }),
-);
+export default {
+  ...applyModifiers(
+    base,
+    withIscsiVolumes({
+      main: [{ name: "data", mountPath: "/data", storageRequest: "10Gi" }],
+    }),
+    withNasMounts({
+      main: [{ mountPath: "/music", subPath: "media/music" }],
+    }),
+  ),
+  webPort: undefined,
+};
