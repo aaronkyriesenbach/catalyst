@@ -92,17 +92,22 @@ const base: WorkloadApp = {
   ],
 };
 
-export default applyModifiers(
-  base,
-  withIscsiVolumes({
-    main: [
-      {
-        name: "data",
-        mountPath: "/data/data",
-        storageRequest: "20Gi",
-      },
-    ],
-  }),
-  withPostgres(16, { backup: true }),
-  withOidcClient({ redirectPaths: ["/api/v1/auth/callback/oidc"] }),
-);
+export default {
+  ...applyModifiers(
+    base,
+    withIscsiVolumes({
+      main: [
+        {
+          name: "data",
+          mountPath: "/data/data",
+          storageRequest: "20Gi",
+        },
+      ],
+    }),
+    withPostgres(16, { backup: true }),
+    withOidcClient({ redirectPaths: ["/api/v1/auth/callback/oidc"] }),
+  ),
+  replicas: 0,
+  webPort: undefined,
+  status: { exempt: "Moved to the external cluster" },
+};
