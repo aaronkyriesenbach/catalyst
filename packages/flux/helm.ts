@@ -174,10 +174,12 @@ function releaseSpec(
     install: {
       createNamespace: true,
       crds: release.skipCrds ? "Skip" : "Create",
+      ...(release.disableSchemaValidation && { disableSchemaValidation: true }),
       remediation: { retries: 3 },
     },
     upgrade: {
       crds: release.skipCrds ? "Skip" : "CreateReplace",
+      ...(release.disableSchemaValidation && { disableSchemaValidation: true }),
       remediation: { retries: 3 },
     },
     ...(Object.keys(values).length > 0 && { values }),

@@ -173,6 +173,7 @@ const config: StaticApp = {
     {
       chart: "immich",
       releaseName: "immich",
+      disableSchemaValidation: true,
       values: await readYaml("./immich/values.yaml", import.meta.url),
       parameters: {
         "server.controllers.main.replicas": "0",

@@ -31,6 +31,7 @@ export type HelmRelease = {
   parameters?: Record<string, string>;
   /** Set on all but one release when several releases of a chart share a namespace, so a `crds/` directory is not rendered twice. */
   skipCrds?: boolean;
+  disableSchemaValidation?: boolean;
   postRenderers?: NonNullable<IHelmRelease["spec"]>["postRenderers"];
 };
 
