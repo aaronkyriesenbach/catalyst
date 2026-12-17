@@ -85,11 +85,16 @@ const base: WorkloadApp = {
   ]),
 };
 
-export default applyModifiers(
-  base,
-  withNasMounts({
-    main: [{ mountPath: "/data", subPath: "cluster/shakedown" }],
-  }),
-  withPostgres(16, { backup: true }),
-  withOidcClient({ redirectPaths: ["/api/auth/callback"] }),
-);
+export default {
+  ...applyModifiers(
+    base,
+    withNasMounts({
+      main: [{ mountPath: "/data", subPath: "cluster/shakedown" }],
+    }),
+    withPostgres(16, { backup: true }),
+    withOidcClient({ redirectPaths: ["/api/auth/callback"] }),
+  ),
+  replicas: 0,
+  webPort: undefined,
+  status: { exempt: "Moved to the external cluster" },
+};
