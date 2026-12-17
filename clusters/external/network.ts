@@ -22,14 +22,24 @@ export {
   resticEgress,
   resticServerPods,
   unifiApiEgress,
-  volsyncMoverAllow,
   volsyncMoverLabels,
   volsyncMoverPods,
 } from "@catalyst/platform/network-peers";
 import {
   cloudflareApiEgress,
-  volsyncMoverAllow,
+  resticEgress,
+  volsyncMoverLabels,
 } from "@catalyst/platform/network-peers";
+
+const resticMigrationPods = pods("restic-migration", {
+  app: "restic-migration",
+});
+
+export const volsyncMoverAllow = {
+  name: "volsync-mover",
+  pods: volsyncMoverLabels,
+  egress: [resticEgress, { peer: resticMigrationPods, ports: tcp(8000) }],
+} as const;
 
 export const platformGatewayEgress: NetworkRule = {
   peer: cidrs(`${site.platform.gateways.internal}/32`),

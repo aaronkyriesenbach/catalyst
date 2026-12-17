@@ -86,6 +86,11 @@ export const images = {
     tag: "3.9.3",
     mirrored: true,
   },
+  whoami: {
+    name: "docker.io/traefik/whoami",
+    tag: "v1.11.0",
+    mirrored: true,
+  },
   bun: {
     name: "docker.io/oven/bun",
     tag: "1.4.5",

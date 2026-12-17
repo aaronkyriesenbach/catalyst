@@ -20,7 +20,7 @@ const network: NetworkSetting = {
 
 export default {
   ...trustManager({
-    targetNamespaces: ["forscore"],
+    targetNamespaces: ["forscore", "edgetest"],
     publicRootsBundle: publicRootsConfigMap,
   }),
   network,
