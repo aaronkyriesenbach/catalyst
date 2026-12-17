@@ -25,6 +25,7 @@ export const suppliedSecrets: readonly SecretId[] = [
   { namespace: "bookorbit", name: "nzbgeek-credentials" },
   { namespace: "bookorbit", name: "nzblife-credentials" },
   { namespace: "external-dns", name: "unifi-api-key" },
+  { namespace: "immich", name: "immich-db" },
   { namespace: "jellyfin", name: "jellarr-credentials" },
 ];
 

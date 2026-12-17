@@ -16,12 +16,30 @@ import {
   StatusGroup,
 } from "@catalyst/platform/status";
 import { gateway, tcp } from "@catalyst/k8s/network-policy";
+import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
 import {
   cloudflaredPods,
   internetHttps,
   platformDependencies,
   publicAppNetwork,
 } from "../network";
+
+const dbKeys = [
+  "DB_DATABASE_NAME",
+  "DB_HOSTNAME",
+  "DB_PASSWORD",
+  "DB_PORT",
+  "DB_USERNAME",
+] as const;
+
+const dbSecret = buildAwsExternalSecret(
+  "immich-db",
+  dbKeys.map((key) => ({
+    remoteKey: awsRemoteKey("immich", "immich-db"),
+    property: key,
+    secretKey: key,
+  })),
+);
 
 const { pv: libraryPv, pvc: libraryPvc } = buildNasPersistentVolumePair({
   name: "immich-library",
@@ -164,6 +182,7 @@ const config: StaticApp = {
   resources: [
     libraryPv,
     libraryPvc,
+    dbSecret,
     postgresStatefulSet,
     postgresHeadlessService,
     route,
