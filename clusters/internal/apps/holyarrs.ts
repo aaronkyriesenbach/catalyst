@@ -90,6 +90,7 @@ const extraResources = [
 const base: WorkloadApp = {
   kind: "workload",
   name,
+  replicas: 0,
   subDomain,
   podSpec: {
     enableServiceLinks: false,

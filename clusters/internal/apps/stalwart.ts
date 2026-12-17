@@ -37,6 +37,7 @@ const dataStore = buildFileConfigMap(configMapName, {
 const base: WorkloadApp = {
   kind: "workload",
   name: stalwartName,
+  replicas: 0,
   podSpec: {
     securityContext: {
       runAsNonRoot: true,

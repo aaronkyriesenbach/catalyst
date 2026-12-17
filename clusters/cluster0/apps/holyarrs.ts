@@ -152,20 +152,25 @@ const base: WorkloadApp = {
   extraResources,
 };
 
-export default applyModifiers(
-  base,
-  withIscsiVolumes({
-    main: [
-      {
-        name: "config",
-        mountPath: "/config",
-        storageRequest: "20Gi",
-        backup: true,
-      },
-    ],
-  }),
-  withNasMounts({
-    main: [{ mountPath: mediaMountPath, subPath: "media" }],
-  }),
-  withOidcClient({ redirectPaths: ["/api/v1/auth/oidc/callback"] }),
-);
+export default {
+  ...applyModifiers(
+    base,
+    withIscsiVolumes({
+      main: [
+        {
+          name: "config",
+          mountPath: "/config",
+          storageRequest: "20Gi",
+          backup: true,
+        },
+      ],
+    }),
+    withNasMounts({
+      main: [{ mountPath: mediaMountPath, subPath: "media" }],
+    }),
+    withOidcClient({ redirectPaths: ["/api/v1/auth/oidc/callback"] }),
+  ),
+  replicas: 0,
+  webPort: undefined,
+  status: { exempt: "Moved to the internal cluster" },
+};

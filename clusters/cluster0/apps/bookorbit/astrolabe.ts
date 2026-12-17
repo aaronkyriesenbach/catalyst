@@ -2,7 +2,6 @@ import type { IContainer, IVolume } from "kubernetes-models/v1";
 import type { ResourceLike } from "@catalyst/core/types";
 import { readFile } from "@catalyst/core/files";
 import { oidcCredentialsSecretName } from "@catalyst/platform/auth";
-import { buildNamespaceExternalSecret } from "@catalyst/k8s/cross-namespace";
 import {
   awsRemoteKey,
   buildAwsExternalSecret,
@@ -11,7 +10,6 @@ import {
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { image } from "@catalyst/versions/images";
 import { restrictedContainer } from "@catalyst/k8s/security";
-import { rustnzbApiKeySecret, rustnzbNamespace } from "../rustnzb/common";
 
 const appName = "bookorbit";
 const name = `${appName}-astrolabe`;
@@ -66,11 +64,13 @@ export const astrolabeResources: ResourceLike[] = [
   ...buildGeneratedSecret(adminSecretName, [
     { key: "password", length: 32, alphanumeric: true },
   ]),
-  buildNamespaceExternalSecret(
-    rustnzbSecretName,
-    { namespace: rustnzbNamespace, secretName: rustnzbApiKeySecret.name },
-    [{ property: rustnzbApiKeySecret.key, secretKey: "api-key" }],
-  ),
+  buildAwsExternalSecret(rustnzbSecretName, [
+    {
+      remoteKey: awsRemoteKey(appName, "rustnzb-api-key"),
+      property: "api-key",
+      secretKey: "api-key",
+    },
+  ]),
   ...indexers.map(({ secret }) =>
     buildAwsExternalSecret(secret, [
       {

@@ -64,6 +64,7 @@ const cronJob = new CronJob({
   metadata: { name },
   spec: {
     schedule: "*/10 * * * *",
+    suspend: true,
     concurrencyPolicy: "Forbid",
     successfulJobsHistoryLimit: 1,
     failedJobsHistoryLimit: 3,

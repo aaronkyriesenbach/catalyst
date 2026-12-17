@@ -210,9 +210,14 @@ const base: WorkloadApp = {
   ],
 };
 
-export default applyModifiers(
-  base,
-  withIscsiVolumes({
-    main: [{ name: "state", mountPath: stateDir, storageRequest: "5Gi" }],
-  }),
-);
+export default {
+  ...applyModifiers(
+    base,
+    withIscsiVolumes({
+      main: [{ name: "state", mountPath: stateDir, storageRequest: "5Gi" }],
+    }),
+  ),
+  replicas: 0,
+  webPort: undefined,
+  status: { exempt: "Moved to the internal cluster" },
+};

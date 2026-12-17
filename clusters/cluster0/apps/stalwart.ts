@@ -113,18 +113,23 @@ const base: WorkloadApp = {
   },
 };
 
-export default applyModifiers(
-  base,
-  withIscsiVolumes({
-    main: [
-      {
-        name: "data",
-        mountPath: "/var/lib/stalwart",
-        storageRequest: "5Gi",
-        backup: true,
-        backupOwner: STALWART_UID,
-      },
-    ],
-  }),
-  withOidcPublicClient({ redirectPaths: webUiRedirectPaths }),
-);
+export default {
+  ...applyModifiers(
+    base,
+    withIscsiVolumes({
+      main: [
+        {
+          name: "data",
+          mountPath: "/var/lib/stalwart",
+          storageRequest: "5Gi",
+          backup: true,
+          backupOwner: STALWART_UID,
+        },
+      ],
+    }),
+    withOidcPublicClient({ redirectPaths: webUiRedirectPaths }),
+  ),
+  replicas: 0,
+  webPort: undefined,
+  status: { exempt: "Moved to the internal cluster" },
+};
