@@ -34,7 +34,7 @@ Copying supplied values between stacks without printing them: `(cd <source stack
 Repositories are `rest:http://restic-server.restic-server:8000/<namespace>/<pvc>` (this cluster) and `backups/volsync/<namespace>/<pvc>` on the NAS (cluster0's).
 
 1. Scale the app to 0 and wipe the volume (a pod that mounts the PVC and runs `find /d -mindepth 1 -delete` as the app's uid).
-2. If the repository is another cluster's, deploy `apps/restic-migration.ts` (a read-only rest-server over `backups/volsync`; its ExternalSecrets are the `<pvc>-restic-migration` Secrets).
+2. If the repository is another cluster's, deploy a read-only rest-server over `backups/volsync` (the version used for the cutover: `git show b5339cb:clusters/internal/apps/restic-migration.ts`, with `--append-only`; its ExternalSecrets are the `<pvc>-restic-migration` Secrets and the movers need egress to it).
 3. Apply a `ReplicationDestination` by hand: `restic.repository` the Secret, `destinationPVC` the PVC, `copyMethod: Direct`, `cacheStorageClassName: truenas-iscsi` (the cache PVC has no default class otherwise), `moverPodLabels: {lab53.net/backup-mover: "true"}` and a `moverSecurityContext` that matches the app's uid, `trigger.manual` set to a new string. Wait for `status.latestMoverStatus.result: Successful`, then delete the object.
 4. Start the app. If it sits behind a Gateway of this cluster, make sure its own trusted-proxy settings include `10.62.0.0/16`.
 
