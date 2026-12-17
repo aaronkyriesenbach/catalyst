@@ -2,11 +2,7 @@ import type { IContainer, IVolume } from "kubernetes-models/v1";
 import type { ResourceLike } from "@catalyst/core/types";
 import { readFile } from "@catalyst/core/files";
 import { oidcCredentialsSecretName } from "@catalyst/platform/auth";
-import {
-  awsRemoteKey,
-  buildAwsExternalSecret,
-  buildGeneratedSecret,
-} from "@catalyst/k8s/secrets";
+import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { image } from "@catalyst/versions/images";
 import { restrictedContainer } from "@catalyst/k8s/security";
@@ -61,8 +57,12 @@ export const astrolabeResources: ResourceLike[] = [
   buildFileConfigMap(name, {
     "config.yml": await readFile("./astrolabe.yml", import.meta.url),
   }),
-  ...buildGeneratedSecret(adminSecretName, [
-    { key: "password", length: 32, alphanumeric: true },
+  buildAwsExternalSecret(adminSecretName, [
+    {
+      remoteKey: awsRemoteKey(appName, "astrolabe-admin"),
+      property: "password",
+      secretKey: "password",
+    },
   ]),
   buildAwsExternalSecret(rustnzbSecretName, [
     {

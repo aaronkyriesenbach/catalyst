@@ -22,6 +22,8 @@ export const truenasCsiApiCredentials: SecretId = {
 };
 
 export const suppliedSecrets: readonly SecretId[] = [
+  { namespace: "bookorbit", name: "astrolabe-admin" },
+  { namespace: "bookorbit", name: "book-request-key" },
   { namespace: "bookorbit", name: "nzbgeek-credentials" },
   { namespace: "bookorbit", name: "nzblife-credentials" },
   { namespace: "external-dns", name: "unifi-api-key" },
