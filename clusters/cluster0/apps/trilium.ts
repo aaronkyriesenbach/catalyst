@@ -38,16 +38,21 @@ const base: WorkloadApp = {
   },
 };
 
-export default applyModifiers(
-  base,
-  withIscsiVolumes({
-    main: [
-      {
-        name: "data",
-        mountPath: "/home/node/trilium-data",
-        storageRequest: "5Gi",
-        backup: true,
-      },
-    ],
-  }),
-);
+export default {
+  ...applyModifiers(
+    base,
+    withIscsiVolumes({
+      main: [
+        {
+          name: "data",
+          mountPath: "/home/node/trilium-data",
+          storageRequest: "5Gi",
+          backup: true,
+        },
+      ],
+    }),
+  ),
+  replicas: 0,
+  webPort: undefined,
+  status: { exempt: "Moved to the external cluster" },
+};
