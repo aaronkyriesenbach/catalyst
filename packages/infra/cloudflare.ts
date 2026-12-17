@@ -24,6 +24,13 @@ const outputNames = {
     tunnelAccountTag: "platformTunnelAccountTag",
     tunnelCredentialsSecret: "platformTunnelCredentialsSecret",
   },
+  external: {
+    certManagerApiToken: "externalCertManagerApiToken",
+    externalDnsApiToken: "externalExternalDnsApiToken",
+    tunnelId: "externalTunnelId",
+    tunnelAccountTag: "externalTunnelAccountTag",
+    tunnelCredentialsSecret: "externalTunnelCredentialsSecret",
+  },
 } satisfies Record<string, Record<keyof CloudflareOutputs, string>>;
 
 export function cloudflareOutputs(

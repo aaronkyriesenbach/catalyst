@@ -227,6 +227,38 @@ export const policyRules: readonly PolicyRule[] = [
     "external-cluster-to-internal-gateway",
   ),
   ...tcpPorts(
+    [443, 3260, 2049, 111],
+    { from: externalClusterZone, to: "internal", toIps: [site.nas.ip] },
+    "external-cluster-to-nas",
+  ),
+  ...tcpPorts(
+    [80, 443],
+    {
+      from: "internal",
+      to: externalClusterZone,
+      toIps: [site.external.gateways.internal],
+    },
+    "lan-to-external-gateway",
+  ),
+  ...tcpPorts(
+    [6443],
+    {
+      from: platformZone,
+      to: externalClusterZone,
+      toIps: [site.external.apiVip],
+    },
+    "platform-to-external-api",
+  ),
+  ...tcpPorts(
+    [443],
+    {
+      from: platformZone,
+      to: externalClusterZone,
+      toIps: [site.external.gateways.internal],
+    },
+    "platform-to-external-gateway",
+  ),
+  ...tcpPorts(
     [8006],
     { from: platformZone, to: "lab-mgmt", toIps: pveIps },
     "platform-to-pve-api",
