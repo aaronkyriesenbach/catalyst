@@ -11,6 +11,10 @@ The shared services are leaving this cluster for the `platform` cluster (`cluste
 - **external-cert-deployer**: runs on the platform (`clusters/platform/AGENTS.md`). The leaf `Certificate`s in `apps/traefik/externalApps.ts` are no longer deployed by anything here and can be removed once the platform's runs are trusted.
 - **Observability** (`victoria-metrics`, `otel-collector`): the stack was scaled to zero and is removed. Its volumes (`vmsingle-vm`, `vlsingle-vm`, `vtsingle-vm`, `vm-grafana`, `queue-otel-gateway-0` in `monitoring`) were set to `Retain` first and still exist on the NAS until they are deleted by hand. `grafana.int.lab53.net` is served by the platform.
 
+### Moved to the internal cluster
+
+The private workloads are moving to the `internal` cluster (`clusters/internal/AGENTS.md`, `docs/internal-cutover.md`). Their cluster0 copies stay as the rollback for the soak, scaled to 0 with the route removed (`webPort: undefined`, so cluster0's external-dns released the name): `calino`, `home-assistant`, `holyarrs`, `stalwart` (its `stalwart-config` CronJob is suspended) and `rustnzb`; `iso-archive`'s CronJob is suspended; `qbittorrent` and `transmission` are at 0 replicas and were not ported. The sections below about HolyArrs, rustnzb and Stalwart describe how those apps are built; they now run on the internal cluster. BookOrbit (astrolabe) uses the internal rustnzb at `https://rustnzb.int.lab53.net` with the Pulumi-owned key `lab53/cluster0/bookorbit/rustnzb-api-key`. Their data volumes are still on cluster0 (and in VolSync's repositories under `backups/volsync/<namespace>/<pvc>`); cluster0's `truenas-iscsi` class is `Delete`, so set the PVs to `Retain` before removing any of these apps from Git.
+
 ### Routing
 
 - Internal: `<name>.int.lab53.net` → gateway `traefik-internal`
