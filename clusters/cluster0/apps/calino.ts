@@ -6,6 +6,8 @@ import { httpCheck, readiness } from "@catalyst/k8s/probes";
 const base: WorkloadApp = {
   kind: "workload",
   name: "calino",
+  replicas: 0,
+  status: { exempt: "Moved to the internal cluster" },
   podSpec: {
     containers: [
       {
@@ -26,4 +28,7 @@ const base: WorkloadApp = {
   subDomain: "calendar",
 };
 
-export default applyModifiers(base, withForwardAuth());
+export default {
+  ...applyModifiers(base, withForwardAuth()),
+  webPort: undefined,
+};

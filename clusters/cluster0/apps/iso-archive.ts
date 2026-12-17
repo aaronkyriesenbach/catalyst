@@ -25,6 +25,7 @@ const cronJob = new CronJob({
   metadata: { name },
   spec: {
     schedule: weeklyOn("sun", 3),
+    suspend: true,
     concurrencyPolicy: "Forbid",
     successfulJobsHistoryLimit: 1,
     failedJobsHistoryLimit: 3,

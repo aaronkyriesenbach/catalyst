@@ -29,7 +29,7 @@ const base: WorkloadApp = {
       },
     ],
   },
-  webPort: 8123,
+  webPort: undefined,
   progressDeadlineSeconds: 600,
   subDomain: "home",
 };
