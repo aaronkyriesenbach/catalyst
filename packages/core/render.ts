@@ -115,6 +115,7 @@ function renderWorkload(config: WorkloadApp): string[] {
         skipPathRegex:
           app.oidc?.kind === "proxy" ? app.oidc.skipPathRegex : undefined,
         waf,
+        requestTimeout: app.requestTimeout,
       });
       resources.push(toYaml(route));
     }

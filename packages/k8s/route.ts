@@ -28,6 +28,7 @@ type RouteOptions = {
   authentikForwardAuth?: boolean;
   skipPathRegex?: readonly string[];
   waf?: WafSetting;
+  requestTimeout?: string;
 };
 
 type CiliumRouting = Extract<Routing, { kind: "cilium" }>;
@@ -65,6 +66,7 @@ export type CiliumHttpRoute = {
       }[];
       filters?: (ExternalAuthFilter | RequestHeaderModifierFilter)[];
       backendRefs: BackendRef[];
+      timeouts?: { request: string };
     }[];
   };
 };
@@ -225,6 +227,7 @@ function buildCiliumRoute(
     externallyAccessible,
     authentikForwardAuth,
     skipPathRegex,
+    requestTimeout,
   } = options ?? {};
 
   const hostname = appHostname(name, { subDomain, externallyAccessible });
@@ -237,6 +240,10 @@ function buildCiliumRoute(
     sectionName: "https",
   }));
   const backendRefs = () => [{ name: serviceName ?? name, port, namespace }];
+  const timeouts =
+    requestTimeout === undefined
+      ? {}
+      : { timeouts: { request: requestTimeout } };
   const metadata = { name, namespace };
   const apiVersion = "gateway.networking.k8s.io/v1";
 
@@ -248,7 +255,7 @@ function buildCiliumRoute(
       spec: {
         parentRefs,
         hostnames: [hostname],
-        rules: [{ backendRefs: backendRefs() }],
+        rules: [{ backendRefs: backendRefs(), ...timeouts }],
       },
     };
   }
@@ -266,6 +273,7 @@ function buildCiliumRoute(
       },
     ],
     backendRefs: backendRefs(),
+    ...timeouts,
   }));
 
   return {
@@ -285,7 +293,11 @@ function buildCiliumRoute(
           backendRefs: [remoteOrLocalOutpostBackend(routing)],
         },
         ...skipRules,
-        { filters: [externalAuthFilter(routing)], backendRefs: backendRefs() },
+        {
+          filters: [externalAuthFilter(routing)],
+          backendRefs: backendRefs(),
+          ...timeouts,
+        },
       ],
     },
   };

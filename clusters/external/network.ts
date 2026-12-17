@@ -1,8 +1,12 @@
 import {
   cidrs,
+  gateway,
   internet,
   pods,
   tcp,
+  type NetworkAllow,
+  type NetworkFlow,
+  type NetworkPolicyDeclaration,
   type NetworkRule,
 } from "@catalyst/k8s/network-policy";
 import { site } from "@catalyst/site";
@@ -22,7 +26,10 @@ export {
   volsyncMoverLabels,
   volsyncMoverPods,
 } from "@catalyst/platform/network-peers";
-import { cloudflareApiEgress } from "@catalyst/platform/network-peers";
+import {
+  cloudflareApiEgress,
+  volsyncMoverAllow,
+} from "@catalyst/platform/network-peers";
 
 export const platformGatewayEgress: NetworkRule = {
   peer: cidrs(`${site.platform.gateways.internal}/32`),
@@ -45,3 +52,56 @@ export const cloudflareTunnelEgress: NetworkRule[] = [
 export const internetAny: NetworkRule = { peer: internet() };
 
 export const cloudflaredPods = pods("cloudflared", { app: "cloudflared" });
+
+export const platformDependencies = [
+  "external-secrets",
+  "oidc-secrets",
+  "truenas-csi",
+  "volsync",
+  "gateways",
+] as const;
+
+type PublicAppNetwork = {
+  name: string;
+  port: number;
+  postgres?: boolean;
+  backups?: boolean;
+  egress?: readonly NetworkRule[];
+  flows?: readonly NetworkFlow[];
+  allow?: readonly NetworkAllow[];
+};
+
+export function publicAppNetwork(
+  options: PublicAppNetwork,
+): NetworkPolicyDeclaration {
+  const { name, port, postgres = false, backups = false } = options;
+  const main = { app: name };
+  const database = { app: `${name}-postgres` };
+  const flows = [
+    ...(postgres
+      ? [
+          {
+            name: `${name}-to-postgres`,
+            from: main,
+            to: database,
+            ports: tcp(5432),
+          },
+        ]
+      : []),
+    ...(options.flows ?? []),
+  ];
+
+  return {
+    ...(flows.length > 0 && { flows }),
+    allow: [
+      {
+        name: "main",
+        pods: main,
+        ingress: [{ peer: gateway(), ports: tcp(port) }],
+        egress: [...(options.egress ?? [])],
+      },
+      ...(backups ? [volsyncMoverAllow] : []),
+      ...(options.allow ?? []),
+    ],
+  };
+}

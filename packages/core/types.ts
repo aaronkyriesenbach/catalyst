@@ -98,6 +98,7 @@ export type WorkloadApp = BaseApp & {
   externallyAccessible?: boolean;
   /** Externally accessible apps get the WAF by default; set this to pick a profile or exempt the app. */
   waf?: WafSetting;
+  requestTimeout?: string;
   extraResources?: ResourceLike[];
   derive?: (context: DeriveContext) => WorkloadDerived;
   strategy?: WorkloadStrategy;
