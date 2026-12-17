@@ -199,8 +199,6 @@ const config: StaticApp = {
       disableSchemaValidation: true,
       values: await readYaml("./immich/values.yaml", import.meta.url),
       parameters: {
-        "server.controllers.main.replicas": "0",
-        "machine-learning.controllers.main.replicas": "0",
         "server.controllers.main.containers.main.image.repository":
           mirrorRepository("ghcr.io/immich-app/immich-server"),
         "machine-learning.controllers.main.containers.main.image.repository":
