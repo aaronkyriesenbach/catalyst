@@ -8,7 +8,6 @@ import { httpCheck, readiness, startup } from "@catalyst/k8s/probes";
 import type { WorkloadApp } from "@catalyst/core/types";
 import { image } from "@catalyst/versions/images";
 import { jellyfinName, jellyfinPort } from "./jellyfin/common";
-import { jellarrResources } from "./jellyfin/jellarr";
 
 const base: WorkloadApp = {
   kind: "workload",
@@ -29,32 +28,36 @@ const base: WorkloadApp = {
     ],
   },
   webPort: jellyfinPort,
-  extraResources: jellarrResources,
   progressDeadlineSeconds: 600,
   externallyAccessible: true,
 };
 
-export default applyModifiers(
-  base,
-  withIscsiVolumes({
-    main: [
-      {
-        name: "config",
-        mountPath: "/config",
-        storageRequest: "10Gi",
-        backup: true,
-      },
-      { name: "cache", mountPath: "/cache", storageRequest: "50Gi" },
-    ],
-  }),
-  withNasMounts({
-    main: [
-      { mountPath: "/movies", subPath: "media/movies" },
-      { mountPath: "/tv", subPath: "media/tv" },
-      { mountPath: "/live", subPath: "media/live" },
-    ],
-  }),
-  withOidcClient({
-    redirectPaths: ["/sso/OID/redirect/authentik"],
-  }),
-);
+export default {
+  ...applyModifiers(
+    base,
+    withIscsiVolumes({
+      main: [
+        {
+          name: "config",
+          mountPath: "/config",
+          storageRequest: "10Gi",
+          backup: true,
+        },
+        { name: "cache", mountPath: "/cache", storageRequest: "50Gi" },
+      ],
+    }),
+    withNasMounts({
+      main: [
+        { mountPath: "/movies", subPath: "media/movies" },
+        { mountPath: "/tv", subPath: "media/tv" },
+        { mountPath: "/live", subPath: "media/live" },
+      ],
+    }),
+    withOidcClient({
+      redirectPaths: ["/sso/OID/redirect/authentik"],
+    }),
+  ),
+  replicas: 0,
+  webPort: undefined,
+  status: { exempt: "Moved to the external cluster" },
+};
