@@ -269,7 +269,7 @@ export const helmCharts = {
   certManager: {
     kind: "oci",
     chart: "oci://quay.io/jetstack/charts/cert-manager",
-    version: "v1.21.3",
+    version: "v1.22.0",
   },
   trustManager: {
     kind: "oci",
