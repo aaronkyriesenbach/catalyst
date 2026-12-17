@@ -51,6 +51,7 @@ const restoreResources = (namespace: string, pvc: string): ResourceLike[] => {
           repository: secretName,
           destinationPVC: pvc,
           copyMethod: "Direct",
+          cacheStorageClassName: "truenas-iscsi",
           moverPodLabels: VOLSYNC_MOVER_POD_LABELS,
           moverSecurityContext: {
             runAsUser: MOVER_ID,
@@ -74,7 +75,7 @@ const network: NetworkSetting = {
 
 export default {
   ...server,
-  dependsOn: ["volsync", "external-secrets"],
+  dependsOn: ["volsync", "external-secrets", "holyarrs", "home-assistant"],
   extraResources: restores.flatMap(({ namespace, pvc }) =>
     restoreResources(namespace, pvc),
   ),
