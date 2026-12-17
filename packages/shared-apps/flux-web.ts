@@ -4,6 +4,7 @@ import { cluster } from "@catalyst/core/cluster";
 import type { StaticApp } from "@catalyst/core/types";
 import { FLUX_NAMESPACE } from "@catalyst/flux/layout";
 import {
+  FLUX_OPERATOR_POD_LABELS,
   FLUX_WEB_ADMIN_ROLE,
   FLUX_WEB_CONFIG_SECRET,
   FLUX_WEB_PORT,
@@ -12,6 +13,7 @@ import {
 } from "@catalyst/flux/web";
 import { buildNamespaceExternalSecret } from "@catalyst/k8s/cross-namespace";
 import { buildRoute } from "@catalyst/k8s/route";
+import { gateway, tcp } from "@catalyst/k8s/network-policy";
 import { ROTATING_CONSUMER_REFRESH_INTERVAL } from "@catalyst/k8s/secrets";
 import {
   DEFAULT_CLIENT_SECRET_ROTATION,
@@ -75,7 +77,13 @@ export function fluxWeb(): StaticApp {
     },
     status: { targets: routeTargets(`Flux (${cluster.name})`, name, {}) },
     network: {
-      exempt: `${FLUX_NAMESPACE} is outside the cluster-wide default-deny and its Flux Operator allows the web port itself`,
+      allow: [
+        {
+          name: "web",
+          pods: FLUX_OPERATOR_POD_LABELS,
+          ingress: [{ peer: gateway(), ports: tcp(FLUX_WEB_PORT) }],
+        },
+      ],
     },
     resources: [
       buildNamespaceExternalSecret(
