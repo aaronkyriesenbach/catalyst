@@ -4,13 +4,17 @@ import {
   tcp,
   type NetworkSetting,
 } from "@catalyst/k8s/network-policy";
-import { cloudflareTunnelEgress } from "../network";
+import { cloudflareTunnelEgress, publicBackendEgress } from "../network";
 
 const network: NetworkSetting = {
   allow: [
     {
       name: "main",
-      egress: [...cloudflareTunnelEgress, { peer: gateway(), ports: tcp(443) }],
+      egress: [
+        ...cloudflareTunnelEgress,
+        { peer: gateway(), ports: tcp(443) },
+        ...publicBackendEgress,
+      ],
     },
   ],
 };

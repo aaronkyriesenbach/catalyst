@@ -63,6 +63,38 @@ export const internetAny: NetworkRule = { peer: internet() };
 
 export const cloudflaredPods = pods("cloudflared", { app: "cloudflared" });
 
+const appBackend = (name: string, port: number) => ({
+  namespace: name,
+  labels: { app: name },
+  ports: [port],
+});
+
+export const publicBackends = [
+  appBackend("radicale", 5232),
+  appBackend("trilium", 8080),
+  appBackend("shakedown", 8080),
+  appBackend("linkwarden", 3000),
+  appBackend("jellyfin", 8096),
+  appBackend("bookorbit", 3000),
+  appBackend("navidrome", 4533),
+  appBackend("forscore", 3000),
+  appBackend("edgetest", 8080),
+  appBackend("edgeecho", 8080),
+  {
+    namespace: "immich",
+    labels: { "app.kubernetes.io/name": "server" },
+    ports: [2283],
+  },
+  { namespace: "typetype", labels: {}, ports: [80, 8080] },
+] as const;
+
+export const publicBackendEgress: NetworkRule[] = publicBackends.map(
+  ({ namespace, labels, ports }) => ({
+    peer: pods(namespace, labels),
+    ports: tcp(...ports),
+  }),
+);
+
 export const platformDependencies = [
   "external-secrets",
   "oidc-secrets",
