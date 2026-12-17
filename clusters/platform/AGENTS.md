@@ -28,6 +28,11 @@ Shared apps are factories in `packages/shared-apps/<name>.ts`, called from this 
 | restic-server       | repository directory `backups/volsync-platform` on the NAS export (see Backups)                                                                                                                                      |                                          |
 | apprise             | same in-cluster URL and notifier list as cluster0; credentials under `lab53/platform/apprise/`                                                                                                                       | external-secrets                         |
 | victoria-metrics    | everything enabled at a small footprint (see below)                                                                                                                                                                  | external-secrets, truenas-csi, authentik |
+| flux-platform       | Flux Operator web UI at `flux-platform.int.lab53.net`; OIDC client `flux-platform` (`packages/shared-apps/flux-web.ts`, see Flux web UI below)                                                                       | external-secrets, gateways, authentik    |
+
+### Flux web UI
+
+The Flux Operator serves its web UI on port 9080. Omni's `flux-operator.yaml` sets `web.configSecretName` (`flux-operator-web-config`); the `flux-platform` app owns that Secret (an ExternalSecret that renders the web `Config` with the OIDC client secret), the HTTPRoute and the RBAC bindings: the authentik group `flux-platform` gets `flux-web-user` (read), the `admin` group `flux-web-admin`. Each Omni cluster has its own client (`flux-<cluster>`). The operator blocks the web server until the Secret exists and then retries OIDC discovery every minute, so the UI works only once authentik is up; Flux itself never depends on it.
 
 ### Backups
 

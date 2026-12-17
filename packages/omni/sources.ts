@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { FLUX_WEB_CONFIG_SECRET } from "@catalyst/flux/web";
 import { isRecord } from "@catalyst/core/yaml";
 import { parseManifestObjects } from "./manifest-check";
 import {
@@ -30,6 +31,7 @@ type HelmTemplateOptions = {
   readonly chart: HelmChartKey;
   readonly namespace: string;
   readonly valuesFiles?: readonly string[];
+  readonly setValues?: Readonly<Record<string, string>>;
   readonly includeCrds?: boolean;
   readonly apiVersions?: readonly string[];
 };
@@ -51,6 +53,10 @@ export async function helmTemplate(
     "-n",
     options.namespace,
     ...(options.valuesFiles ?? []).flatMap((file) => ["-f", file]),
+    ...Object.entries(options.setValues ?? {}).flatMap(([key, value]) => [
+      "--set",
+      `${key}=${value}`,
+    ]),
     ...(options.includeCrds === true ? ["--include-crds"] : []),
     ...(options.apiVersions ?? []).flatMap((api) => ["--api-versions", api]),
   ]);
@@ -116,6 +122,7 @@ export async function fetchTemplateSources(): Promise<TemplateSources> {
       chart: "fluxOperator",
       namespace: "flux-system",
       includeCrds: true,
+      setValues: { "web.configSecretName": FLUX_WEB_CONFIG_SECRET },
     }),
     fetchGatewayApiCrds(),
   ]);
