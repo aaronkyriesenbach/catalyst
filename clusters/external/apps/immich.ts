@@ -17,6 +17,7 @@ import {
 } from "@catalyst/platform/status";
 import { gateway, tcp } from "@catalyst/k8s/network-policy";
 import {
+  cloudflaredPods,
   internetHttps,
   platformDependencies,
   publicAppNetwork,
@@ -131,7 +132,10 @@ const network = publicAppNetwork({
     {
       name: "server",
       pods: server,
-      ingress: [{ peer: gateway(), ports: tcp(2283) }],
+      ingress: [
+        { peer: gateway(), ports: tcp(2283) },
+        { peer: cloudflaredPods, ports: tcp(2283) },
+      ],
       egress: [internetHttps],
     },
     {

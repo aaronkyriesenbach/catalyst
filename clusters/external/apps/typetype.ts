@@ -13,6 +13,7 @@ import { tokenResources } from "./typetype/token";
 import { image } from "@catalyst/versions/images";
 import { httpCheck, readiness } from "@catalyst/k8s/probes";
 import {
+  cloudflaredPods,
   internetHttps,
   platformDependencies,
   platformGatewayEgress,
@@ -95,6 +96,7 @@ const network: NetworkSetting = {
       name: "namespace",
       ingress: [
         { peer: gateway(), ports: tcp(80, 8080) },
+        { peer: cloudflaredPods, ports: tcp(80, 8080) },
         { peer: pods(namespace) },
       ],
       egress: [{ peer: pods(namespace) }, platformGatewayEgress, internetHttps],

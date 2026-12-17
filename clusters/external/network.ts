@@ -107,7 +107,10 @@ export function publicAppNetwork(
       {
         name: "main",
         pods: main,
-        ingress: [{ peer: gateway(), ports: tcp(port) }],
+        ingress: [
+          { peer: gateway(), ports: tcp(port) },
+          { peer: cloudflaredPods, ports: tcp(port) },
+        ],
         egress: [...(options.egress ?? [])],
       },
       ...(backups ? [volsyncMoverAllow] : []),
