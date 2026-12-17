@@ -66,14 +66,19 @@ const base: WorkloadApp = {
   }),
 };
 
-export default applyModifiers(
-  base,
-  withNasMounts({
-    main: [
-      {
-        mountPath: "/radicale/var",
-        subPath: "radicale/data/collections",
-      },
-    ],
-  }),
-);
+export default {
+  ...applyModifiers(
+    base,
+    withNasMounts({
+      main: [
+        {
+          mountPath: "/radicale/var",
+          subPath: "radicale/data/collections",
+        },
+      ],
+    }),
+  ),
+  replicas: 0,
+  webPort: undefined,
+  status: { exempt: "Moved to the external cluster" },
+};
