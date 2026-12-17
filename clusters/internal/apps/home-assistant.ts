@@ -12,8 +12,6 @@ import { internetHttps, volsyncMoverAllow } from "../network";
 const base: WorkloadApp = {
   kind: "workload",
   name: "home-assistant",
-  replicas: 0,
-  status: { exempt: "Scaled to 0 replicas until its restore finishes" },
   podSpec: {
     containers: [
       {
