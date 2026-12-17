@@ -5,16 +5,9 @@ import {
 } from "@catalyst/k8s/storage";
 import type { StaticApp } from "@catalyst/core/types";
 import { buildHeadlessService, buildStatefulSet } from "@catalyst/k8s/workload";
-import { buildRoute } from "@catalyst/k8s/route";
 import { image, mirrorRepository } from "@catalyst/versions/images";
 import { readYaml } from "@catalyst/core/files";
 import { postgresProbes } from "@catalyst/k8s/probes";
-import {
-  httpTarget,
-  routeTargets,
-  serviceUrl,
-  StatusGroup,
-} from "@catalyst/platform/status";
 
 const { pv: libraryPv, pvc: libraryPvc } = buildNasPersistentVolumePair({
   name: "immich-library",
@@ -88,34 +81,15 @@ const postgresHeadlessService = buildHeadlessService("immich-postgres", [
   { name: "postgres", port: 5432 },
 ]);
 
-const route = buildRoute("immich", 2283, {
-  serviceName: "immich-server",
-  externallyAccessible: true,
-  waf: {
-    exempt:
-      "Large uploads: AppSec buffers request bodies, and a cancelled upload is turned into a ban",
-  },
-});
-
 const config: StaticApp = {
   kind: "static",
   name: "immich",
-  status: {
-    targets: [
-      httpTarget(
-        "Immich",
-        StatusGroup.Media,
-        serviceUrl("immich-server", "immich", 2283, "/api/server/ping"),
-      ),
-      ...routeTargets("Immich", "immich", { externallyAccessible: true }),
-    ],
-  },
+  status: { exempt: "Moved to the external cluster" },
   resources: [
     libraryPv,
     libraryPvc,
     postgresStatefulSet,
     postgresHeadlessService,
-    route,
     ...buildBackupResources("immich", "data-immich-postgres-0", {
       runAsUser: 999,
       runAsGroup: 999,
@@ -128,6 +102,9 @@ const config: StaticApp = {
       releaseName: "immich",
       values: await readYaml("./immich/values.yaml", import.meta.url),
       parameters: {
+        "server.controllers.main.replicas": "0",
+        "machine-learning.controllers.main.replicas": "0",
+        "valkey.controllers.main.replicas": "0",
         "server.controllers.main.containers.main.image.repository":
           mirrorRepository("ghcr.io/immich-app/immich-server"),
         "machine-learning.controllers.main.containers.main.image.repository":
