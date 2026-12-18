@@ -46,14 +46,14 @@ export default applyModifiers(
 );
 ```
 
-**Example — Memos** (`clusters/cluster0/apps/memos.ts`):
-A simple web app with iSCSI storage and OIDC auth. No Postgres needed.
+**Example — Trilium** (`clusters/external/apps/trilium.ts`):
+A simple web app with iSCSI storage. No Postgres needed.
 
-**Example — Navidrome** (`clusters/cluster0/apps/navidrome.ts`):
+**Example — Navidrome** (`clusters/external/apps/navidrome.ts`):
 A music server with NAS mounts for music files, iSCSI for its database, and
 OIDC auth with custom headers.
 
-**Example — Home Assistant** (`clusters/cluster0/apps/home-assistant.ts`):
+**Example — Home Assistant** (`clusters/internal/apps/home-assistant.ts`):
 Minimal — just a container, port, and iSCSI volume.
 
 ## StaticApp
@@ -75,7 +75,7 @@ const config: StaticApp = {
   kind: "static",
   name: "my-app",
   // "myApp" is an entry in packages/versions/versions.ts `helmCharts`; the chart installs into
-  // the app's namespace (`namespace ?? name`) as a native ArgoCD Helm source.
+  // the app's namespace (`namespace ?? name`) as a Flux HelmRelease.
   helmReleases: [
     {
       chart: "myApp",
@@ -88,13 +88,13 @@ const config: StaticApp = {
 export default config;
 ```
 
-**Example — VolSync** (`clusters/cluster0/apps/volsync.ts`):
+**Example — VolSync** (`packages/shared-apps/volsync.ts`):
 Single helm release with a custom namespace.
 
-**Example — authentik** (`clusters/cluster0/apps/authentik.ts`):
+**Example — authentik** (`packages/shared-apps/authentik.ts`):
 Helm release with `values` loaded from a file, plus Postgres and generated secrets.
 
-**Example — Cert Manager** (`clusters/cluster0/apps/cert-manager.ts`):
+**Example — Cert Manager** (`packages/shared-apps/cert-manager.ts`):
 Helm release with `parameters` (`--set`), plus hand-crafted custom resources
 from a subdirectory.
 

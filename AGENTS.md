@@ -1,36 +1,28 @@
 # PROJECT KNOWLEDGE BASE
 
-Kubernetes infrastructure-as-TypeScript repo. Defines cluster apps as typed configs (`AppConfig`) that ArgoCD renders into manifests via a Bun-based CMP plugin. Domain: `lab53.net`. This file covers the framework; each cluster's own services and wiring are in `clusters/<name>/AGENTS.md`.
+Kubernetes infrastructure-as-TypeScript repo. Defines cluster apps as typed configs (`AppConfig`) that a Bun renderer turns into manifests and a per-cluster OCI artifact, which Flux applies. Domain: `lab53.net`. This file covers the framework; each cluster's own services and wiring are in `clusters/<name>/AGENTS.md`.
 
 ## STRUCTURE
 
 ```text
 catalyst/
-├── main.ts                  # CMP entrypoint: single app (ARGOCD_ENV_APP = file name) or enumerate every app of the target cluster
 ├── site.ts                  # Site-wide facts shared by every cluster: domain, NAS, mirror, Cloudflare zone, LimitRange defaults, and the typed IPAM (VLANs, allocations, PVE nodes)
 ├── clusters/
 │   ├── omni/                # Talos cluster that runs Omni; Pulumi only, no apps/ (see clusters/omni/AGENTS.md)
 │   ├── platform/            # Omni-created Talos cluster for the shared services, delivered by Flux (see clusters/platform/AGENTS.md); omni.ts holds its Omni template inputs
 │   ├── internal/            # Omni-created Talos cluster for the private workloads, delivered by Flux (see clusters/internal/AGENTS.md and docs/internal-cluster-runbook.md); infra/secrets holds its Pulumi-owned secrets
-│   ├── external/            # Omni-created Talos cluster for the public apps and the public edge (Cloudflare Tunnel, external Gateway), delivered by Flux (see clusters/external/AGENTS.md and docs/external-cluster-runbook.md); infra/secrets holds its Pulumi-owned secrets
-│   └── cluster0/            # One directory per cluster; everything about that cluster lives here
-│       ├── cluster.ts       # Cluster definition: network, VIPs, tunnel, Argo projects
-│       ├── apps/            # Each top-level *.ts exports default AppConfig (apps/<name>/ holds its values, scripts, helpers)
-│       ├── infra/           # Infrastructure that can be applied by an infrastructure tool like Pulumi or OpenTofu
-│       ├── bootstrap/       # Manually-applied config/infra, if there is any. An IaC tool (above) should always be used if possible.
-│       └── AGENTS.md        # Services and wiring specific to this cluster
-├── infra/                   # Lab-wide Pulumi projects: proxmox (PVE config, bootstrap/), unifi (VLANs, zones, policies), truenas (NAS config, see its README), aws/foundation (KMS keys, Omni backup bucket, SES identity, IAM users), pki (root CA and one intermediate CA per cluster, published to Secrets Manager) and cloudflare (the cluster0 tunnel, the DNS tokens for cert-manager and external-dns, and the zone's geo-block WAF rule)
+│   └── external/            # Omni-created Talos cluster for the public apps and the public edge (Cloudflare Tunnel, external Gateway), delivered by Flux (see clusters/external/AGENTS.md and docs/external-cluster-runbook.md); infra/secrets holds its Pulumi-owned secrets
+├── infra/                   # Lab-wide Pulumi projects: proxmox (PVE config, bootstrap/), unifi (VLANs, zones, policies), truenas (NAS config, see its README), aws/foundation (KMS keys, Omni backup bucket, SES identity, IRSA), pki (root CA and one intermediate CA per cluster, published to Secrets Manager) and cloudflare (the per-cluster tunnels, the DNS tokens for cert-manager and external-dns, and the zone's geo-block WAF rule)
 ├── packages/                # Libraries, imported as @catalyst/<package>/<module>; never import from clusters/
 │   ├── core/                # types, app loader and catalog, render pipeline, validation, cluster selection, network (typed IPAM)
 │   ├── infra/               # Reusable Pulumi modules: Talos cluster and patches, Proxmox VM, Helm release, locked-down namespace
 │   ├── k8s/                 # Builders: workload, route, secrets, storage, probes, cron, backup
-│   ├── argocd/              # Application and AppProject builders
 │   ├── flux/                # Flux renderer (Kustomizations, HelmReleases, namespaces, checks) and the OCI artifact helpers
 │   ├── omni/                # Omni template generator: cluster template, Cilium and flux-operator manifests, machine class, registry mirror patch
 │   ├── shared-apps/         # Apps that run on more than one cluster, as factories called from each cluster's apps/<name>.ts
-│   ├── platform/            # auth (authentik), waf, status, notifications, hostnames, modifiers
+│   ├── platform/            # auth (authentik), status, notifications, hostnames, modifiers
 │   └── versions/            # versions.ts (Renovate-parsed image and chart registry) and image() helpers
-├── tools/                   # Dev CLIs: render, render-all, render-chart(s), diff-renders, check-versions, validate
+├── tools/                   # Dev CLIs: render-flux, render-all, render-chart(s), diff-renders, check-versions, validate
 ├── docs/                    # Design docs and ADRs
 └── irsa.md                  # IRSA setup docs (AWS OIDC, S3, IAM)
 ```
@@ -38,11 +30,10 @@ catalyst/
 ## COMMANDS
 
 ```bash
-bun run render <app-name>                    # Render single app to stdout YAML (verify changes)
 bun run typecheck                            # tsc --noEmit
 bun run validate                             # Render every app and fail on a hostname served by two HTTPRoutes (remote resources and Helm charts are not rendered)
-bun run render-all <outdir>                  # Render every app + project + enumerate-all into <outdir> (what CI runs); other clusters' output is prefixed `<cluster>@`
-bun run render-flux <cluster> <outdir>       # Render a Flux cluster's OCI artifact (flux/ and apps/); `--check` renders twice and compares
+bun run render-all <outdir>                  # Render every app and every cluster's artifact check into <outdir> (what CI runs); output is prefixed `<cluster>@`
+bun run render-flux <cluster> <outdir>       # Render a cluster's OCI artifact (flux/ and apps/); `--check` renders twice, runs every check and prints the content hash; `--app <name>` prints one app
 bun run publish-flux <cluster> [--dry-run]   # Push the artifact to ghcr.io when its content hash changed (CI does this on master)
 bun run omni-template <cluster> <outdir>     # Generate the Omni cluster template and bootstrap manifests (never committed)
 bun run test-omni                            # Tests of the Omni generator; `bun test packages/flux` tests the Flux renderer
@@ -52,35 +43,34 @@ bun run tools/audit-network-flows.ts <dir>   # Offline replay of captured Hubble
 bun run verify-network                       # Throwaway pods assert the platform network matrix (tools/verify-network.ts)
 bun run render-charts <outdir>               # render-chart for every app with helmReleases (needs helm)
 bun run check-versions                       # Verify versions.ts matches the Renovate-parsed format
-bun run install-argo                         # helm upgrade --install ArgoCD with custom values
 bunx prettier --write .                      # Format the repo (config: .prettierrc, .prettierignore)
 ```
 
 **kubectl access**: The agent has `kubectl` configured and may query the cluster to verify live state — CIDR ranges, services, nodes, etc.
 
-**Verification**: Always run `bun run render <app-name>` after editing an app file to confirm valid YAML output. A change that should not alter manifests (a refactor) must leave `bun run render-all` output identical: render before and after and `diff -r`.
+**Verification**: Always run `bun run render-flux <cluster> --app <name>` after editing an app file to confirm valid YAML output. A change that should not alter manifests (a refactor) must leave every cluster's `bun run render-flux <cluster> --check` content hash identical: run it before and after.
 
 ## CONVENTIONS
 
 ### Clusters and sites
 
-- **One directory per cluster** under `clusters/`. The target cluster is `ARGOCD_ENV_CLUSTER`; with a single cluster directory it defaults to that one, and with several it defaults to `cluster0` until Argo is retired. `import { cluster } from "@catalyst/core/cluster"` gives the active cluster's definition (a proxy resolved through `runInCluster`, so apps of any cluster see their own), and `cluster.name` is the directory name (`cluster.ts` does not declare it). Code under `packages/` is shared by every cluster and must not read `cluster` at import time; see `docs/cluster-selection.md`.
-- **`site.ts` vs `cluster.ts`**: `site.ts` holds facts that are the same for every cluster (domain, NAS, mirror, Cloudflare zone). `cluster.ts` holds what varies per cluster (pod and service CIDRs, VIPs, tunnel id, Argo projects, unmanaged namespaces, unmirrored chart images). Values another toolchain (OpenTofu, Omni) also needs belong in a plain YAML file both can read, not in either TS file.
+- **One directory per cluster** under `clusters/`. The target cluster is `CATALYST_CLUSTER`; with a single cluster directory it defaults to that one. `import { cluster } from "@catalyst/core/cluster"` gives the active cluster's definition (a proxy resolved through `runInCluster`, so apps of any cluster see their own), and `cluster.name` is the directory name (`cluster.ts` does not declare it). Code under `packages/` is shared by every cluster and must not read `cluster` at import time; see `docs/cluster-selection.md`.
+- **`site.ts` vs `cluster.ts`**: `site.ts` holds facts that are the same for every cluster (domain, NAS, mirror, Cloudflare zone). `cluster.ts` holds what varies per cluster (pod and service CIDRs, VIPs, tunnel id, unmanaged namespaces). Values another toolchain (OpenTofu, Omni) also needs belong in a plain YAML file both can read, not in either TS file.
 - **Addressing is typed, not validated**: every lab VLAN and address lives in `site.network` (`site.ts`), shaped by `packages/core/network.ts`. VLANs and host octets are object keys drawn from literal unions, so a duplicate VLAN or address, an octet outside its block, or an address in the wrong VLAN fails `bun run typecheck`. Read addresses with `ipOf`/`allocationsOf` instead of typing them; do not add a runtime validator.
 - **Pulumi projects** (`infra/*`, `clusters/<name>/infra/*`) are TypeScript on the Bun runtime with one stack, `prod`, on Pulumi Cloud. Chart, image and Talos/Kubernetes versions come from `versions.ts` (`helmCharts`, `images`, `infraVersions`), never from the project. Run Pulumi with the host `pulumi` CLI. The runbook is `clusters/omni/infra/README.md`.
 - **Packages never import from `clusters/`**. They read the target cluster through `@catalyst/core/cluster`; an app reads the same singleton.
 - **Placement is the directory**: an app runs on the cluster whose `apps/` directory contains it. There is no `cluster` field and no registry.
 - **Shared apps are factories**: an app that runs on several clusters lives in `packages/shared-apps/<name>.ts` (data files in `packages/shared-apps/<name>/`) and each cluster's `apps/<name>.ts` is `export default <name>(options)`. Anything that reads `cluster`, `awsRemoteKey()` or `image()` runs inside the factory, never at the top level of a shared module, because the module is cached by the first cluster that loads it.
-- **Identity lives on the platform**: authentik runs only on the platform. A cluster declares how it gets OIDC client secrets in `cluster.ts`: `oidcSecrets: { kind: "pushed", server, caBundle }` (the platform's ESO writes them into the cluster's `oidc-secrets` namespace; the cluster runs `apps/oidc-secrets.ts`, and the platform keeps the hand-made Secret `authentik/push-<cluster>-token`) or nothing (the secret is generated in the same cluster). A Traefik cluster reaches the platform's outpost through `routing.forwardAuth: { kind: "remote", address }` (the platform Gateway VIP; a selector-less Service with a `ready: true` EndpointSlice, since Traefik ignores slices without it); a Cilium cluster uses `routing.forwardAuth`. See `docs/authentik-cutover-runbook.md`.
-- **Delivery**: `cluster.delivery` is `argocd` (cluster0, rendered by the CMP) or `flux` (the platform: `bun run render-flux`, published as an OCI artifact per cluster). `cluster.routing` is `traefik` or `cilium`: `buildRoute` emits Traefik Middleware filters or Gateway API `ExternalAuth` accordingly, and the WAF exists only on Traefik clusters.
+- **Identity lives on the platform**: authentik runs only on the platform. A cluster declares how it gets OIDC client secrets in `cluster.ts`: `oidcSecrets: { kind: "pushed", server, caBundle }` (the platform's ESO writes them into the cluster's `oidc-secrets` namespace; the cluster runs `apps/oidc-secrets.ts`, and the platform keeps the hand-made Secret `authentik/push-<cluster>-token`) or nothing (the secret is generated in the same cluster). A cluster reaches the platform's outpost through `routing.forwardAuth`: `{ kind: "local" }` on the platform, `{ kind: "remote", address, hostname, caBundleConfigMap }` elsewhere (a selector-less Service with a `ready: true` EndpointSlice to the platform Gateway VIP and a `BackendTLSPolicy`). See `docs/authentik-cutover-runbook.md`.
+- **Delivery**: every cluster is delivered by Flux: `bun run render-flux`, published as an OCI artifact per cluster (`cluster.delivery.artifactRepository`). `cluster.routing` names the Cilium Gateways; `buildRoute` emits Gateway API routes with an `ExternalAuth` filter for forward auth.
 - **Network policy**: a cluster that sets `networkPolicy` in `cluster.ts` requires every app to declare `network: { allow, flows? }` (Cilium policies built by `packages/k8s/network-policy.ts`) or `network: { exempt: "<reason>" }`; the Flux render fails otherwise. The platform has a cluster-wide default-deny (every pod that has a namespace outside `kube-system` and `flux-system`, including pods of one namespace) plus a DNS allow. Policies are owned by Flux, never applied by hand, and Cilium audit mode is not used. A cross-namespace flow needs both sides declared. Flows, gaps and rollback: `docs/network.md`.
-- **Bun and the cluster context**: app modules are evaluated by `importInCluster` (`packages/core/context.ts`), which sets the cluster for the whole import. Do not rely on `AsyncLocalStorage` alone while a module loads: under Bun 1.4.5 the context is lost during module evaluation (a platform render silently used cluster0's identity). CI and the CMP run Bun 1.4.5; the Flux renderer fails when an `upstream` cluster renders a mirror image.
+- **Bun and the cluster context**: app modules are evaluated by `importInCluster` (`packages/core/context.ts`), which sets the cluster for the whole import. Do not rely on `AsyncLocalStorage` alone while a module loads: under Bun 1.4.5 the context is lost during module evaluation (a platform render silently used another cluster's identity). CI runs Bun 1.4.5; the Flux renderer fails when an `upstream` cluster renders a mirror image.
 
 ### App System
 
-- **App discovery**: the loader reads `clusters/<cluster>/apps/` with `readdirSync`, sorted by name, filtering `entry.isFile()`. Only top-level `.ts` files are discovered — not subdirectories. Imports stay sequential: concurrent imports race Bun's auto-install in the CMP, which has no `node_modules`.
+- **App discovery**: the loader reads `clusters/<cluster>/apps/` with `readdirSync`, sorted by name, filtering `entry.isFile()`. Only top-level `.ts` files are discovered — not subdirectories. Imports stay sequential: concurrent imports race Bun's auto-install.
 - **Default export required**: the loader reads `mod.default`. Named-only exports will silently produce no config.
-- **Name equals file name**: the CMP loads `${ARGOCD_ENV_APP}.ts` while the Application is named from `config.name`. Keep them equal; nothing checks it.
+- **Name equals file name**: the Flux objects are named from `config.name` while the loader finds the app by file name. Keep them equal; nothing checks it.
 - **Two app kinds**: `WorkloadApp` (auto-generates Deployment+Service+HTTPRoute from `podSpec`) and `StaticApp` (explicit `resources` array).
 - **App namespace**: Defaults to `name` when `namespace` is omitted.
 - **Security context**: `renderWorkload` auto-applies `runAsNonRoot: true, runAsUser/Group: 1000` if `podSpec.securityContext` is not set. Set it explicitly to override.
@@ -92,8 +82,8 @@ bunx prettier --write .                      # Format the repo (config: .prettie
 - Compose via `applyModifiers(base, ...modifiers)` — each modifier is an immutable transform.
 - `withNasMounts(config)` — adds NFS volume + mounts keyed by container name. Throws if container name doesn't exist.
 - `withPostgres(version, options?)` — adds a postgres StatefulSet `<app>-postgres` with an iSCSI-backed PVC and a headless Service, addressable at `<app>-postgres:5432`, plus restic backup resources with `backup: true`. `version` is restricted to the majors in `postgresImages` (`versions.ts`); the image comes from there (mirrored `library/postgres:<major>-alpine`) unless `options.image` overrides it.
-- `withForwardAuth({ skipPathRegex? })` — puts the app behind authentik forward auth (embedded outpost). Sets `oidc: { kind: "proxy" }`; `renderWorkload` then emits the `forward-auth` Middleware and `buildRoute` the outpost rule and filter. No secret involved.
-- `withOidcClient({ redirectPaths, nativeRedirectUris?, rotate? })` — for apps that run their own OIDC flow. `nativeRedirectUris` registers full custom-scheme URIs for a mobile app (e.g. `bookorbit://oauth2-callback`). Sets `oidc: { kind: "oauth2" }` and emits the `<app>-oidc-credentials` ExternalSecret (`client_id`, `client_secret`, `issuer_url`). The authentik app (`packages/shared-apps/authentik.ts`, on the platform) creates the confidential client and its rotating secret (default every 90 days, `DEFAULT_CLIENT_SECRET_ROTATION`; `rotate: false` for an app that stores the secret itself). On a cluster whose `cluster.ts` sets `oidcSecrets: pushed`, the secret reaches the app through an ESO `PushSecret` from the platform into that cluster's `oidc-secrets` namespace (`packages/shared-apps/oidc-secrets.ts`, `packages/k8s/cross-cluster.ts`) and the ExternalSecret reads the `k8s-oidc-secrets` store; otherwise it reads `k8s-authentik` in the same cluster. `StaticApp`s use `defineOidcClient(name, options)` and put its `oidc` and `credentialsSecret` on the app. See Identity (authentik) in the cluster file. An app that serves several hostnames (the arr stack) registers the extra ones, each with its own group and provider, in `additionalOidc` and builds their routes and the `forward-auth` Middleware itself.
+- `withForwardAuth({ skipPathRegex? })` — puts the app behind authentik forward auth (embedded outpost). Sets `oidc: { kind: "proxy" }`; `buildRoute` then emits the outpost rule and the `ExternalAuth` filter. No secret involved.
+- `withOidcClient({ redirectPaths, nativeRedirectUris?, rotate? })` — for apps that run their own OIDC flow. `nativeRedirectUris` registers full custom-scheme URIs for a mobile app (e.g. `bookorbit://oauth2-callback`). Sets `oidc: { kind: "oauth2" }` and emits the `<app>-oidc-credentials` ExternalSecret (`client_id`, `client_secret`, `issuer_url`). The authentik app (`packages/shared-apps/authentik.ts`, on the platform) creates the confidential client and its rotating secret (default every 90 days, `DEFAULT_CLIENT_SECRET_ROTATION`; `rotate: false` for an app that stores the secret itself). On a cluster whose `cluster.ts` sets `oidcSecrets: pushed`, the secret reaches the app through an ESO `PushSecret` from the platform into that cluster's `oidc-secrets` namespace (`packages/shared-apps/oidc-secrets.ts`, `packages/k8s/cross-cluster.ts`) and the ExternalSecret reads the `k8s-oidc-secrets` store; otherwise it reads `k8s-authentik` in the same cluster. `StaticApp`s use `defineOidcClient(name, options)` and put its `oidc` and `credentialsSecret` on the app. See Identity (authentik) in the cluster file. An app that serves several hostnames (the arr stack) registers the extra ones, each with its own group and provider, in `additionalOidc` and builds their routes itself.
 - `withOidcPublicClient({ redirectPaths })` — for a browser app that signs in with PKCE and holds no secret (Stalwart's web UI). Sets `oidc: { kind: "oauth2-public" }`: authentik creates a public provider whose `client_id` is the app name, and no secret or `<app>-oidc-credentials` is generated.
 
 ### Rollouts and probes
@@ -106,14 +96,14 @@ bunx prettier --write .                      # Format the repo (config: .prettie
 
 ### Resource requests and limits
 
-`apps/limit-ranges.ts` generates a `LimitRange` named `defaults` in every namespace an app on the cluster deploys into (plus `gitops.unmanagedNamespaces` from `cluster.ts`: argocd, default, kube-system). It fills in `site.defaultContainerResources` for any container that sets neither request nor limit, so Git never needs to repeat the defaults. Every app therefore gets default requests and limits automatically. An app that needs something different must set **both** requests and limits explicitly, on the container or in chart values, because a partial setting is completed from the defaults (a request above the default limit with no limit is rejected by the API). LimitRange applies at pod creation only, so existing pods keep running unbounded until they restart. A namespace created in the same sync as its LimitRange fails the first attempt and succeeds on retry; pods started in between have no defaults. `clusters/cluster0/bootstrap/argocd-values.yaml` is applied by hand, so its resource values take effect after `bun run install-argo`.
+`apps/limit-ranges.ts` generates a `LimitRange` named `defaults` in every namespace an app on the cluster deploys into (plus `gitops.unmanagedNamespaces` from `cluster.ts`: default, kube-system, flux-system). It fills in `site.defaultContainerResources` for any container that sets neither request nor limit, so Git never needs to repeat the defaults. Every app therefore gets default requests and limits automatically. An app that needs something different must set **both** requests and limits explicitly, on the container or in chart values, because a partial setting is completed from the defaults (a request above the default limit with no limit is rejected by the API). LimitRange applies at pod creation only, so existing pods keep running unbounded until they restart. A namespace created in the same sync as its LimitRange fails the first attempt and succeeds on retry; pods started in between have no defaults.
 
 ### Secrets
 
 - Every AWS Secrets Manager key is `lab53/<cluster name>/<namespace>/<secret name>`. Build it with `awsRemoteKey(namespace, name)`; AWS holds only values Pulumi owns (see Ownership). Never type a key as a string: the cluster name comes from `cluster.ts`, so a renamed cluster changes every key.
 - `buildGeneratedSecret(name, keys, options?)` in `packages/k8s/secrets.ts` creates an ExternalSecret plus optional per-key Password generators. The value lives only in the cluster: it is generated once and is gone with the cluster, so it must be safe to lose.
 - Depends on the `external-secrets` app being installed (`apps/external-secrets.ts`); the store and generator names it relies on are defined in `packages/k8s/external-secrets.ts`.
-- **Ownership:** a Secrets Manager value is owned by Pulumi, never by the cluster. Pulumi owns externally supplied credentials, `authentik-secret-key` and the shared restic password, declared in `clusters/cluster0/infra/secrets` (`inventory.ts`, values as encrypted stack config); see its README. ESO's AWS user can only read. Anything the cluster can regenerate is generated in the cluster and never written to AWS.
+- **Ownership:** a Secrets Manager value is owned by Pulumi, never by the cluster. Pulumi owns externally supplied credentials, `authentik-secret-key` and the shared restic password, declared in `clusters/<name>/infra/secrets` (`inventory.ts`, values as encrypted stack config); see the cluster's README. ESO's AWS user can only read. Anything the cluster can regenerate is generated in the cluster and never written to AWS.
 - **Backups:** every `buildBackupResources` repo is encrypted with one Pulumi-owned password, `lab53/<cluster>/volsync-system/restic-password` (`packages/k8s/restic-password.ts`), and it is every repo's only key. To bring a repo created elsewhere onto it, run `restic key add` with the old password, then `restic key remove` the old key from a session that unlocks with the new one.
 - Keys can be strings (use cluster-wide default generator) or objects with `{ key, length?, encoding? }`.
 - `{ rotate: "<duration>" }` sets the generating ExternalSecret's `refreshInterval`, so ESO runs the generator again on that interval and the value changes. Only for values every consumer re-reads (OIDC client secrets).
@@ -121,27 +111,26 @@ bunx prettier --write .                      # Format the repo (config: .prettie
 
 ### Helm Charts
 
-- Declare charts with `helmReleases: [{ chart, releaseName, values?, parameters?, skipCrds? }]` on the app. `buildApplication` turns each release into a native ArgoCD Helm source (multi-source Application), so chart resources are tracked by Argo with diffs in its UI. Helm is **not** in the CMP sidecar, and the k3s `HelmChart` CRD is not used for apps.
+- Declare charts with `helmReleases: [{ chart, releaseName, values?, parameters?, skipCrds? }]` on the app. The Flux renderer turns each release into a `HelmRelease` (and its `HelmRepository`), so Flux's helm-controller installs it. The `HelmChart` CRD of other controllers is not used for apps.
 - Chart repo/name/version live in `helmCharts` in `packages/versions/versions.ts` (`chart` is a `HelmChartKey`). Never write repo URLs or versions in `apps/*.ts`.
 - `releaseName` must equal the live Helm release name when adopting an existing install. Charts install into the app's destination namespace (`namespace ?? name`).
 - Load values from a file with `await readYaml("./app/values.yaml", import.meta.url)`; `--set` equivalents go in `parameters`.
 - When several releases of one chart share a namespace, set `skipCrds: true` on all but one so a `crds/` directory is not rendered twice.
-- Use `ignoreDifferences` (typed from `@kubernetes-models/argo-cd`) for fields written at runtime by controllers. Apps with `helmReleases` also get `ServerSideApply=true` and `ServerSideDiff=true`.
-- `bun run render <app>` only shows CMP-rendered resources. Chart output is visible in ArgoCD (`argocd app manifests <app>`) or via `bun run render-chart <app>` (needs the `helm` CLI; an approximation of Argo's output). Helm generates random certificates and passwords on every run for some charts (victoria-metrics), so two chart renders of identical code differ in those values.
+- `bun run render-chart <app>` runs `helm template` for the app's releases (needs the `helm` CLI; an approximation of what helm-controller renders). Helm generates random certificates and passwords on every run for some charts (victoria-metrics), so two chart renders of identical code differ in those values.
 
 ### Scripts and embedded files
 
 - Never inline shell scripts in `apps/*.ts`. Put them in a file next to the app (e.g. `apps/<app>/<name>.sh`), load with `readFile(...)` into `buildFileConfigMap(...)`, mount the ConfigMap, and run it with `command: ["/bin/sh", "/scripts/<name>.sh"]`. Pass values the script needs as container `env`, not TS string interpolation, so the file stays a plain, lintable script.
-- Indent anything embedded in a ConfigMap with **spaces, not tabs** (`.editorconfig` enforces this for `*.sh`). A tab makes Go/JS YAML encoders (kubectl, ArgoCD UI) render the whole value as one quoted `\n`-escaped string.
+- Indent anything embedded in a ConfigMap with **spaces, not tabs** (`.editorconfig` enforces this for `*.sh`). A tab makes Go/JS YAML encoders (kubectl, Flux) render the whole value as one quoted `\n`-escaped string.
 
 ### Runtime & TypeScript
 
 - **Bun only**. Scripts use `Bun.spawn`, `Bun.file`, `Bun.write`. Bun-compatible `node:` imports are fine.
 - Strict mode, `noUncheckedIndexedAccess`, ES2022 target, ESM, `moduleResolution: bundler`.
-- **Imports**: `@catalyst/<package>/<module>` for packages and `@catalyst/site` for `site.ts` (`tsconfig` `paths`; Bun resolves them at runtime, so the CMP needs no `node_modules` link). Use relative imports only inside one app directory or one package. Do not add `baseUrl`: TypeScript 7 rejects it.
-- No linter or unit tests. CI (`verify.yml`) runs typecheck, Prettier, `check-versions`, `validate`, `render-all` and `render-charts`; the CMP plugin renders in-cluster.
+- **Imports**: `@catalyst/<package>/<module>` for packages and `@catalyst/site` for `site.ts` (`tsconfig` `paths`; Bun resolves them at runtime). Use relative imports only inside one app directory or one package. Do not add `baseUrl`: TypeScript 7 rejects it.
+- CI (`verify.yml`) runs typecheck, Prettier, `check-versions`, `validate`, the Flux renderer's tests, `render-all` and `render-charts`.
 - **Formatting**: Prettier is a devDependency, configured via `.prettierrc` (explicit defaults) and `.prettierignore` (`node_modules/`, `downloads/`, `bun.lock`, `.sisyphus/`, `.omo/`). Run `bunx prettier --write .` before committing.
-- **Prefer imported types over hand-rolled ones.** Before defining a new type, check whether `kubernetes-models`, `@kubernetes-models/gateway-api`, `@kubernetes-models/traefik`, or other installed packages already export a matching interface (e.g. `IPersistentVolumeClaimTemplate`, `IPodSpec`, `IServicePort`). Hand-roll types only when no package provides them.
+- **Prefer imported types over hand-rolled ones.** Before defining a new type, check whether `kubernetes-models`, `@kubernetes-models/gateway-api`, or other installed packages already export a matching interface (e.g. `IPersistentVolumeClaimTemplate`, `IPodSpec`, `IServicePort`). Hand-roll types only when no package provides them.
 
 ### Image sources
 
@@ -149,19 +138,18 @@ bunx prettier --write .                      # Format the repo (config: .prettie
 - **Mirroring**: every entry sets `mirrored`. On a cluster whose `imageSource` (`cluster.ts`) is `"mirror"`, `true` renders `zot.int.lab53.net/<prefix>/<path>:<tag>` (the zot app, `packages/shared-apps/zot.ts`, which runs on the platform), where the prefix comes from `site.mirror.prefixes` in `site.ts` and must match the sync `destination` in `packages/shared-apps/zot/config.json`, and `false` renders the upstream name unchanged. On a cluster whose `imageSource` is `"upstream"` (the clusters that zot depends on: Omni and the platform cluster) every image renders upstream, `mirrored` is ignored, and `render-charts` skips the zot check. `mirrorRepository(name)` in `@catalyst/versions/images` does the same mapping for images set in Helm values.
 - **Registries** are the `ImageRegistry` union in `versions.ts` (docker.io, ghcr.io, quay.io, registry.k8s.io, docker.dragonflydb.io). Adding one means extending the union, `site.mirror.prefixes`, and a sync entry in `packages/shared-apps/zot/config.json`.
 - `versions.ts` is parsed by Renovate regexes: keep the exact field order and one-entry-per-object shape, then run `bun run check-versions` and `bun run typecheck`.
-- Exceptions: digest-pinned images (`apps/iso-archive.ts`) and images inside YAML files (`bootstrap/*.yaml`, `apps/*/values.yaml`) that are not Helm chart images.
+- Exceptions: digest-pinned images (`apps/iso-archive.ts`) and images inside YAML files (`apps/*/values.yaml`) that are not Helm chart images.
 - **Chart images** are mirrored through `parameters`, not by editing `apps/*/values.yaml`, so Renovate keeps reading the upstream repository and tag from the YAML. Set each image's `repository` key (or the chart's registry key) to `mirrorRepository(...)`. An image that is a single `repo:tag` string in a CR lives in `versions.ts` and is passed as `image(key)`.
-- **Unmirrored chart images**: `render-chart` fails when a release renders an image outside `zot.int.lab53.net` that is not in `gitops.unmirroredChartImages` (`cluster.ts`), which lists the releases zot's startup depends on (traefik, external-secrets, cert-manager, external-dns-int) with the reason for each. `helm test` hooks and CRDs are not scanned.
-- ArgoCD CMP sidecar: `oven/bun` image, plugin name "ts", discovery key `main.ts`.
+- **Unmirrored chart images**: `render-chart` fails when a release renders an image outside `zot.int.lab53.net` on a cluster whose `imageSource` is `"mirror"`. `helm test` hooks and CRDs are not scanned.
 
 ## Dependency updates (Renovate)
 
-Mend Renovate (GitHub App) opens PRs for images, charts and npm packages from `renovate.json`. Merging updates git and Argo auto-syncs every Application (`prune: true`, `selfHeal: false`, `CreateNamespace=true`, retry with backoff), so a merged PR is applied without a manual sync. Set `autoSync: false` on an app (e.g. work in progress) to omit `automated` and sync it by hand.
+Mend Renovate (GitHub App) opens PRs for images, charts and npm packages from `renovate.json`. Merging updates git and CI publishes each cluster's artifact when its content changed, so Flux applies a merged PR without a manual sync. Set `autoSync: false` on an app (e.g. work in progress) to render it suspended and resume it by hand.
 
-- **What it reads:** custom regex managers over `packages/versions/versions.ts` (images, repo charts, OCI charts; `depType` `image` / `helm-chart`), the built-in `helm-values` manager over `clusters/**/*values.yaml`, `bun` (`package.json`/`bun.lock`) and `github-actions`. `clusters/*/bootstrap/**` is ignored (manual), and the ArgoCD chart is pinned by `--version` in the `install-argo` script, so Renovate never sees it.
+- **What it reads:** custom regex managers over `packages/versions/versions.ts` (images, repo charts, OCI charts; `depType` `image` / `helm-chart`), the built-in `helm-values` manager over `clusters/**/*values.yaml`, `bun` (`package.json`/`bun.lock`) and `github-actions`.
 - **`versions.ts` shape:** the regexes live in `renovate.json` and `tools/check-versions.ts` reads them from there. Keep the file Prettier-formatted, one entry per object, fields in the existing order, no computed values. Run `bun run check-versions`.
 - **Timing:** Docker Hub, Helm-repo and npm updates are created once a version is 7 days old (`minimumReleaseAge`). `ghcr.io`, `quay.io` and `docker.dragonflydb.io` expose no registry-provided release date, so a rule sets `minimumReleaseAgeBehaviour: timestamp-optional` and they skip the age check. There is no schedule: PRs are created as soon as an update passes the age check, so minors and patches roll in one at a time. `prConcurrentLimit` is `0` (unlimited) and `rebaseWhen` is `conflicted`, so open PRs are rebased only on a real conflict instead of after every merge.
-- **Verify:** `.github/workflows/verify.yml` (required check `verify`) runs typecheck, Prettier, `check-versions`, `validate`, `render-all` and `render-charts` (`helm template` for every app with `helmReleases`, so a chart that rejects our values fails the check). On PRs it posts a sticky comment with the rendered-manifest and chart diff against the base, and a failure banner if a chart does not render or renders an unmirrored image. `render-all` and `render-charts` run in the base checkout from head's `tools/` and must not import app code, so they list apps by directory scan only (and fall back to a top-level `apps/` for base branches older than `clusters/`).
+- **Verify:** `.github/workflows/verify.yml` (required check `verify`) runs typecheck, Prettier, `check-versions`, `validate`, `render-all` and `render-charts` (`helm template` for every app with `helmReleases`, so a chart that rejects our values fails the check). On PRs it posts a sticky comment with the rendered-manifest and chart diff against the base, and a failure banner if a chart does not render or renders an unmirrored image. `render-all` and `render-charts` run in the base checkout from head's `tools/` and must not import app code, so they list apps by directory scan only.
 
 | Update        | Behaviour                                             |
 | ------------- | ----------------------------------------------------- |
@@ -171,7 +159,7 @@ Mend Renovate (GitHub App) opens PRs for images, charts and npm packages from `r
 | denylist      | PR only, always                                       |
 | disabled      | no PR (`immich-app/postgres`, Postgres majors)        |
 
-- **Where the lists live:** the denylist is a pair of `matchPackageNames` rules in `renovate.json`; every minor auto-merges unless it is on the denylist or a major, and charts follow the same rules as images. Denylist: immich (chart + server image, grouped), cert-manager and trust-manager charts, external-secrets, volsync, home-assistant, kube-vip, authentik (chart + server image), Stalwart (server + CLI, grouped), rustnzb (young project that still changes config keys between minors). Groups: `immich`, `typetype`, `bun` (image + `bun-types`).
+- **Where the lists live:** the denylist is a pair of `matchPackageNames` rules in `renovate.json`; every minor auto-merges unless it is on the denylist or a major, and charts follow the same rules as images. Denylist: immich (chart + server image, grouped), cert-manager and trust-manager charts, external-secrets, volsync, home-assistant, authentik (chart + server image), Stalwart (server + CLI, grouped), rustnzb (young project that still changes config keys between minors). Groups: `immich`, `typetype`, `bun` (image + `bun-types`).
 - **Vulnerability alerts** are disabled so security updates follow the same rules.
 - PR titles must stay within 80 characters; `commitMessageTopic` is `{{{depName}}}` to keep long OCI names short.
 
@@ -189,14 +177,12 @@ Mend Renovate (GitHub App) opens PRs for images, charts and npm packages from `r
 
 Constants that more than one app or tool needs live in a module that imports nothing from other apps:
 
-- `apps/traefik/common.ts` → `traefikNamespace`
 - `apps/cert-manager/common.ts` → `certManagerNamespace`, `internalCaSecretName`
 - `packages/shared-apps/apprise/common.ts` → `appriseName`, `apprisePort`, `appriseUrl`, `appriseNotifiers`
 - `packages/shared-apps/gatus/common.ts` → `gatusUrl`, `heartbeatKey`, `heartbeatSecretName`
 - `apps/rustnzb/common.ts` → `rustnzbName`, `rustnzbNamespace`, `rustnzbPort`, `rustnzbApiKeySecret`
 - `packages/platform/appliances.ts` → `applianceBackendHostname`, `applianceBackendCertSecretName`, `certifiedProxmoxNodes`
-- `packages/platform/waf.ts` → `wafProfiles`, `resolveWaf`, `buildWafMiddleware`, crowdsec namespace and secret names
-- `packages/platform/auth.ts` → `authentikUrl`, `authentikHostOptions`, `buildForwardAuthMiddleware`, `oidcIssuer`, `oidcSecretName`, `DEFAULT_CLIENT_SECRET_ROTATION`
+- `packages/platform/auth.ts` → `authentikUrl`, `authentikHostOptions`, `oidcIssuer`, `oidcSecretName`, `DEFAULT_CLIENT_SECRET_ROTATION`
 - `packages/k8s/external-secrets.ts` → `clusterGenerator`, `awsSecretStore` and their refs
 - `packages/k8s/cross-cluster.ts` → `buildRemoteNamespaceStore`, `buildSecretPush`, `buildPushReceiver` (ESO `PushSecret` into another cluster's API)
 

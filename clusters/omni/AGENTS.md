@@ -1,10 +1,10 @@
 # OMNI CLUSTER KNOWLEDGE BASE
 
-A standalone Talos cluster that runs Omni, which manages every other cluster. It is built with Pulumi, not rendered by the catalyst CMP: there is no `apps/` directory and no Argo. Framework conventions live in the repo-root `AGENTS.md`; the runbook is `infra/README.md`. Paths here are relative to `clusters/omni/`.
+A standalone Talos cluster that runs Omni, which manages every other cluster. It is built with Pulumi, not rendered by the catalyst renderer: there is no `apps/` directory and no Flux artifact. Framework conventions live in the repo-root `AGENTS.md`; the runbook is `infra/README.md`. Paths here are relative to `clusters/omni/`.
 
 ### Independence
 
-Omni must not run on a cluster it manages, and it is the root of trust, so nothing depends on cluster0: images come from upstream registries (every `versions.ts` entry used here has `mirrored: false`), and there is no zot, Traefik or external-secrets dependency.
+Omni must not run on a cluster it manages, and it is the root of trust, so it depends on no other cluster: images come from upstream registries (every `versions.ts` entry used here has `mirrored: false`), and there is no zot or external-secrets dependency.
 
 ### Addressing
 

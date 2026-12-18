@@ -1,6 +1,6 @@
 # Omni cluster infrastructure
 
-Pulumi (TypeScript on Bun) builds a Talos cluster on Proxmox that runs Omni, then Omni manages every other cluster. The cluster is deliberately independent of cluster0: nothing here pulls through the zot mirror or depends on its Traefik.
+Pulumi (TypeScript on Bun) builds a Talos cluster on Proxmox that runs Omni, then Omni manages every other cluster. The cluster is deliberately independent of the other clusters: nothing here pulls through the zot mirror.
 
 Addresses, VLANs and hostnames all come from `site.ts` (`site.network`, `site.omni`, `site.proxmox`); `packages/core/network.ts` makes a wrong plan fail `bun run typecheck`.
 

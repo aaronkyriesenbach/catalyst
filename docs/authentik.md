@@ -16,14 +16,14 @@ Identity provider for the cluster. Apps use it through forward auth ([forward-au
 | `packages/shared-apps/oidc-secrets.ts`                | Receiver on a consumer cluster for the pushed client secrets                                                              |
 | `packages/platform/auth.ts`                           | authentik URL, forward-auth Middleware, issuer helper                                                                     |
 
-authentik runs only on the platform cluster. cluster0 keeps a scaled-to-zero copy (`clusters/cluster0/apps/authentik.ts`, no route) until its soak ends; see [authentik-cutover-runbook.md](authentik-cutover-runbook.md) for how the move was done and rolled back.
+authentik runs only on the platform cluster; see [authentik-cutover-runbook.md](authentik-cutover-runbook.md) for how the move from the retired cluster0 was done.
 
-The hostname is `authentikHostOptions` in `packages/platform/auth.ts`: `auth.lab53.net`, externally accessible because public apps send their users to it, so the route gets the default WAF profile on a Traefik cluster (the platform has no WAF; Cloudflare is the edge). Everything generated from it (provider URLs, the outpost host, each app's issuer) follows. Each hostname the server answers on yields its own issuer URL, so an app must use one consistently.
+The hostname is `authentikHostOptions` in `packages/platform/auth.ts`: `auth.lab53.net`, externally accessible because public apps send their users to it (the platform has no WAF; Cloudflare is the edge). Everything generated from it (provider URLs, the outpost host, each app's issuer) follows. Each hostname the server answers on yields its own issuer URL, so an app must use one consistently.
 
 ## One-time setup
 
-1. **SMTP.** Create SES SMTP credentials (SES console, SMTP settings). These are derived credentials, not the IAM access key `apprise` uses. Store them in AWS Secrets Manager as `lab53/cluster0/authentik/smtp-credentials` with the properties `host` (e.g. `email-smtp.us-east-1.amazonaws.com`), `username`, `password` and `from` (any address at the verified `lab53.net` domain). authentik starts without it, but recovery and invitation emails fail until it exists. Reloader only reacts to changes, not to an optional secret appearing for the first time, so after creating it run `kubectl -n authentik rollout restart deploy/authentik-server deploy/authentik-worker`. Without that the server keeps authentik's default sender (`authentik@localhost`), which SES rejects as unverified; later changes to the secret restart both automatically.
-2. **Break-glass admin.** On first start authentik creates `akadmin` with the generated password at `lab53/cluster0/authentik/authentik-bootstrap-password` (property `password`). It is only read on the first start.
+1. **SMTP.** Create SES SMTP credentials (SES console, SMTP settings). These are derived credentials, not the IAM access key `apprise` uses. Store them in AWS Secrets Manager as `lab53/platform/authentik/smtp-credentials` with the properties `host` (e.g. `email-smtp.us-east-1.amazonaws.com`), `username`, `password` and `from` (any address at the verified `lab53.net` domain). authentik starts without it, but recovery and invitation emails fail until it exists. Reloader only reacts to changes, not to an optional secret appearing for the first time, so after creating it run `kubectl -n authentik rollout restart deploy/authentik-server deploy/authentik-worker`. Without that the server keeps authentik's default sender (`authentik@localhost`), which SES rejects as unverified; later changes to the secret restart both automatically.
+2. **Break-glass admin.** On first start authentik creates `akadmin` with the generated password at `lab53/platform/authentik/authentik-bootstrap-password` (property `password`). It is only read on the first start.
 3. **Your own login.** Your user is declared in `users.config.ts` without a password or an email, because the repo is public. As `akadmin`, open Directory, Users, your user, set the email, and choose **Email recovery link**.
 
 ## Users
@@ -71,7 +71,7 @@ authentik allows one secret per provider, so for a minute or two after a rotatio
 
 Jellyfin's SSO plugin keeps its own copy of the secret, so Jellarr applies it: `apps/jellyfin/jellarr.ts` renders its config into a Secret (an ExternalSecret reading `oidc-jellyfin`) and the CronJob writes the whole `SSO-Auth` provider block (`OidConfigs.authentik`) into the plugin every 15 minutes. After a rotation Jellyfin SSO can therefore fail for up to about 15 minutes. The plugin links a user by the `preferred_username` claim, so an authentik username has to equal the Jellyfin one; those links (`CanonicalLinks`) live in Jellyfin and Jellarr leaves them alone.
 
-- Provider name `authentik`, which gives the callback `/sso/OID/redirect/authentik` that `clusters/cluster0/apps/jellyfin.ts` registers.
+- Provider name `authentik`, which gives the callback `/sso/OID/redirect/authentik` that `clusters/external/apps/jellyfin.ts` registers.
 - Role claim `groups`, role `jellyfin`, admin role `admin`. Both are authentik groups: `jellyfin` is the app's group and `admin` is the one declared in `users.config.ts`.
 - The login button in Dashboard, General, Login disclaimer is set by Jellarr and points at `/sso/OID/start/authentik`.
 

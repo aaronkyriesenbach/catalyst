@@ -79,7 +79,7 @@ multiple valid approaches, present the decision to the user. Examples:
 
 ### 6. Scaffold the App
 
-Write the app file at `clusters/cluster0/apps/<name>.ts` following the chosen kind's pattern.
+Write the app file at `clusters/<cluster>/apps/<name>.ts` (pick the cluster that should run it) following the chosen kind's pattern.
 
 **WorkloadApp checklist:**
 
@@ -94,9 +94,9 @@ Write the app file at `clusters/cluster0/apps/<name>.ts` following the chosen ki
 
 - `kind: "static"`, `name`, `resources` array
 - Each resource is an instantiated k8s model or a plain object
-- Helm charts go in `helmReleases: [{ chart, releaseName, values?, parameters? }]`, where `chart` is an entry in `packages/versions/versions.ts` `helmCharts` and `values` comes from `await readYaml(...)`. Chart output is only visible in ArgoCD or via `bun run render-chart <app>`, not `bun run render`.
+- Helm charts go in `helmReleases: [{ chart, releaseName, values?, parameters? }]`, where `chart` is an entry in `packages/versions/versions.ts` `helmCharts` and `values` comes from `await readYaml(...)`. Chart output is only visible via `bun run render-chart <app>` or the HelmRelease in `bun run render-flux <cluster> --app <app>`.
 
-If the app needs a subdirectory (e.g. `clusters/cluster0/apps/<name>/values.yaml`), create it.
+If the app needs a subdirectory (e.g. `clusters/<cluster>/apps/<name>/values.yaml`), create it.
 If files go into a ConfigMap, use `buildFileConfigMap(name, files)`. Shell scripts
 belong in their own `.sh` file (space-indented, not tabs) read with `readFile`,
 not inline in the TS; see AGENTS.md "Scripts and embedded files".
@@ -106,7 +106,7 @@ not inline in the TS; see AGENTS.md "Scripts and embedded files".
 Run the render to confirm the YAML output is valid:
 
 ```bash
-bun run render <app-name>
+bun run render-flux <cluster> --app <app-name>
 ```
 
 If it fails, read the error, fix, and re-render. Do not proceed until it passes.

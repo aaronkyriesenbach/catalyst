@@ -1,5 +1,7 @@
 # Handoff: PKI stack, omni-platform and follow-ups
 
+Historical: cluster0 was retired on 2026-12-18 (`docs/cluster0-decommission.md`). Paths and cluster0 steps below describe the lab as it was on the date below.
+
 State as of 2026-11-29. This document is for whoever picks up the remaining AWS IaC work. It assumes the repo conventions in `AGENTS.md`.
 
 ## Where things stand

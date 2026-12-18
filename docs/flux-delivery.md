@@ -1,8 +1,8 @@
 # Flux delivery: rendering and publishing a cluster
 
-Status: the renderer, the publish tool and the CI checks exist and were run locally. Tested: rendering (cluster0's apps through the renderer in a throwaway Flux-delivered copy, `flux build kustomization` on the output), and the push, skip, retag and pull logic against `ttl.sh` with Flux CLI v2.10.2. Not tested: pushing to ghcr.io (first run of `.github/workflows/publish.yml`), and Flux reconciling the output on a live cluster (needs the platform cluster).
+Status: the renderer, the publish tool and the CI checks exist and are in production use for every cluster. Not covered by tests: Flux reconciling the output on a live cluster (verified by running it).
 
-A cluster whose `delivery.kind` is `flux` is not rendered into Argo Applications. `packages/flux/` turns its apps into one OCI artifact; Flux reads the artifact and nothing else.
+Every cluster is delivered by Flux. `packages/flux/` turns a cluster's apps into one OCI artifact; Flux reads the artifact and nothing else.
 
 ## Artifact layout
 
@@ -41,7 +41,7 @@ The `OCIRepository` that `FluxInstance` creates is named `flux-system` in `flux-
 - **Helm:** `HelmRepository` or `OCIRepository` plus `HelmRelease` (in `flux-system`, `targetNamespace` is the app namespace) from `helmCharts`. `parameters` become nested `values` with Helm `--set` typing (`true`, `false`, `null`, integers; `\.` escapes and `[n]` indexes work); `skipCrds` maps to `install.crds`/`upgrade.crds: Skip`; `postRenderers` pass through.
 - **Kustomizations:** `interval: 10m`, `retryInterval: 1m`, `prune: true`, `wait: true`. An app with a chart and resources is split into `<app>-chart` (timeout `3m`, since a blocked `wait: true` Kustomization does not apply a fix until its timeout expires) and `<app>` (timeout `5m`, `dependsOn` the chart one). `BaseApp.healthTimeout` replaces the timeout for an app that takes long to become healthy.
 - **Ordering:** `BaseApp.dependsOn` (app names) becomes the Kustomization `dependsOn`, on the first Kustomization of the app. Every name must be an app on the cluster that renders something, with no cycle.
-- **Argo-only fields:** `project` is ignored; `autoSync: false` sets `suspend: true`; `serverSideApply` is Flux's default. `ignoreDifferences` fails the render naming the app: there is no mapping yet and no platform app uses it.
+- **Fields with no Flux effect:** `autoSync: false` sets `suspend: true`; `serverSideApply` is Flux's default.
 - **Checks that fail the render:** two `ExternalAuth` filters on one HTTPRoute rule (Cilium keeps only the last, silently); a namespaced object in a namespace no app on the cluster creates; the same object twice in one app (kustomize rejects it); two apps declaring the same Flux object; `dependsOn` problems. They are in `packages/flux/checks.ts`.
 - **Deterministic:** apps are rendered in file-name order and the tree is written in path order, so a content hash is stable. `render-flux <cluster> --check` renders twice and fails if the hashes differ; `verify.yml` also renders twice in separate processes and diffs.
 
@@ -55,7 +55,7 @@ bun run flux-clusters [--json]                 # clusters whose delivery is flux
 bun test packages/flux                         # renderer and check tests
 ```
 
-`bun run render-all` and `render-charts` iterate every cluster. cluster0 keeps its labels and output paths; other clusters are prefixed (`platform@render-<app>`, `platform@chart-<app>`, `platform@flux-artifact`) so a PR diff against the base still lines up. A Flux cluster's `render-<app>` output is that app's Flux objects and resources, and `flux-artifact` runs the cluster-wide checks.
+`bun run render-all` and `render-charts` iterate every cluster. Outputs are prefixed by cluster (`platform@render-<app>`, `platform@chart-<app>`, `platform@flux-artifact`) so a PR diff against the base still lines up. A Flux cluster's `render-<app>` output is that app's Flux objects and resources, and `flux-artifact` runs the cluster-wide checks.
 
 The exported function that writes a cluster's artifact is `renderCluster(clusterName, directory)` in `@catalyst/flux/artifact`; it returns the file map and the content hash. The sync path inside it is `flux` (`FLUX_SYNC_PATH`).
 

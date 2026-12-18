@@ -94,8 +94,8 @@ Environment variables are: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, 
 ## withForwardAuth
 
 Puts the app behind a login with authentik's embedded outpost. The app needs a
-`webPort`; it gets a `forward-auth` Middleware and an outpost rule on its route,
-and `clusters/cluster0/apps/authentik.ts` creates its group, provider and application.
+`webPort`; its route gets an outpost rule and an `ExternalAuth` filter,
+and `packages/shared-apps/authentik.ts` (on the platform) creates its group, provider and application.
 
 ```typescript
 withForwardAuth();
@@ -106,7 +106,7 @@ withForwardAuth({ skipPathRegex: ["^/api/webhook$"] });
 | --------------- | -------- | ---------------------------------------------------------- |
 | `skipPathRegex` | No       | Regexes for paths the outpost lets through without a login |
 
-Add the app's name to `apps` for each user in `clusters/cluster0/apps/authentik/users.config.ts`
+Add the app's name to `apps` for each user in `packages/shared-apps/authentik/users.config.ts`
 who should have access (`"all"` covers every app). See `docs/forward-auth.md`.
 
 ## withOidcClient
