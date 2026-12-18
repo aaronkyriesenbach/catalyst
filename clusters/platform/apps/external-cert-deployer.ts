@@ -15,6 +15,12 @@ import { AWS_STORE, awsRemoteKey } from "@catalyst/k8s/secrets";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { readFile } from "@catalyst/core/files";
 import { image } from "@catalyst/versions/images";
+import {
+  applianceBackendCertSecretName,
+  applianceBackendHostname,
+  applianceDeployCredsSecretName,
+  certifiedProxmoxNodes,
+} from "@catalyst/platform/appliances";
 import { site } from "@catalyst/site";
 import {
   appriseNotifiers,
@@ -59,10 +65,7 @@ const secretEnv = (name: string, secret: string, key: string): IEnvVar => ({
   valueFrom: { secretKeyRef: { name: secret, key } },
 });
 
-const deployedProxmoxNodes = ["andromeda", "sirius"];
-const proxmoxNodes = site.proxmox.nodes.filter(({ name }) =>
-  deployedProxmoxNodes.includes(name),
-);
+const proxmoxNodes = certifiedProxmoxNodes;
 const [firstNode] = proxmoxNodes;
 
 if (firstNode === undefined) {
@@ -111,9 +114,11 @@ const targets: DeployTarget[] = [
 ];
 
 const backendHostname = (target: DeployTarget) =>
-  `${target.name}.backend.${site.domain}`;
-const certSecretName = (target: DeployTarget) => `${target.name}-backend-cert`;
-const credsSecretName = (target: DeployTarget) => `${target.name}-deploy-creds`;
+  applianceBackendHostname(target.name);
+const certSecretName = (target: DeployTarget) =>
+  applianceBackendCertSecretName(target.name);
+const credsSecretName = (target: DeployTarget) =>
+  applianceDeployCredsSecretName(target.name);
 const cronJobName = (target: DeployTarget) => `${target.name}-cert-deploy`;
 
 const scriptConfigMap = buildFileConfigMap(scriptConfigMapName, {

@@ -23,7 +23,11 @@ const network: NetworkSetting = {
 
 export default {
   ...trustManager({
-    targetNamespaces: ["gateways", "external-cert-deployer"],
+    targetNamespaces: [
+      "gateways",
+      "external-cert-deployer",
+      "appliance-proxies",
+    ],
   }),
   network,
 };
