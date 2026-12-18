@@ -41,7 +41,7 @@ Moves the public apps and the public edge from cluster0 to the `external` cluste
 | immich                        | 23:50                 | final backup of Postgres, restored, server and ML started from Git afterwards      | 14,387 assets; the library mount check passes; a 300 MB upload over the LAN name succeeded                                                                                                                                       |
 | navidrome, forscore, typetype | 23:58                 | routes removed (navidrome, forscore); typetype's Application removed from cluster0 | cluster0's PVs of typetype (4) and navidrome were set to `Retain` first; both public names answer 503 or the login redirect                                                                                                      |
 
-All ten hostnames resolve to `10.53.50.50` on the LAN and through Cloudflare reach the new Tunnel. cluster0's Traefik still serves the `.int` names (Argo CD, Proxmox, TrueNAS, UniFi, dispatcharr, kyoo, qbittorrent, transmission); its `cloudflared` and `external-dns-ext` still run.
+All ten hostnames resolve to `10.53.50.50` on the LAN and through Cloudflare reach the new Tunnel. cluster0's Traefik served the `.int` names (Argo CD, Proxmox, TrueNAS, UniFi, dispatcharr, kyoo, qbittorrent, transmission) until they moved or were removed (`docs/platform-cutover.md`, appliance proxies); its `cloudflared` and `external-dns-ext` still run.
 
 ### Problems found and fixed
 
@@ -62,7 +62,7 @@ All ten hostnames resolve to `10.53.50.50` on the LAN and through Cloudflare rea
 ## Pending
 
 - Soak, then remove the cluster0 copies from Git: radicale, shakedown, trilium, linkwarden, jellyfin, bookorbit, immich, navidrome and forscore (their stateful volumes are in `Delete` classes on cluster0 except the six set to `Retain`: set the others to `Retain` first), and delete the authentik objects of each if they linger.
-- Retire cluster0's `cloudflared`, `external-dns-ext` and `crowdsec` once the soak is over; keep Traefik for the `.int` names until they move.
+- Retire cluster0's `cloudflared`, `external-dns-ext` and `crowdsec` once the soak is over; cluster0's Traefik no longer serves any hostname.
 - VolSync's temporary copy PVCs use the `Retain` class, so every scheduled backup on this cluster leaves another released volume on the NAS (also true on the other clusters; the fix is tracked in `~/downloads/teardown-checklist.md`, section 12).
 - Move VM 107 back to sirius when it has memory (see the runbook), and shrink cluster0's nodes (it now holds about 3 GiB per node).
 - The UniFi API key lives on this internet-facing cluster (`external-dns-int`); it is the same key the other clusters use, and UniFi lets every zone reach its gateway on 443.
