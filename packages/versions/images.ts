@@ -22,6 +22,21 @@ export function mirrorRepository(name: ImageEntry["name"]): string {
   throw new Error(`No mirror prefix for ${name}`);
 }
 
+export function mirrorParameters(
+  repositories: Readonly<Record<string, ImageEntry["name"]>>,
+): Record<string, string> {
+  if (cluster.imageSource === "upstream") {
+    return {};
+  }
+
+  return Object.fromEntries(
+    Object.entries(repositories).map(([key, name]) => [
+      key,
+      mirrorRepository(name),
+    ]),
+  );
+}
+
 function renderImage(entry: ImageEntry): string {
   const mirrored = cluster.imageSource === "mirror" && entry.mirrored;
   const repository = mirrored ? mirrorRepository(entry.name) : entry.name;

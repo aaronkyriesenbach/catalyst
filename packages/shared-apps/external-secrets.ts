@@ -6,6 +6,9 @@ import {
 } from "@catalyst/k8s/external-secrets";
 import { StatusGroup, tcpTarget } from "@catalyst/platform/status";
 import type { HelmRelease, StaticApp } from "@catalyst/core/types";
+import { mirrorParameters } from "@catalyst/versions/images";
+
+const externalSecretsImage = "ghcr.io/external-secrets/external-secrets";
 
 export type ExternalSecretsOptions = {
   auth: AwsSecretStoreAuth;
@@ -43,7 +46,14 @@ export function externalSecrets(options: ExternalSecretsOptions): StaticApp {
       {
         chart: "externalSecrets",
         releaseName: "external-secrets",
-        parameters: { installCRDs: "true" },
+        parameters: {
+          installCRDs: "true",
+          ...mirrorParameters({
+            "image.repository": externalSecretsImage,
+            "webhook.image.repository": externalSecretsImage,
+            "certController.image.repository": externalSecretsImage,
+          }),
+        },
         ...(values && { values }),
       },
     ],

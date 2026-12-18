@@ -123,7 +123,8 @@ export function buildNasPersistentVolumePair(
 }
 
 const DEFAULT_ISCSI_STORAGE = "10Gi";
-const DEFAULT_ISCSI_STORAGE_CLASS = "truenas-iscsi";
+export const ISCSI_STORAGE_CLASS = "truenas-iscsi";
+export const ISCSI_SCRATCH_STORAGE_CLASS = "truenas-iscsi-scratch";
 
 export type PersistentVolumeAccessMode = NonNullable<
   IPersistentVolumeClaimSpec["accessModes"]
@@ -151,7 +152,7 @@ export function buildIscsiPvcTemplate(
     metadata: { name },
     spec: buildPvcSpec({
       storage: storageRequest ?? DEFAULT_ISCSI_STORAGE,
-      storageClassName: DEFAULT_ISCSI_STORAGE_CLASS,
+      storageClassName: ISCSI_STORAGE_CLASS,
       accessModes: ["ReadWriteOnce"],
     }),
   };

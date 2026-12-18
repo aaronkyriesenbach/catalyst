@@ -3,11 +3,16 @@ import { parseAllDocuments } from "yaml";
 import type { ResourceLike, StaticApp } from "@catalyst/core/types";
 import { readFile } from "@catalyst/core/files";
 import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
+import {
+  ISCSI_SCRATCH_STORAGE_CLASS,
+  ISCSI_STORAGE_CLASS,
+} from "@catalyst/k8s/storage";
+import { mirrorParameters } from "@catalyst/versions/images";
 import { site } from "@catalyst/site";
 import { iscsiDirPostRenderers } from "./truenas-csi/iscsi-dir-patch";
 
 const namespace = "truenas-csi";
-const storageClassName = "truenas-iscsi";
+const storageClassName = ISCSI_STORAGE_CLASS;
 const credentialsSecretName = "truenas-api-credentials";
 const credentialsProperty = "api-key";
 const defaultPool = "tank";
@@ -104,6 +109,13 @@ function chartApp(reclaimPolicy: "Delete" | "Retain"): StaticApp {
               volumeBindingMode: "Immediate",
               parameters: storageClassParameters,
             },
+            {
+              name: ISCSI_SCRATCH_STORAGE_CLASS,
+              reclaimPolicy: "Delete",
+              allowVolumeExpansion: true,
+              volumeBindingMode: "Immediate",
+              parameters: storageClassParameters,
+            },
           ],
           volumeSnapshotClass: {
             enabled: true,
@@ -113,6 +125,21 @@ function chartApp(reclaimPolicy: "Delete" | "Retain"): StaticApp {
           extraObjects: [credentials.toJSON()],
         },
         postRenderers: iscsiDirPostRenderers,
+        parameters: mirrorParameters({
+          "image.driver.repository": "ghcr.io/truenas/truenas-csi",
+          "image.csiProvisioner.repository":
+            "registry.k8s.io/sig-storage/csi-provisioner",
+          "image.csiAttacher.repository":
+            "registry.k8s.io/sig-storage/csi-attacher",
+          "image.csiSnapshotter.repository":
+            "registry.k8s.io/sig-storage/csi-snapshotter",
+          "image.csiResizer.repository":
+            "registry.k8s.io/sig-storage/csi-resizer",
+          "image.nodeDriverRegistrar.repository":
+            "registry.k8s.io/sig-storage/csi-node-driver-registrar",
+          "image.livenessProbe.repository":
+            "registry.k8s.io/sig-storage/livenessprobe",
+        }),
       },
     ],
   };

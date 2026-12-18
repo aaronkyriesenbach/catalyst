@@ -5,14 +5,15 @@ import type { ResourceLike } from "@catalyst/core/types";
 import { cluster } from "@catalyst/core/cluster";
 import { RESTIC_PASSWORD_PROPERTY, resticPasswordId } from "./restic-password";
 import { AWS_STORE, awsRemoteKey } from "./secrets";
+import { ISCSI_SCRATCH_STORAGE_CLASS, ISCSI_STORAGE_CLASS } from "./storage";
 
 const RESTIC_SERVER_URL = "rest:http://restic-server.restic-server:8000";
 export const VOLSYNC_MOVER_POD_LABELS = {
   "lab53.net/backup-mover": "true",
 } as const;
 const VOLSYNC_API_VERSION = "volsync.backube/v1alpha1";
-const DEFAULT_SNAPSHOT_CLASS = "truenas-iscsi";
-const DEFAULT_STORAGE_CLASS = "truenas-iscsi";
+const DEFAULT_SNAPSHOT_CLASS = ISCSI_STORAGE_CLASS;
+const DEFAULT_STORAGE_CLASS = ISCSI_SCRATCH_STORAGE_CLASS;
 // UTC (VolSync cron): 05:00-10:00 is 00:00-05:00 EST, 01:00-06:00 in EDT.
 const BACKUP_WINDOW_START_HOUR = 5;
 const BACKUP_WINDOW_MINUTES = 300;

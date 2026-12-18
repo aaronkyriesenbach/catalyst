@@ -7,10 +7,11 @@ import { toYaml } from "@catalyst/core/yaml";
 import { helmCharts, type HelmChartEntry } from "@catalyst/versions/versions";
 import type { HelmRelease } from "@catalyst/core/types";
 
-const usage = `Usage: bun run render-chart <app-name>
+const usage = `Usage: bun run render-chart <app-name> [--skip-empty]
 
 Runs \`helm template\` for each of the app's helmReleases and prints the
 manifests. Requires the \`helm\` CLI (developer/CI tool only).
+--skip-empty exits 0 for an app that has no helmReleases.
 
 This approximates what Flux's helm-controller renders: hooks, kube versions
 and API versions can differ.`;
@@ -76,6 +77,10 @@ const name = arg.replace(/\.ts$/, "");
 const config = await loadAppConfig(`${name}.ts`);
 
 if (!config.helmReleases?.length) {
+  if (process.argv.includes("--skip-empty")) {
+    process.exit(0);
+  }
+
   console.error(`App '${name}' has no helmReleases`);
   process.exit(1);
 }
