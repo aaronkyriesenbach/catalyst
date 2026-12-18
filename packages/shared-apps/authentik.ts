@@ -43,6 +43,7 @@ import { readFile, readYaml } from "@catalyst/core/files";
 import {
   buildAppsBlueprint,
   buildClientSecretBlueprint,
+  buildEmailVerificationBlueprint,
 } from "./authentik/blueprint";
 import { collectOidcApps, type DeclaredApp } from "./authentik/collect";
 import { groups, users } from "./authentik/users.config";
@@ -50,6 +51,41 @@ import { groups, users } from "./authentik/users.config";
 const name = "authentik";
 const blueprintsConfigMap = `${name}-blueprints`;
 const CLIENT_SECRET_BLUEPRINT_KEY = "client-secret.yaml";
+
+export type ExternalOidcClient = {
+  name: string;
+  url: string;
+  launchUrl: string;
+  redirectPaths: readonly `/${string}`[];
+  secretRemoteKey: string;
+};
+
+export type AuthentikOptions = {
+  externalClients?: readonly ExternalOidcClient[];
+};
+
+function externalClientApp(client: ExternalOidcClient): DeclaredApp {
+  return {
+    name: client.name,
+    namespace: authentikNamespace,
+    url: client.url,
+    launchUrl: client.launchUrl,
+    oidc: {
+      kind: "oauth2",
+      redirectPaths: client.redirectPaths,
+      rotate: false,
+    },
+  };
+}
+
+function clientSecretTemplate(clientName: string) {
+  return {
+    data: {
+      [CLIENT_SECRET_BLUEPRINT_KEY]: buildClientSecretBlueprint(clientName),
+      client_secret: "{{ .client_secret }}",
+    },
+  };
+}
 
 type PushedDelivery = Extract<OidcSecretDelivery, { kind: "pushed" }>;
 
@@ -175,7 +211,8 @@ function outpostWildcardRoutes(): HTTPRoute[] {
   );
 }
 
-export function authentik(): StaticApp {
+export function authentik(options: AuthentikOptions = {}): StaticApp {
+  const externalClients = options.externalClients ?? [];
   const smtpSecret = awsRemoteKey(name, "smtp-credentials");
 
   const config: StaticApp = {
@@ -203,8 +240,15 @@ export function authentik(): StaticApp {
       const oidcApps = uniqueByName([
         ...localApps,
         ...remotes.flatMap((remote) => remote.apps),
+        ...externalClients.map(externalClientApp),
       ]);
+      const externalNames = new Set(
+        externalClients.map((client) => client.name),
+      );
       const oauth2Apps = oidcApps.filter((app) => app.oidc.kind === "oauth2");
+      const generatedApps = oauth2Apps.filter(
+        (app) => !externalNames.has(app.name),
+      );
       const localOauth2Apps = localApps.filter(
         (app) => app.oidc.kind === "oauth2",
       );
@@ -241,24 +285,24 @@ export function authentik(): StaticApp {
             secretKey: property,
           })),
         ),
-        ...oauth2Apps.flatMap((app) =>
+        ...generatedApps.flatMap((app) =>
           app.oidc.kind === "oauth2"
             ? buildGeneratedSecret(
                 oidcSecretName(app.name),
                 [{ key: "client_secret", length: 48, alphanumeric: true }],
                 {
                   rotate: app.oidc.rotate || undefined,
-                  template: {
-                    data: {
-                      [CLIENT_SECRET_BLUEPRINT_KEY]: buildClientSecretBlueprint(
-                        app.name,
-                      ),
-                      client_secret: "{{ .client_secret }}",
-                    },
-                  },
+                  template: clientSecretTemplate(app.name),
                 },
               )
             : [],
+        ),
+        ...externalClients.map((client) =>
+          buildAwsExternalSecret(
+            oidcSecretName(client.name),
+            [{ remoteKey: client.secretRemoteKey, secretKey: "client_secret" }],
+            { template: clientSecretTemplate(client.name) },
+          ),
         ),
         ...(localOauth2Apps.length > 0
           ? buildNamespaceSecretReader({
@@ -277,6 +321,7 @@ export function authentik(): StaticApp {
         "recovery-flow.yaml": recoveryFlow,
         "passkey-login.yaml": passkeyLogin,
         "enrollment-flow.yaml": enrollmentFlow,
+        "email-verification.yaml": buildEmailVerificationBlueprint(),
       });
 
       const referenceGrant =

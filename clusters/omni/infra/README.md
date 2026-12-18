@@ -62,7 +62,7 @@ The key also lands in AWS Secrets Manager (`lab53/omni/omni/etcd-encryption-key`
      pulumi -C clusters/omni/infra/config config set --secret infraProviderKey
    ```
 
-Log in at `https://omni.int.lab53.net` as `aaron@lab53.net` through Dex. The password is a Pulumi output: `pulumi stack output --show-secrets dexAdminPasswordOutput` in `omni-platform`.
+Log in at `https://omni.int.lab53.net` through Dex, which offers the authentik SSO connector and the break-glass user `aaron@lab53.net`. The password of the break-glass user is a Pulumi output: `pulumi stack output --show-secrets dexAdminPasswordOutput` in `omni-platform`. After the first install apply the SSO label rules (`omnictl apply -f clusters/omni/resources/label-rules.yaml`, see `../resources/README.md`); without them an SSO user is created with no role.
 
 ## Verify on first run
 

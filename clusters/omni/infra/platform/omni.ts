@@ -6,7 +6,7 @@ import * as random from "@pulumi/random";
 import * as tls from "@pulumi/tls";
 import { helmRelease } from "@catalyst/infra/helm";
 import { lockedDownNamespace } from "@catalyst/infra/namespace";
-import { image } from "@catalyst/versions/images";
+import { upstreamImage } from "@catalyst/versions/images";
 import { hostnames, wireguardIp, wireguardPort } from "../common";
 import { config, foundation, opts } from "./context";
 import { adminEmail, omniClientId, omniClientSecret } from "./dex";
@@ -143,8 +143,10 @@ export function deployOmni(): void {
               clientID: omniClientId,
               providerURL: advertised(hostnames.dex),
               scopes: ["openid", "profile", "email"],
+              autoCreateUsers: true,
             },
             initialUsers: [adminEmail],
+            recoveryAdmin: adminEmail,
           },
           services: {
             api: { advertisedURL: advertised(hostnames.omni) },
@@ -269,7 +271,7 @@ export function deployOmni(): void {
                 initContainers: [
                   {
                     name: "snapshot",
-                    image: image("etcd"),
+                    image: upstreamImage("etcd"),
                     command: ["etcdctl"],
                     args: [
                       `--endpoints=https://omni-etcd:${etcdPort}`,
@@ -290,7 +292,7 @@ export function deployOmni(): void {
                 containers: [
                   {
                     name: "upload",
-                    image: image("awsCli"),
+                    image: upstreamImage("awsCli"),
                     command: ["/bin/sh", "/scripts/upload.sh"],
                     envFrom: [
                       { secretRef: { name: awsCredentials.metadata.name } },

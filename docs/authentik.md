@@ -13,6 +13,7 @@ Identity provider for the cluster. Apps use it through forward auth ([forward-au
 | `packages/shared-apps/authentik/users.config.ts`      | Users enforced from Git                                                                                                   |
 | `packages/shared-apps/authentik/recovery-flow.yaml`   | Password recovery flow, also used to email a user a set-password link                                                     |
 | `packages/shared-apps/authentik/enrollment-flow.yaml` | Invitation-only enrollment flow                                                                                           |
+| `packages/platform/omni-sso.ts`                       | Names of the Omni SSO client, its Dex hostname and the AWS secret shared with the Omni stack                              |
 | `packages/shared-apps/oidc-secrets.ts`                | Receiver on a consumer cluster for the pushed client secrets                                                              |
 | `packages/platform/auth.ts`                           | authentik URL, forward-auth Middleware, issuer helper                                                                     |
 
@@ -74,6 +75,16 @@ Jellyfin's SSO plugin keeps its own copy of the secret, so Jellarr applies it: `
 - Provider name `authentik`, which gives the callback `/sso/OID/redirect/authentik` that `clusters/external/apps/jellyfin.ts` registers.
 - Role claim `groups`, role `jellyfin`, admin role `admin`. Both are authentik groups: `jellyfin` is the app's group and `admin` is the one declared in `users.config.ts`.
 - The login button in Dashboard, General, Login disclaimer is set by Jellarr and points at `/sso/OID/start/authentik`.
+
+## Email verification
+
+authentik keeps no verified flag on a user, and since 2025.10 its default `email` scope always sends `email_verified: false`. An app that needs a verified address (Omni identifies users by email and rejects an unverified one) would never accept a login, so every OIDC provider uses the `catalyst OAuth Mapping: OpenID 'email'` scope mapping from `blueprint.ts` instead. It sends `email_verified: true` only when the user's `email_verified_address` attribute equals their current `email`, so changing the address makes it `false` again until it is confirmed.
+
+The `catalyst-email-verification` blueprint (`buildEmailVerificationBlueprint`) sets the attribute. It adds a mandatory email stage (`verify-email`, template `account_confirmation`) to the invitation enrollment flow (order 30, after the user is written) and to `default-user-settings-flow` (order 110, after the new address is saved). A policy on each of those bindings runs when the flow resumes from the emailed link and saves the attribute only when the flow token belongs to the same user. Users created before this existed have no attribute: set `email_verified_address` to their address once in the admin UI (Directory, Users, Attributes).
+
+## External OIDC clients
+
+A client whose app is not on a catalyst cluster, such as Dex for Omni, is passed to the factory as `externalClients` in `clusters/platform/apps/authentik.ts`. It gets the same group, provider, application and policy binding as an app, but its secret is read from AWS Secrets Manager (`secretRemoteKey`) instead of being generated, is not rotated and is not pushed anywhere, because the consumer owns the value. The `omni` client's secret is created by the `omni-platform` Pulumi stack (`clusters/omni/AGENTS.md`).
 
 ## First boot
 

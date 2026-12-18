@@ -1,4 +1,5 @@
 import { allocationsOf, ipOf } from "@catalyst/core/network";
+import { dexHostname, omniHostname } from "@catalyst/platform/omni-sso";
 import { site } from "@catalyst/site";
 import { infraVersions } from "@catalyst/versions/versions";
 
@@ -27,8 +28,8 @@ export const kubernetesVersion = infraVersions.kubernetes.version.replace(
 const lab = `int.${site.domain}`;
 
 export const hostnames = {
-  omni: `omni.${lab}`,
+  omni: omniHostname,
   kubernetes: `omni-k8s.${lab}`,
   siderolink: `omni-siderolink.${lab}`,
-  dex: `dex.${lab}`,
+  dex: dexHostname,
 } as const;

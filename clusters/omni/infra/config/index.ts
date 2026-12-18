@@ -4,7 +4,7 @@ import * as pulumi from "@pulumi/pulumi";
 import { stringify } from "yaml";
 import { kubernetesProvider } from "@catalyst/infra/kubeconfig";
 import { lockedDownNamespace } from "@catalyst/infra/namespace";
-import { image } from "@catalyst/versions/images";
+import { upstreamImage } from "@catalyst/versions/images";
 import { hostnames } from "../common";
 import { ciliumPolicy, dnsEgress } from "../policies";
 
@@ -76,7 +76,7 @@ new k8s.apps.v1.Deployment(
           containers: [
             {
               name: "provider",
-              image: image("omniInfraProviderProxmox"),
+              image: upstreamImage("omniInfraProviderProxmox"),
               args: [
                 "--config-file=/config/config.yaml",
                 `--omni-api-endpoint=https://${hostnames.omni}`,

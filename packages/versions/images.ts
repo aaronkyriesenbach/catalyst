@@ -48,6 +48,12 @@ export function image(key: ImageKey): string {
   return renderImage(images[key]);
 }
 
+export function upstreamImage(key: ImageKey): string {
+  const entry = images[key];
+
+  return `${entry.name}:${entry.tag}`;
+}
+
 export function postgresImage(major: PostgresMajor): string {
   return renderImage(postgresImages[major]);
 }

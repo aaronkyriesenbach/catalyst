@@ -12,8 +12,21 @@ import type { DeclaredUser } from "./users.config";
 export type OidcApp = {
   name: string;
   url: string;
+  launchUrl?: string;
   oidc: OidcDeclaration;
 };
+
+export const EMAIL_VERIFIED_ATTRIBUTE = "email_verified_address";
+
+const EMAIL_SCOPE_MAPPING_ID = "scope-email-verified";
+
+const EMAIL_SCOPE_EXPRESSION = `email = request.user.email
+verified_address = request.user.attributes.get("${EMAIL_VERIFIED_ATTRIBUTE}")
+return {
+    "email": email,
+    "email_verified": bool(email and verified_address == email),
+}
+`;
 
 export const APPS_BLUEPRINT_NAME = "catalyst-apps";
 
@@ -96,12 +109,25 @@ const PROXY_SESSION_VALIDITY = "minutes=15";
 const adminsGroup = () =>
   new Find("authentik_core.group", "name", "authentik Admins");
 
-function scopeMapping(scope: "openid" | "email" | "profile"): Find {
+function scopeMapping(scope: "openid" | "profile"): Find {
   return new Find(
     "authentik_providers_oauth2.scopemapping",
     "managed",
     `goauthentik.io/providers/oauth2/scope-${scope}`,
   );
+}
+
+function emailScopeMappingEntry(): Entry {
+  return {
+    model: "authentik_providers_oauth2.scopemapping",
+    id: EMAIL_SCOPE_MAPPING_ID,
+    identifiers: { name: "catalyst OAuth Mapping: OpenID 'email'" },
+    attrs: {
+      scope_name: "email",
+      description: "Email, verified only through the catalyst email flows",
+      expression: EMAIL_SCOPE_EXPRESSION,
+    },
+  };
 }
 
 // Blueprints are applied in no fixed order on first boot, so each one first waits for the
@@ -166,7 +192,7 @@ function providerEntry(app: OidcApp): Entry {
       ),
       property_mappings: [
         scopeMapping("openid"),
-        scopeMapping("email"),
+        new KeyOf(EMAIL_SCOPE_MAPPING_ID),
         scopeMapping("profile"),
       ],
     },
@@ -175,6 +201,7 @@ function providerEntry(app: OidcApp): Entry {
 
 function appEntries(app: OidcApp): Entry[] {
   const { name, url } = app;
+  const launchUrl = app.launchUrl ?? url;
 
   return [
     {
@@ -191,7 +218,7 @@ function appEntries(app: OidcApp): Entry[] {
       attrs: {
         name,
         provider: new KeyOf(providerId(name)),
-        meta_launch_url: url,
+        meta_launch_url: launchUrl,
       },
     },
     {
@@ -298,7 +325,10 @@ export function buildAppsBlueprint(
     requiredBlueprint("Default - Invalidation flow"),
     requiredBlueprint("authentik Bootstrap"),
     ...(needsScopes
-      ? [requiredBlueprint("System - OAuth2 Provider - Scopes")]
+      ? [
+          requiredBlueprint("System - OAuth2 Provider - Scopes"),
+          emailScopeMappingEntry(),
+        ]
       : []),
     ...apps.flatMap(appEntries),
     ...extraGroups.map(extraGroupEntry),
@@ -319,5 +349,82 @@ export function buildClientSecretBlueprint(appName: string): string {
       identifiers: { name: appName },
       attrs: { client_secret: CLIENT_SECRET_PLACEHOLDER },
     },
+  ]);
+}
+
+export const EMAIL_VERIFICATION_BLUEPRINT_NAME = "catalyst-email-verification";
+
+const RECORD_VERIFIED_EMAIL_EXPRESSION = `user = request.context.get("pending_user")
+token = request.context.get("is_restored")
+if user and user.pk and user.email and token and token.user_id == user.pk:
+    user.attributes["${EMAIL_VERIFIED_ATTRIBUTE}"] = user.email
+    user.save(update_fields=["attributes"])
+return True
+`;
+
+const emailVerifiedFlows = [
+  {
+    slug: "enrollment-invitation",
+    blueprint: "catalyst-enrollment-flow",
+    order: 30,
+  },
+  {
+    slug: "default-user-settings-flow",
+    blueprint: "Default - User settings flow",
+    order: 110,
+  },
+] as const;
+
+export function buildEmailVerificationBlueprint(): string {
+  const stageId = "stage-email";
+  const policyId = "policy-record-verified-email";
+
+  return renderBlueprint(EMAIL_VERIFICATION_BLUEPRINT_NAME, [
+    ...emailVerifiedFlows.map((flow) => requiredBlueprint(flow.blueprint)),
+    {
+      model: "authentik_stages_email.emailstage",
+      id: stageId,
+      identifiers: { name: "verify-email" },
+      attrs: {
+        use_global_settings: true,
+        token_expiry: "hours=24",
+        subject: "Confirm your email address",
+        template: "email/account_confirmation.html",
+        activate_user_on_success: false,
+        recovery_max_attempts: 5,
+        recovery_cache_timeout: "minutes=5",
+      },
+    },
+    {
+      model: "authentik_policies_expression.expressionpolicy",
+      id: policyId,
+      identifiers: { name: "verify-email-record-address" },
+      attrs: { expression: RECORD_VERIFIED_EMAIL_EXPRESSION },
+    },
+    ...emailVerifiedFlows.flatMap((flow): Entry[] => {
+      const bindingId = `binding-email-${flow.slug}`;
+
+      return [
+        {
+          model: "authentik_flows.flowstagebinding",
+          id: bindingId,
+          identifiers: {
+            target: new Find("authentik_flows.flow", "slug", flow.slug),
+            stage: new KeyOf(stageId),
+            order: flow.order,
+          },
+          attrs: { evaluate_on_plan: false, re_evaluate_policies: true },
+        },
+        {
+          model: "authentik_policies.policybinding",
+          identifiers: {
+            policy: new KeyOf(policyId),
+            target: new KeyOf(bindingId),
+            order: 0,
+          },
+          attrs: { enabled: true, negate: false, timeout: 30 },
+        },
+      ];
+    }),
   ]);
 }

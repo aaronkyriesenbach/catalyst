@@ -4,6 +4,7 @@ Objects that live inside Omni and are applied with `omnictl`, not Pulumi. Pulumi
 
 | Path                          | Kind                  | Apply with                                |
 | ----------------------------- | --------------------- | ----------------------------------------- |
+| `label-rules.yaml`            | `SAMLLabelRule`       | `omnictl apply -f <file>`                 |
 | `<outdir>/machine-class.yaml` | `MachineClass`        | `omnictl apply -f <file>`                 |
 | `<outdir>/omni-cluster.yaml`  | Omni cluster template | `omnictl cluster template sync -f <file>` |
 

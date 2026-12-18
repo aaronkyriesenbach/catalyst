@@ -3,6 +3,8 @@ import * as pulumi from "@pulumi/pulumi";
 import * as random from "@pulumi/random";
 import { helmRelease } from "@catalyst/infra/helm";
 import { lockedDownNamespace } from "@catalyst/infra/namespace";
+import { omniSsoClientName, omniSsoIssuer } from "@catalyst/platform/omni-sso";
+import { site } from "@catalyst/site";
 import { hostnames } from "../common";
 import { opts } from "./context";
 import { gateway, gatewayName, gatewayNamespace } from "./gateway";
@@ -28,7 +30,14 @@ ciliumPolicy(
   namespace.name,
   {
     ingress: [fromGateway([5556])],
-    egress: [dnsEgress, apiServerEgress],
+    egress: [
+      dnsEgress,
+      apiServerEgress,
+      {
+        toCIDR: [`${site.platform.gateways.internal}/32`],
+        toPorts: [{ ports: [{ port: "443", protocol: "TCP" }] }],
+      },
+    ],
   },
   { ...opts, parent: namespace.namespace },
 );
@@ -45,6 +54,11 @@ export const omniClientSecret = new random.RandomPassword(
 
 const adminUserId = new random.RandomUuid("dex-admin-user-id");
 
+export const authentikClientSecret = new random.RandomPassword(
+  "authentik-oidc-client-secret",
+  { length: 48, special: false },
+);
+
 const env = new k8s.core.v1.Secret(
   "dex-env",
   {
@@ -52,6 +66,7 @@ const env = new k8s.core.v1.Secret(
     stringData: {
       OMNI_CLIENT_SECRET: omniClientSecret.result,
       ADMIN_PASSWORD_HASH: adminPassword.bcryptHash,
+      AUTHENTIK_CLIENT_SECRET: authentikClientSecret.result,
     },
   },
   opts,
@@ -87,6 +102,21 @@ const dex = helmRelease(
         web: { http: "0.0.0.0:5556" },
         oauth2: { skipApprovalScreen: false },
         enablePasswordDB: true,
+        connectors: [
+          {
+            type: "oidc",
+            id: "authentik",
+            name: "authentik",
+            config: {
+              issuer: omniSsoIssuer,
+              clientID: omniSsoClientName,
+              clientSecret: "$AUTHENTIK_CLIENT_SECRET",
+              redirectURI: `${issuer}/callback`,
+              scopes: ["openid", "profile", "email"],
+              insecureEnableGroups: true,
+            },
+          },
+        ],
         staticClients: [
           {
             id: omniClientId,

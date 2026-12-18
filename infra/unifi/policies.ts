@@ -158,6 +158,11 @@ export const policyRules: readonly PolicyRule[] = [
   ),
   { name: "omni-to-internet", from: "omni", to: "external", protocol: "all" },
   ...tcpPorts(
+    [443],
+    { from: "omni", to: platformZone, toIps: [platformGatewayInternal] },
+    "omni-to-platform-gateway",
+  ),
+  ...tcpPorts(
     [443, 3260, 2049, 111],
     { from: platformZone, to: "internal", toIps: [site.nas.ip] },
     "platform-to-nas",

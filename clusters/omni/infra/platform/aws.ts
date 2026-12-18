@@ -1,19 +1,38 @@
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
 import { awsSecretKey } from "@catalyst/infra/aws-keys";
+import { omniSsoSecret } from "@catalyst/platform/omni-sso";
 import { clusterName } from "../common";
 import { config } from "./context";
-import { dexAdminPassword } from "./dex";
+import { authentikClientSecret, dexAdminPassword } from "./dex";
 
-const secrets: Readonly<Record<string, pulumi.Input<string>>> = {
-  "etcd-encryption-key": config.requireSecret("etcdEncryptionKey"),
-  "dex-admin-password": dexAdminPassword,
+type StoredSecret = {
+  readonly key: string;
+  readonly value: pulumi.Input<string>;
 };
 
-for (const [name, value] of Object.entries(secrets)) {
-  const secret = new aws.secretsmanager.Secret(name, {
-    name: awsSecretKey(clusterName, "omni", name),
-  });
+const omniSecret = (
+  name: string,
+  value: pulumi.Input<string>,
+): StoredSecret => ({
+  key: awsSecretKey(clusterName, "omni", name),
+  value,
+});
+
+const secrets: Readonly<Record<string, StoredSecret>> = {
+  "etcd-encryption-key": omniSecret(
+    "etcd-encryption-key",
+    config.requireSecret("etcdEncryptionKey"),
+  ),
+  "dex-admin-password": omniSecret("dex-admin-password", dexAdminPassword),
+  "authentik-oidc-client-secret": {
+    key: awsSecretKey("platform", omniSsoSecret.namespace, omniSsoSecret.name),
+    value: authentikClientSecret.result,
+  },
+};
+
+for (const [name, { key, value }] of Object.entries(secrets)) {
+  const secret = new aws.secretsmanager.Secret(name, { name: key });
 
   new aws.secretsmanager.SecretVersion(name, {
     secretId: secret.id,

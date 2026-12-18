@@ -1,4 +1,12 @@
 import { authentik } from "@catalyst/shared-apps/authentik";
+import { awsRemoteKey } from "@catalyst/k8s/secrets";
+import {
+  dexCallbackPath,
+  dexHostname,
+  omniHostname,
+  omniSsoClientName,
+  omniSsoSecret,
+} from "@catalyst/platform/omni-sso";
 import {
   apiServerEgress,
   gateway,
@@ -51,7 +59,20 @@ const network: NetworkSetting = {
 };
 
 export default {
-  ...authentik(),
+  ...authentik({
+    externalClients: [
+      {
+        name: omniSsoClientName,
+        url: `https://${dexHostname}`,
+        launchUrl: `https://${omniHostname}`,
+        redirectPaths: [dexCallbackPath],
+        secretRemoteKey: awsRemoteKey(
+          omniSsoSecret.namespace,
+          omniSsoSecret.name,
+        ),
+      },
+    ],
+  }),
   dependsOn: [
     "external-secrets",
     "truenas-csi",

@@ -1,0 +1,19 @@
+metadata:
+  namespace: default
+  type: SAMLLabelRules.omni.sidero.dev
+  id: oidc-group-admin
+spec:
+  matchlabels:
+    - oidc.omni.sidero.dev/groups/admin
+  assignrole: Admin
+  updateoneachlogin: true
+---
+metadata:
+  namespace: default
+  type: SAMLLabelRules.omni.sidero.dev
+  id: oidc-group-omni
+spec:
+  matchlabels:
+    - oidc.omni.sidero.dev/groups/omni
+  assignrole: Reader
+  updateoneachlogin: true

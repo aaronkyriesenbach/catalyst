@@ -1,14 +1,16 @@
 import { cluster } from "@catalyst/core/cluster";
-import { appUrl } from "./hostnames";
-import { authentikHostname, authentikHostOptions } from "./authentik-host";
+import {
+  authentikHostname,
+  authentikHostOptions,
+  authentikUrl,
+  oidcIssuer,
+} from "./authentik-host";
 
-export { authentikHostname, authentikHostOptions };
+export { authentikHostname, authentikHostOptions, authentikUrl, oidcIssuer };
 
 export const authentikNamespace = "authentik";
 export const authentikServiceName = "authentik-server";
 export const authentikServicePort = 80;
-
-export const authentikUrl = appUrl("authentik", authentikHostOptions);
 
 export const DEFAULT_CLIENT_SECRET_ROTATION = "2160h";
 
@@ -41,10 +43,6 @@ export const FORWARD_AUTH_ALLOWED_RESPONSE_HEADERS = [
 ];
 
 export const FORWARD_AUTH_IDENTITY_HEADERS = FORWARD_AUTH_RESPONSE_HEADERS;
-
-export function oidcIssuer(slug: string): string {
-  return `${authentikUrl}/application/o/${slug}/`;
-}
 
 export function oidcDiscoveryUrl(slug: string): string {
   return `${oidcIssuer(slug)}.well-known/openid-configuration`;
