@@ -140,6 +140,34 @@ const dex = helmRelease(
   { ...opts, dependsOn: [namespace.namespace] },
 );
 
+new k8s.apps.v1.DeploymentPatch(
+  "dex-startup-probe",
+  {
+    metadata: {
+      name: "dex",
+      namespace: namespace.name,
+      annotations: { "pulumi.com/patchForce": "true" },
+    },
+    spec: {
+      template: {
+        spec: {
+          containers: [
+            {
+              name: "dex",
+              startupProbe: {
+                httpGet: { path: "/healthz/live", port: "telemetry" },
+                periodSeconds: 5,
+                failureThreshold: 60,
+              },
+            },
+          ],
+        },
+      },
+    },
+  },
+  { ...opts, dependsOn: [dex] },
+);
+
 new k8s.apiextensions.CustomResource(
   "dex-route",
   {
