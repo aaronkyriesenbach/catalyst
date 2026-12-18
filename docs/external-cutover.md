@@ -63,6 +63,6 @@ All ten hostnames resolve to `10.53.50.50` on the LAN and through Cloudflare rea
 
 - Soak, then remove the cluster0 copies from Git: radicale, shakedown, trilium, linkwarden, jellyfin, bookorbit, immich, navidrome and forscore (their stateful volumes are in `Delete` classes on cluster0 except the six set to `Retain`: set the others to `Retain` first), and delete the authentik objects of each if they linger.
 - Retire cluster0's `cloudflared`, `external-dns-ext` and `crowdsec` once the soak is over; cluster0's Traefik no longer serves any hostname.
-- VolSync's temporary copy PVCs use the `Retain` class, so every scheduled backup on this cluster leaves another released volume on the NAS (also true on the other clusters; the fix is tracked in `~/downloads/teardown-checklist.md`, section 12).
+- VolSync's temporary copy PVCs used the `Retain` class and left a released volume per backup on every cluster; since 2026-12-18 they use the `truenas-iscsi-scratch` class (`Delete`), see Backups in `AGENTS.md`.
 - Move VM 107 back to sirius when it has memory (see the runbook), and shrink cluster0's nodes (it now holds about 3 GiB per node).
 - The UniFi API key lives on this internet-facing cluster (`external-dns-int`); it is the same key the other clusters use, and UniFi lets every zone reach its gateway on 443.
