@@ -9,7 +9,7 @@
         "@kubernetes-models/external-secrets": "^2.0.0",
         "@kubernetes-models/flux-cd": "4.0.0",
         "@kubernetes-models/gateway-api": "^2.0.0",
-        "@muhlba91/pulumi-proxmoxve": "8.7.0",
+        "@muhlba91/pulumi-proxmoxve": "8.8.1",
         "@pulumi/aws": "7.56.0",
         "@pulumi/cloudflare": "6.25.0",
         "@pulumi/command": "1.3.0",
@@ -58,7 +58,7 @@
 
     "@logdna/tail-file": ["@logdna/tail-file@2.2.0", "", {}, "sha512-XGSsWDweP80Fks16lwkAUIr54ICyBs6PsI4mpfTLQaWgEJRtY9xEV+PeyDpJ+sJEGZxqINlpmAwe/6tS1pP8Ng=="],
 
-    "@muhlba91/pulumi-proxmoxve": ["@muhlba91/pulumi-proxmoxve@8.7.0", "", { "dependencies": { "@pulumi/pulumi": "^3.0.0" } }, "sha512-Kn7OlpVzWaeyQDYVdgiXH0hLWdFY3mTeCTH3lyJXOVDhbq9VleTNKSLTQP4Bcbb0Jvxahy3Giu614Op0QJKYlQ=="],
+    "@muhlba91/pulumi-proxmoxve": ["@muhlba91/pulumi-proxmoxve@8.8.1", "", { "dependencies": { "@pulumi/pulumi": "^3.0.0" } }, "sha512-dap3pt7gPBzKe/pIVrjs+hQ77szgr00cDaPwbJG2X3qawASHCYE8p18tAddBAHrSwDA29wSmWf4QMaOpDnJJFQ=="],
 
     "@opentelemetry/api": ["@opentelemetry/api@1.9.1", "", {}, "sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q=="],
 
