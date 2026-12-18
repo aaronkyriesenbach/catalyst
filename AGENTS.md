@@ -12,6 +12,7 @@ catalyst/
 │   ├── omni/                # Talos cluster that runs Omni; Pulumi only, no apps/ (see clusters/omni/AGENTS.md)
 │   ├── platform/            # Omni-created Talos cluster for the shared services, delivered by Flux (see clusters/platform/AGENTS.md); omni.ts holds its Omni template inputs
 │   ├── internal/            # Omni-created Talos cluster for the private workloads, delivered by Flux (see clusters/internal/AGENTS.md and docs/internal-cluster-runbook.md); infra/secrets holds its Pulumi-owned secrets
+│   ├── external/            # Omni-created Talos cluster for the public apps and the public edge (Cloudflare Tunnel, external Gateway), delivered by Flux (see clusters/external/AGENTS.md and docs/external-cluster-runbook.md); infra/secrets holds its Pulumi-owned secrets
 │   └── cluster0/            # One directory per cluster; everything about that cluster lives here
 │       ├── cluster.ts       # Cluster definition: network, VIPs, tunnel, Argo projects
 │       ├── apps/            # Each top-level *.ts exports default AppConfig (apps/<name>/ holds its values, scripts, helpers)

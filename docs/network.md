@@ -14,11 +14,11 @@ Each VLAN is a UniFi zone of the same name, and a lab VLAN `N` is `10.53.N.0/24`
 | 20   | omni             | Omni cluster, nodes `.21` to `.23`  | API `10.53.20.10`, Omni Gateway `.50` (HTTPS), SideroLink WireGuard `.51` (UDP)                        |
 | 30   | platform         | platform cluster                    | API `10.53.30.10`, internal Gateway `.50` (LAN and downstream), external Gateway `.51`                 |
 | 40   | internal-cluster | internal workload cluster           | API `10.53.40.10`, internal Gateway `.50` (LAN, platform checks and the external-cluster rustnzb path) |
-| 50   | external-cluster | externally exposed workload cluster | none yet                                                                                               |
+| 50   | external-cluster | externally exposed workload cluster | API `10.53.50.10`, internal Gateway `.50` (LAN, platform checks), external Gateway `.51` (cloudflared) |
 
 The platform Gateways are Cilium Gateways in the `gateways` namespace. `.50` serves every `*.lab53.net` and `*.int.lab53.net` host (zot, authentik, Gatus, Grafana); `.51` is reached only by cloudflared, through the in-cluster Service `cilium-gateway-external.gateways.svc`. There is no third VIP for downstream clusters: they use `10.53.30.50:443`, and the mirror host is `zot.int.lab53.net` (needs real DNS before a downstream node boots), the OIDC issuer `auth.lab53.net`. The firewall cannot tell zot, forward auth and the OIDC back-channel apart on that address, so the tightening is at L7 (zot is read-only), in the cluster (section 3) and, later, workload identity (mTLS or SPIFFE).
 
-Cluster pod and service CIDRs (`clusters/platform/cluster.ts`): `10.60.0.0/16` and `10.61.0.0/16`; the internal cluster uses `10.62.0.0/16` and `10.63.0.0/16`.
+Cluster pod and service CIDRs (`clusters/platform/cluster.ts`): `10.60.0.0/16` and `10.61.0.0/16`; the internal cluster uses `10.62.0.0/16` and `10.63.0.0/16`, the external cluster `10.64.0.0/16` and `10.65.0.0/16`.
 
 ## 2. Allowed flows
 
@@ -43,6 +43,10 @@ Every rule is an ALLOW between two zones; return traffic is allowed automaticall
 | `internal-cluster-to-platform-gateway`                          | internal-cluster                             | `10.53.30.50`                                | TCP 443                                   | mirror pulls, forward auth, OIDC back-channel                                               |
 | `external-cluster-to-platform-gateway`                          | external-cluster                             | `10.53.30.50`                                | TCP 443                                   | same                                                                                        |
 | `internal-cluster-to-nas`                                       | internal-cluster                             | NAS                                          | TCP 443, 3260, 2049, 111                  | truenas-csi API, iSCSI volumes, NFS media and restic-server                                 |
+| `external-cluster-to-nas`                                       | external-cluster                             | NAS                                          | TCP 443, 3260, 2049, 111                  | truenas-csi API, iSCSI volumes, NFS (Immich's library, Jellyfin's media) and restic-server  |
+| `lan-to-external-gateway`                                       | internal                                     | external-cluster Gateway `10.53.50.50`       | TCP 80, 443                               | browsers reaching the public apps by their public names (no Cloudflare body cap)            |
+| `platform-to-external-api`                                      | platform                                     | external-cluster API VIP `10.53.50.10`       | TCP 6443                                  | the platform's ESO pushes OIDC client secrets                                               |
+| `platform-to-external-gateway`                                  | platform                                     | `10.53.50.50`                                | TCP 443                                   | Gatus route checks                                                                          |
 | `lan-to-internal-gateway`                                       | internal                                     | internal-cluster Gateway `10.53.40.50`       | TCP 80, 443                               | browsers and cluster0's bookorbit reaching the internal apps                                |
 | `platform-to-internal-api`                                      | platform                                     | internal-cluster API VIP `10.53.40.10`       | TCP 6443                                  | the platform's ESO pushes OIDC client secrets                                               |
 | `platform-to-internal-gateway`                                  | platform                                     | `10.53.40.50`                                | TCP 443                                   | Gatus route checks                                                                          |
@@ -55,6 +59,8 @@ Every rule is an ALLOW between two zones; return traffic is allowed automaticall
 | `lab-mgmt-to-internet`                                          | lab-mgmt                                     | external                                     | all                                       | PVE updates, NTP                                                                            |
 
 `tv-ad-block` and `roku-ad-block` are BLOCK rules for two LAN devices and unrelated to the clusters.
+
+TESTED from a pod of the external cluster in an exempt namespace (only UniFi decides): the zone reaches `10.53.30.50:443`, `10.53.40.50:443`, the NAS on 443, Omni's Gateway on 443 and the internet on 443; it does not reach Proxmox (`10.53.10.21:8006`), the admin workstation, other LAN hosts, Omni's API, the platform's API or external Gateway `.51`, the internal cluster's API, cluster0's Gateway and API, the NAS on 22, or the internet on 80 and 8080. The one exception that cannot be closed is the UniFi gateway `192.168.1.1:443`, which every zone reaches by default and which `external-dns-int` uses.
 
 ### Cilium layer (platform cluster, declared in `clusters/platform/apps/*.ts`)
 
@@ -150,7 +156,7 @@ Cilium:
 
 ## 6. UniFi egress policy
 
-Applied (Pulumi, `infra/unifi/policies.ts`): the LAN rule to the platform no longer includes the external Gateway `.51` (the tunnel reaches it through the in-cluster Service), and each managed zone reaches the internet only on the ports in section 2, followed by a BLOCK rule. TESTED on the platform zone: TCP 443 and 53 and UDP 53 work, TCP 80, 8080, 853, 2053 and 8443 to `1.1.1.1` are refused, nodes stay Ready, an image no node had pulls, zot syncs five registries cold, the cloudflared tunnel keeps 4 connections per pod, the LAN reaches `10.53.30.50` and not `.51`. The same rules are generated for `internal-cluster` and `external-cluster` (`managedClusterRules`); no cluster exists in those zones yet, so that is DOCS-ONLY.
+Applied (Pulumi, `infra/unifi/policies.ts`): the LAN rule to the platform no longer includes the external Gateway `.51` (the tunnel reaches it through the in-cluster Service), and each managed zone reaches the internet only on the ports in section 2, followed by a BLOCK rule. TESTED on the platform zone: TCP 443 and 53 and UDP 53 work, TCP 80, 8080, 853, 2053 and 8443 to `1.1.1.1` are refused, nodes stay Ready, an image no node had pulls, zot syncs five registries cold, the cloudflared tunnel keeps 4 connections per pod, the LAN reaches `10.53.30.50` and not `.51`. The same rules are generated for `internal-cluster` and `external-cluster` (`managedClusterRules`); both clusters boot, pull images and run their tunnel (external) behind them (TESTED).
 
 What the verification found:
 
