@@ -8,7 +8,6 @@ import {
 } from "@catalyst/k8s/network-policy";
 import {
   awsSecretsEgress,
-  cluster0ApiEgress,
   externalApiEgress,
   gatusPods,
   internalApiEgress,
@@ -25,7 +24,6 @@ const network: NetworkSetting = {
       egress: [
         apiServerEgress(),
         awsSecretsEgress,
-        cluster0ApiEgress,
         internalApiEgress,
         externalApiEgress,
       ],

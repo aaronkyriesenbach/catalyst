@@ -51,7 +51,7 @@ const network: NetworkSetting = {
 };
 
 export default {
-  ...authentik(),
+  ...authentik({ excludeClusters: ["cluster0"] }),
   dependsOn: [
     "external-secrets",
     "truenas-csi",

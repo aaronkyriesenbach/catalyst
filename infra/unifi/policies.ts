@@ -163,24 +163,6 @@ export const policyRules: readonly PolicyRule[] = [
     "platform-to-nas",
   ),
   ...tcpPorts(
-    [443],
-    {
-      from: platformZone,
-      to: "internal",
-      toIps: [site.cluster0GatewayVip],
-    },
-    "platform-to-cluster0-gateway",
-  ),
-  ...tcpPorts(
-    [6443],
-    {
-      from: platformZone,
-      to: "internal",
-      toIps: [site.cluster0ApiVip],
-    },
-    "platform-to-cluster0-api",
-  ),
-  ...tcpPorts(
     [6443],
     {
       from: platformZone,

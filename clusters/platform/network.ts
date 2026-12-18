@@ -77,11 +77,6 @@ export const cloudflareTunnelEgress: NetworkRule[] = [
   cloudflareApiEgress,
 ];
 
-export const cluster0ApiEgress: NetworkRule = {
-  peer: cidrs(`${site.cluster0ApiVip}/32`),
-  ports: tcp(6443),
-};
-
 export const internalApiEgress: NetworkRule = {
   peer: cidrs(`${site.internal.apiVip}/32`),
   ports: tcp(6443),

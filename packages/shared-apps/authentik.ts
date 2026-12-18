@@ -61,12 +61,20 @@ type PushedCluster = {
   apps: DeclaredApp[];
 };
 
-function pushedClusters(catalog: Catalog, target: string): PushedCluster[] {
+function pushedClusters(
+  catalog: Catalog,
+  target: string,
+  excluded: readonly string[],
+): PushedCluster[] {
   return Object.values(catalog.clusters)
     .flatMap((remote): PushedCluster[] => {
       const delivery = remote.oidcSecrets;
 
-      if (remote.name === target || delivery?.kind !== "pushed") {
+      if (
+        remote.name === target ||
+        excluded.includes(remote.name) ||
+        delivery?.kind !== "pushed"
+      ) {
         return [];
       }
 
@@ -219,7 +227,11 @@ function withReplicas(
   return scaled;
 }
 
-export function authentik(): StaticApp {
+export type AuthentikOptions = {
+  excludeClusters?: readonly string[];
+};
+
+export function authentik(options: AuthentikOptions = {}): StaticApp {
   const smtpSecret = awsRemoteKey(name, "smtp-credentials");
   const servedElsewhere = cluster.oidcSecrets?.kind === "pushed";
   const wafSetting = authentikHostOptions.externallyAccessible ? {} : undefined;
@@ -252,7 +264,11 @@ export function authentik(): StaticApp {
     namespace: authentikNamespace,
     derive: ({ catalog, cluster: target }) => {
       const localApps = collectOidcApps(catalog.onCluster(target.name));
-      const remotes = pushedClusters(catalog, target.name);
+      const remotes = pushedClusters(
+        catalog,
+        target.name,
+        options.excludeClusters ?? [],
+      );
       const oidcApps = mergeByName([
         ...localApps,
         ...remotes.flatMap((remote) => remote.apps),

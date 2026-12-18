@@ -93,7 +93,7 @@ export default {
     })),
     heartbeatConsumerNamespaces: ["external-cert-deployer"],
     notify: true,
-    monitoredClusters: ["cluster0", "internal", "external"],
+    monitoredClusters: ["internal", "external"],
     selfRouteChecks: true,
   }),
   dependsOn: [
