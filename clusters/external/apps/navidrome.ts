@@ -57,5 +57,5 @@ export default {
     }),
   ),
   dependsOn: platformDependencies,
-  network: publicAppNetwork({ name: "navidrome", port: 4533 }),
+  network: publicAppNetwork({ name: "navidrome", port: 4533, backups: true }),
 };
