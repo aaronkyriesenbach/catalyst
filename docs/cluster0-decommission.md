@@ -14,11 +14,14 @@ cluster0 (two k3s VMs, ArgoCD, Traefik, CrowdSec, kube-vip) was retired on 2026-
 
 kyoo, dispatcharr, qbittorrent and transmission were scaled to zero and never ported; their code is in Git history. `transmission/openvpn-creds` existed only in the cluster.
 
+## Cleaned up after the teardown
+
+- The `cluster0-secrets` Pulumi stack was destroyed and removed (its AWS secrets have a 30-day recovery window). Every supplied credential and the shared restic password were verified identical on the other clusters first.
+- NAS: 77 scratch zvols deleted with their iSCSI extents and targets: 53 Released VolSync copies on the platform, internal and external clusters, and 24 of cluster0's caches and metrics volumes (VolSync caches, CrowdSec, VictoriaMetrics, zot, Immich ML and Valkey, Jellyfin cache). Three stray iSCSI targets were removed, and the matching Released PV objects deleted.
+- DNS: no cluster0 records or owner IDs remained in Cloudflare or UniFi. One orphan TXT ownership record (`a-zz-dns-test`) was deleted.
+- The platform Secret `authentik/push-cluster0-token` was deleted, and ten stale authentik applications, providers and groups (kyoo, qbittorrent, torrent, sabnzbd, rustnzb, radarr, sonarr, lidarr, prowlarr, reader).
+
 ## Left to do by hand
 
-- The `cluster0-secrets` Pulumi stack still exists in Pulumi Cloud with its AWS secrets under `lab53/cluster0/`. Its code is only in Git history now: check out `dc9d407` in a worktree to destroy it. The restic password it owns is also held by the other clusters' stacks.
-- NAS zvols behind cluster0's PVs, and the restic root `backups/volsync`, are still on the NAS.
-- Stale DNS and TXT ownership records with the cluster0 owner ids (`external-dns-ext-cloudflare`, `external-dns-int-webhook`).
-- The platform Secret `authentik/push-cluster0-token`.
-- `typetype`'s data exists only in cluster0's retained PVs; the external cluster's copy is empty.
-- The Route53 IAM users behind cluster0's hand-made `route53-creds` and `aws-credentials`.
+- cluster0's data zvols and the restic root `backups/volsync` are still on the NAS on purpose: typetype's four volumes (the only copy of its data), kyoo, dispatcharr and qbittorrent (never ported), authentik and gatus databases, and the pre-cutover copies of every moved app. Delete them once you are sure the new clusters' backups are good (the internal holyarrs backup was failing with OOM).
+- Four SendGrid DNS records in Cloudflare (`em5750`, `url7118`, `s1`/`s2._domainkey`) that nothing in this repo creates.
