@@ -33,4 +33,4 @@ export const resticPassword: SecretId = resticPasswordId;
 
 export const resticPasswordConfigKey = "restic-password";
 
-export const rustnzbConsumerClusters = ["cluster0", "external"] as const;
+export const rustnzbConsumerClusters = ["external"] as const;

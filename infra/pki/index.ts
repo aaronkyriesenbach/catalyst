@@ -1,7 +1,7 @@
 import { rootCert } from "./ca";
 import { publishIntermediate } from "./secrets";
 
-const intermediateClusters = ["cluster0", "platform", "internal", "external"];
+const intermediateClusters = ["platform", "internal", "external"];
 
 for (const cluster of intermediateClusters) {
   publishIntermediate(cluster);

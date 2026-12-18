@@ -170,7 +170,6 @@ new truenas.CloudsyncTask("backblaze-data", {
 const apiKey = (name: string) =>
   new truenas.ApiKey(name, { name, username: adminUser });
 
-const clusterApiKey = apiKey("cluster");
 const certAutomationApiKey = apiKey("cert-automation");
 const omniApiKey = apiKey("omni");
 const platformCsiApiKey = apiKey("platform-csi");
@@ -178,7 +177,6 @@ const internalCsiApiKey = apiKey("internal-csi");
 const externalCsiApiKey = apiKey("external-csi");
 
 export const aaronSmbPassword = pulumi.secret(aaronPassword.result);
-export const clusterApiKeyValue = pulumi.secret(clusterApiKey.key);
 export const certAutomationApiKeyValue = pulumi.secret(
   certAutomationApiKey.key,
 );

@@ -52,12 +52,9 @@ function clusterTunnel(cluster: string) {
   return { tunnel, secret };
 }
 
-const cluster0Tunnel = clusterTunnel("cluster0");
 const platformTunnel = clusterTunnel("platform");
 const externalTunnel = clusterTunnel("external");
 
-const certManagerToken = dnsToken("cluster0-cert-manager");
-const externalDnsToken = dnsToken("cluster0-external-dns");
 const omniCertManagerToken = dnsToken("omni-cert-manager");
 const platformCertManagerToken = dnsToken("platform-cert-manager");
 const platformExternalDnsToken = dnsToken("platform-external-dns");
@@ -65,15 +62,8 @@ const internalCertManagerToken = dnsToken("internal-cert-manager");
 const externalCertManagerToken = dnsToken("external-cluster-cert-manager");
 const externalExternalDnsToken = dnsToken("external-cluster-external-dns");
 
-export const certManagerApiToken = pulumi.secret(certManagerToken.value);
-export const externalDnsApiToken = pulumi.secret(externalDnsToken.value);
 export const omniCertManagerApiToken = pulumi.secret(
   omniCertManagerToken.value,
-);
-export const tunnelId = cluster0Tunnel.tunnel.id;
-export const tunnelAccountTag = cluster0Tunnel.tunnel.accountId;
-export const tunnelCredentialsSecret = pulumi.secret(
-  cluster0Tunnel.secret.base64,
 );
 
 export const platformCertManagerApiToken = pulumi.secret(
