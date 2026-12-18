@@ -377,6 +377,7 @@ const emailVerifiedFlows = [
 
 export function buildEmailVerificationBlueprint(): string {
   const stageId = "stage-email";
+  const confirmedStageId = "stage-email-confirmed";
   const policyId = "policy-record-verified-email";
 
   return renderBlueprint(EMAIL_VERIFICATION_BLUEPRINT_NAME, [
@@ -396,22 +397,36 @@ export function buildEmailVerificationBlueprint(): string {
       },
     },
     {
+      model: "authentik_stages_user_write.userwritestage",
+      id: confirmedStageId,
+      identifiers: { name: "verify-email-confirmed" },
+      attrs: { user_creation_mode: "never_create" },
+    },
+    {
       model: "authentik_policies_expression.expressionpolicy",
       id: policyId,
       identifiers: { name: "verify-email-record-address" },
       attrs: { expression: RECORD_VERIFIED_EMAIL_EXPRESSION },
     },
     ...emailVerifiedFlows.flatMap((flow): Entry[] => {
-      const bindingId = `binding-email-${flow.slug}`;
+      const emailBindingId = `binding-email-${flow.slug}`;
+      const confirmedBindingId = `binding-email-confirmed-${flow.slug}`;
+      const target = new Find("authentik_flows.flow", "slug", flow.slug);
 
       return [
         {
           model: "authentik_flows.flowstagebinding",
-          id: bindingId,
+          id: emailBindingId,
+          identifiers: { target, stage: new KeyOf(stageId), order: flow.order },
+          attrs: { evaluate_on_plan: false, re_evaluate_policies: true },
+        },
+        {
+          model: "authentik_flows.flowstagebinding",
+          id: confirmedBindingId,
           identifiers: {
-            target: new Find("authentik_flows.flow", "slug", flow.slug),
-            stage: new KeyOf(stageId),
-            order: flow.order,
+            target,
+            stage: new KeyOf(confirmedStageId),
+            order: flow.order + 10,
           },
           attrs: { evaluate_on_plan: false, re_evaluate_policies: true },
         },
@@ -419,7 +434,7 @@ export function buildEmailVerificationBlueprint(): string {
           model: "authentik_policies.policybinding",
           identifiers: {
             policy: new KeyOf(policyId),
-            target: new KeyOf(bindingId),
+            target: new KeyOf(confirmedBindingId),
             order: 0,
           },
           attrs: { enabled: true, negate: false, timeout: 30 },

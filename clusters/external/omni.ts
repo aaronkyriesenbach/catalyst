@@ -7,7 +7,7 @@ const omni: OmniCluster = {
     name: "external",
     vlan: site.external.vlan,
     cores: 2,
-    memoryMb: 4096,
+    memoryMb: 6144,
     diskGb: 32,
   },
   controlPlaneSize: 3,

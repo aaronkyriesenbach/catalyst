@@ -142,7 +142,7 @@ export function deployOmni(): void {
               enabled: true,
               clientID: omniClientId,
               providerURL: advertised(hostnames.dex),
-              scopes: ["openid", "profile", "email"],
+              scopes: ["openid", "profile", "email", "groups"],
               autoCreateUsers: true,
             },
             initialUsers: [adminEmail],
