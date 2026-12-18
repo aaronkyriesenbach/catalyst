@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "render": "bun run tools/render.ts",
     "render-chart": "bun run tools/render-chart.ts",
     "render-all": "bun run tools/render-all.ts",
     "render-charts": "bun run tools/render-charts.ts",
@@ -18,16 +17,13 @@
     "verify-network": "bun run tools/verify-network.ts",
     "validate": "bun run tools/validate.ts",
     "omni-template": "bun run tools/omni-template.ts",
-    "test-omni": "bun test packages/omni",
-    "install-argo": "helm upgrade --install -n argocd --create-namespace -f ./clusters/cluster0/bootstrap/argocd-values.yaml --version 10.14.0 argocd argocd/argo-cd"
+    "test-omni": "bun test packages/omni"
   },
   "dependencies": {
-    "@kubernetes-models/argo-cd": "^4.0.0",
     "@kubernetes-models/cert-manager": "^6.0.0",
     "@kubernetes-models/external-secrets": "^2.0.0",
     "@kubernetes-models/flux-cd": "4.0.0",
     "@kubernetes-models/gateway-api": "^2.0.0",
-    "@kubernetes-models/traefik": "^2.0.0",
     "@muhlba91/pulumi-proxmoxve": "8.7.0",
     "@pulumi/aws": "7.56.0",
     "@pulumi/cloudflare": "6.25.0",

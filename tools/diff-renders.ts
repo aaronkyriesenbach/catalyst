@@ -13,8 +13,6 @@ that changed followed by a unified diff of each. Prints nothing when nothing
 changed.`;
 
 const labelPrefixes: [prefix: string, group: (rest: string) => string][] = [
-  ["render-argo-app-", (app) => app],
-  ["render-argo-project-", () => "projects"],
   ["render-", (app) => app],
   ["chart-", (app) => app],
 ];

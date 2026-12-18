@@ -46,16 +46,7 @@ async function run(command: string[]): Promise<string> {
 }
 
 const definition = await loadCluster(clusterName);
-const repository =
-  repositoryOverride ??
-  (definition.delivery.kind === "flux"
-    ? definition.delivery.artifactRepository
-    : undefined);
-
-if (repository === undefined) {
-  console.error(`Cluster '${clusterName}' is not delivered by Flux`);
-  process.exit(1);
-}
+const repository = repositoryOverride ?? definition.delivery.artifactRepository;
 
 const credentials: RegistryCredentials | undefined =
   process.env.REGISTRY_USERNAME && process.env.REGISTRY_PASSWORD

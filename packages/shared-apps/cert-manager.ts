@@ -1,4 +1,3 @@
-import { Project } from "@catalyst/core/constants";
 import { StatusGroup, tcpTarget } from "@catalyst/platform/status";
 import type { StaticApp } from "@catalyst/core/types";
 import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
@@ -29,7 +28,6 @@ export function certManager(): StaticApp {
         ),
       ],
     },
-    project: Project.SYSTEM,
     resources: [...issuers, ...internalCaResources(), cloudflareTokenSecret],
     helmReleases: [
       {

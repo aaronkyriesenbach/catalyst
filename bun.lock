@@ -5,12 +5,10 @@
     "": {
       "name": "catalyst",
       "dependencies": {
-        "@kubernetes-models/argo-cd": "^4.0.0",
         "@kubernetes-models/cert-manager": "^6.0.0",
         "@kubernetes-models/external-secrets": "^2.0.0",
         "@kubernetes-models/flux-cd": "4.0.0",
         "@kubernetes-models/gateway-api": "^2.0.0",
-        "@kubernetes-models/traefik": "^2.0.0",
         "@muhlba91/pulumi-proxmoxve": "8.7.0",
         "@pulumi/aws": "7.56.0",
         "@pulumi/cloudflare": "6.25.0",
@@ -46,8 +44,6 @@
 
     "@kubernetes-models/apimachinery": ["@kubernetes-models/apimachinery@3.0.2", "", { "dependencies": { "@kubernetes-models/base": "^6.0.0", "@kubernetes-models/validate": "^5.0.1" } }, "sha512-6Vbzr/tinxPBGGdfYjXiV9WPj8PEhyiqGJiWhXrsihK7h6glPj4HKUxZ0YwYXH/5uucm/NVef/xY3vZ4Crj1Fg=="],
 
-    "@kubernetes-models/argo-cd": ["@kubernetes-models/argo-cd@4.0.0", "", { "dependencies": { "@kubernetes-models/apimachinery": "^3.0.2", "@kubernetes-models/base": "^6.0.1", "@kubernetes-models/validate": "^5.0.2", "kubernetes-models": "^5.1.0" } }, "sha512-xzgoF4x2iXJdbkOywP1tpZTzUzAU2dQ/LKBWHQKCupH/AQkJIgtv9J79+Vti5z4in/Kr6sUyCMBwDIF6YVWRfw=="],
-
     "@kubernetes-models/base": ["@kubernetes-models/base@6.0.1", "", { "dependencies": { "@kubernetes-models/validate": "^5.0.2" } }, "sha512-pXKCFeSoL6RsMxoPDwaJ5JtijVjeuNCacgtYS9dImF7qFdzdc9lcQbem6y6Ug7/K6/bFOWdTu3qIX88IK81o0A=="],
 
     "@kubernetes-models/cert-manager": ["@kubernetes-models/cert-manager@6.0.0", "", { "dependencies": { "@kubernetes-models/apimachinery": "^3.0.2", "@kubernetes-models/base": "^6.0.1", "@kubernetes-models/gateway-api": "^2.0.0", "@kubernetes-models/validate": "^5.0.2", "kubernetes-models": "^5.1.0" } }, "sha512-PvvzvJEnlEC64NC8HUUB4PFjFaBBNeYuO875Eu/FeMZN1OKm2DOXATRpo0WVCh5D2xbfhn30eUqKL3IrnQMX7w=="],
@@ -57,8 +53,6 @@
     "@kubernetes-models/flux-cd": ["@kubernetes-models/flux-cd@4.0.0", "", { "dependencies": { "@kubernetes-models/apimachinery": "^3.0.2", "@kubernetes-models/base": "^6.0.1", "@kubernetes-models/validate": "^5.0.2", "kubernetes-models": "^5.1.0" } }, "sha512-/C/WIRCMUHhZLWzJk2oUW8VunCvd3FeRdU4MNxp4Skpc6Ny1SFFJWgpArhoRqWeEnSYpOd2a9a18D9tw4Gx23Q=="],
 
     "@kubernetes-models/gateway-api": ["@kubernetes-models/gateway-api@2.0.0", "", { "dependencies": { "@kubernetes-models/apimachinery": "^3.0.2", "@kubernetes-models/base": "^6.0.1", "@kubernetes-models/validate": "^5.0.2", "kubernetes-models": "^5.1.0" } }, "sha512-e7SY7EkCGRHy5wHkaGhP32v7V1L+gBalfoqZDFDWn5k9Q7+IW6uz9jNWgOZ9R/Hv5NWyAFYaA01ET2qsysVt5A=="],
-
-    "@kubernetes-models/traefik": ["@kubernetes-models/traefik@2.0.0", "", { "dependencies": { "@kubernetes-models/apimachinery": "^3.0.2", "@kubernetes-models/base": "^6.0.1", "@kubernetes-models/validate": "^5.0.2", "kubernetes-models": "^5.1.0" } }, "sha512-Q3fiM1KAH3pPLh83Ktevgzl9B+9ijloqJYxS9QbFw3CCq8HVIpRAYuQN03XiGaD4UiooPV4iv2zuSP7u3F2bSQ=="],
 
     "@kubernetes-models/validate": ["@kubernetes-models/validate@5.0.2", "", { "dependencies": { "ajv": "^8.12.0", "ajv-formats": "^3.0.1", "ajv-formats-draft2019": "^1.6.1", "ajv-i18n": "^4.2.0", "is-cidr": "^6.0.4" }, "optionalDependencies": { "re2-wasm": "^1.0.2" } }, "sha512-EzfxB8mu2VPlFYSwsMlZdgTeeqJGI2R58irUrZJWHxJqOqOhnau/oS9KNCZKXjdC2vFubU6v81m2CrIoU+/pxQ=="],
 
@@ -126,7 +120,7 @@
 
     "@pulumi/command": ["@pulumi/command@1.3.0", "", { "dependencies": { "@pulumi/pulumi": "^3.269.0" } }, "sha512-KrRVG/CmN9yCYJ1Rqn5mkond5wbeLNbgrclityNNN8hgltjSVZ2xwlxAw84fApNk9Bu3AV1bwN5Q/XD56Kisvg=="],
 
-    "@pulumi/kubernetes": ["@pulumi/kubernetes@4.35.2", "", { "dependencies": { "@pulumi/pulumi": "^3.269.0", "glob": "^14.0.2", "shell-quote": "^1.6.1" }, "hasInstallScript": true }, "sha512-yeyzQWCkCMorkO+seHvI/T3LMvNcOCmuVg+qVB1/szbQvO2BJ0KxUbAk7gtvGHomG5dAK5yqRGZjvWjHGBuOhg=="],
+    "@pulumi/kubernetes": ["@pulumi/kubernetes@4.35.2", "", { "dependencies": { "@pulumi/pulumi": "^3.269.0", "glob": "^14.0.2", "shell-quote": "^1.6.1" } }, "sha512-yeyzQWCkCMorkO+seHvI/T3LMvNcOCmuVg+qVB1/szbQvO2BJ0KxUbAk7gtvGHomG5dAK5yqRGZjvWjHGBuOhg=="],
 
     "@pulumi/pulumi": ["@pulumi/pulumi@3.279.0", "", { "dependencies": { "@grpc/grpc-js": "^1.10.1", "@logdna/tail-file": "^2.0.6", "@opentelemetry/api": "~1.9", "@opentelemetry/core": "^2.9", "@opentelemetry/exporter-trace-otlp-grpc": "^0.220", "@opentelemetry/exporter-zipkin": "^2.9", "@opentelemetry/instrumentation": "^0.220", "@opentelemetry/instrumentation-grpc": "^0.220", "@opentelemetry/resources": "^2.9", "@opentelemetry/sdk-trace-base": "^2.9", "@opentelemetry/sdk-trace-node": "^2.9", "@opentelemetry/semantic-conventions": "^1.42", "@types/google-protobuf": "^3.15.5", "@types/semver": "^7.5.6", "execa": "^5.1.0", "google-protobuf": "^3.21.4", "ini": "^2.0.0", "js-yaml": "^4.3.2", "minimist": "^1.2.6", "normalize-package-data": "^6.0.0", "require-from-string": "^2.0.1", "semver": "^7.5.2", "source-map-support": "^0.5.6", "upath": "^1.1.0" }, "peerDependencies": { "ts-node": ">= 7.0.1 < 12", "typescript": ">= 3.8.3 < 7" }, "optionalPeers": ["ts-node", "typescript"] }, "sha512-KcUrOZUKIniGJd9vnJThDXSGW24HRW2AexquhXeJLdRNz+GXwB0C/C1wtSVh2Xzjiway1DFgkpjmWrgTQUiozQ=="],
 

@@ -10,10 +10,10 @@ import type { HelmRelease } from "@catalyst/core/types";
 const usage = `Usage: bun run render-chart <app-name>
 
 Runs \`helm template\` for each of the app's helmReleases and prints the
-manifests. Requires the \`helm\` CLI (developer/CI tool only, not in the CMP).
+manifests. Requires the \`helm\` CLI (developer/CI tool only).
 
-This approximates what ArgoCD renders: hooks, kube versions and API versions
-can differ. Use \`argocd app manifests <app>\` for the authoritative output.`;
+This approximates what Flux's helm-controller renders: hooks, kube versions
+and API versions can differ.`;
 
 const arg = process.argv[2];
 

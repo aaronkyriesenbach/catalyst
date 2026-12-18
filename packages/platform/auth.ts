@@ -1,4 +1,3 @@
-import { Middleware } from "@kubernetes-models/traefik/traefik.io/v1alpha1/Middleware";
 import { cluster } from "@catalyst/core/cluster";
 import { appUrl } from "./hostnames";
 import { authentikHostname, authentikHostOptions } from "./authentik-host";
@@ -13,8 +12,6 @@ export const authentikUrl = appUrl("authentik", authentikHostOptions);
 
 export const DEFAULT_CLIENT_SECRET_ROTATION = "2160h";
 
-export const FORWARD_AUTH_MIDDLEWARE_NAME = "forward-auth";
-
 export const OUTPOST_PATH_PREFIX = "/outpost.goauthentik.io/";
 
 export const OUTPOST_ENVOY_CHECK_PATH = `${OUTPOST_PATH_PREFIX}auth/envoy`;
@@ -22,10 +19,6 @@ export const OUTPOST_ENVOY_CHECK_PATH = `${OUTPOST_PATH_PREFIX}auth/envoy`;
 export const REMOTE_OUTPOST_SERVICE_NAME = "authentik-platform";
 
 export const REMOTE_OUTPOST_SERVICE_PORT = 443;
-
-const FORWARD_AUTH_ADDRESS = `http://${authentikServiceName}.${authentikNamespace}.svc.cluster.local${OUTPOST_PATH_PREFIX}auth/traefik`;
-
-const REMOTE_FORWARD_AUTH_ADDRESS = `${authentikUrl}${OUTPOST_PATH_PREFIX}auth/traefik`;
 
 const FORWARD_AUTH_RESPONSE_HEADERS = [
   "X-authentik-username",
@@ -48,20 +41,6 @@ export const FORWARD_AUTH_ALLOWED_RESPONSE_HEADERS = [
 ];
 
 export const FORWARD_AUTH_IDENTITY_HEADERS = FORWARD_AUTH_RESPONSE_HEADERS;
-
-export function buildForwardAuthMiddleware(remote: boolean): Middleware {
-  return new Middleware({
-    metadata: { name: FORWARD_AUTH_MIDDLEWARE_NAME },
-    spec: {
-      forwardAuth: {
-        address: remote ? REMOTE_FORWARD_AUTH_ADDRESS : FORWARD_AUTH_ADDRESS,
-        trustForwardHeader: true,
-        maxResponseBodySize: 4194304,
-        authResponseHeaders: FORWARD_AUTH_RESPONSE_HEADERS,
-      },
-    },
-  });
-}
 
 export function oidcIssuer(slug: string): string {
   return `${authentikUrl}/application/o/${slug}/`;

@@ -1,4 +1,3 @@
-import { Project } from "@catalyst/core/constants";
 import {
   type AwsSecretStoreAuth,
   buildAwsSecretStore,
@@ -39,7 +38,6 @@ export function externalSecrets(options: ExternalSecretsOptions): StaticApp {
         ),
       ],
     },
-    project: Project.SYSTEM,
     resources: [clusterGenerator, buildAwsSecretStore(options.auth)],
     helmReleases: [
       {

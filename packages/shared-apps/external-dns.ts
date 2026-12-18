@@ -1,5 +1,4 @@
 import { cluster } from "@catalyst/core/cluster";
-import { Project } from "@catalyst/core/constants";
 import { site } from "@catalyst/site";
 import { appHostname } from "@catalyst/platform/hostnames";
 import {
@@ -141,7 +140,6 @@ export async function externalDns(
   return {
     kind: "static",
     name,
-    project: Project.SYSTEM,
     status: {
       targets: [
         httpTarget(

@@ -1,5 +1,4 @@
 import { existsSync } from "node:fs";
-import { Project } from "@catalyst/core/constants";
 import { readFile } from "@catalyst/core/files";
 import type {
   ClusterDefinition,
@@ -25,7 +24,6 @@ const cluster: ClusterDefinition = {
   kind: "standalone",
   imageSource: "mirror",
   routing: {
-    kind: "cilium",
     internal: { name: "internal", namespace: gatewayNamespace },
     external: { name: "external", namespace: gatewayNamespace },
     forwardAuth: {
@@ -36,7 +34,6 @@ const cluster: ClusterDefinition = {
     },
   },
   delivery: {
-    kind: "flux",
     artifactRepository: "ghcr.io/aaronkyriesenbach/catalyst-external",
   },
   networkPolicy: {
@@ -53,18 +50,7 @@ const cluster: ClusterDefinition = {
   },
   edge: { cloudflareTunnelId: "1eff032b-5f7b-4bc6-a4fa-bd16bb681c37" },
   gitops: {
-    projects: {
-      [Project.SYSTEM]: {
-        description: "Cluster infrastructure components",
-        sourceRepos: ["*"],
-        destinations: [
-          { server: "https://kubernetes.default.svc", namespace: "*" },
-        ],
-        clusterResourceWhitelist: [{ group: "*", kind: "*" }],
-      },
-    },
     unmanagedNamespaces: ["default", "kube-system", "flux-system"],
-    unmirroredChartImages: [],
   },
 };
 

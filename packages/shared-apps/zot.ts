@@ -1,4 +1,3 @@
-import { Project } from "@catalyst/core/constants";
 import { applyModifiers, withIscsiVolumes } from "@catalyst/platform/modifiers";
 import { httpCheck, readiness, startup } from "@catalyst/k8s/probes";
 import type { WorkloadApp } from "@catalyst/core/types";
@@ -49,7 +48,6 @@ export function zot(options: ZotOptions = {}): WorkloadApp {
   const base: WorkloadApp = {
     kind: "workload",
     name,
-    project: Project.SYSTEM,
     podSpec: {
       containers: [
         {

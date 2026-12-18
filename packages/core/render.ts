@@ -1,12 +1,7 @@
 import { parseAllDocuments } from "yaml";
 import type { IPodSecurityContext } from "kubernetes-models/v1";
-import { buildForwardAuthMiddleware } from "@catalyst/platform/auth";
-import { buildWafMiddleware, resolveWaf } from "@catalyst/platform/waf";
 import { buildRoute } from "@catalyst/k8s/route";
-import {
-  buildRemoteForwardAuthResources,
-  buildTraefikRemoteForwardAuthResources,
-} from "@catalyst/k8s/forward-auth";
+import { buildRemoteForwardAuthResources } from "@catalyst/k8s/forward-auth";
 import { cluster } from "./cluster";
 import { buildDeployment, buildService } from "@catalyst/k8s/workload";
 import type { AppConfig, StaticApp, WorkloadApp } from "./types";
@@ -41,15 +36,9 @@ function renderWorkload(config: WorkloadApp): string[] {
     extraResources,
   } = app;
   const resources: string[] = [];
-  const waf = externallyAccessible ? (app.waf ?? {}) : app.waf;
-  const resolvedWaf = resolveWaf(name, externallyAccessible, app.waf);
 
   if (extraResources) {
     resources.push(...extraResources.map((r) => toYaml(r)));
-  }
-
-  if (resolvedWaf) {
-    resources.push(toYaml(buildWafMiddleware(resolvedWaf)));
   }
 
   const authentikForwardAuth = app.oidc?.kind === "proxy";
@@ -57,19 +46,7 @@ function renderWorkload(config: WorkloadApp): string[] {
   if (authentikForwardAuth) {
     const { routing } = cluster;
 
-    if (routing.kind === "traefik") {
-      const remote = routing.forwardAuth;
-
-      resources.push(toYaml(buildForwardAuthMiddleware(remote !== undefined)));
-
-      if (remote !== undefined) {
-        resources.push(
-          ...buildTraefikRemoteForwardAuthResources(remote).map((r) =>
-            toYaml(r),
-          ),
-        );
-      }
-    } else if (routing.forwardAuth.kind === "remote") {
+    if (routing.forwardAuth.kind === "remote") {
       resources.push(
         ...buildRemoteForwardAuthResources(routing.forwardAuth).map((r) =>
           toYaml(r),
@@ -114,7 +91,6 @@ function renderWorkload(config: WorkloadApp): string[] {
         authentikForwardAuth,
         skipPathRegex:
           app.oidc?.kind === "proxy" ? app.oidc.skipPathRegex : undefined,
-        waf,
         requestTimeout: app.requestTimeout,
       });
       resources.push(toYaml(route));

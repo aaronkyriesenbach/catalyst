@@ -2,12 +2,12 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
     "Mend Renovate GitHub App config. Rules are evaluated top to bottom and later rules win.",
-    "Policy overview lives in AGENTS.md (Renovate section). Merging updates git and Argo auto-syncs every Application, so no manual sync is needed."
+    "Policy overview lives in AGENTS.md (Renovate section). Merging updates git and Flux applies the published artifact, so no manual sync is needed."
   ],
   "extends": ["config:recommended"],
   "ignorePresets": [":semanticPrefixFixDepsChoreOthers"],
   "dependencyDashboard": true,
-  "ignorePaths": ["clusters/*/bootstrap/**", "**/node_modules/**"],
+  "ignorePaths": ["**/node_modules/**"],
   "timezone": "America/New_York",
   "minimumReleaseAge": "7d",
   "internalChecksFilter": "strict",
@@ -104,11 +104,6 @@
       "addLabels": ["needs-review"]
     },
     {
-      "description": "Denylist, never auto-merge (minors included): images and OCI charts. A kube-vip rollout moves the API and ingress VIPs.",
-      "matchPackageNames": ["ghcr.io/kube-vip/kube-vip"],
-      "automerge": false
-    },
-    {
       "description": "Denylist, never auto-merge (minors included): rustnzb is a young downloader whose releases still change config keys and behaviour between minors.",
       "matchPackageNames": ["ghcr.io/thedancingdeveloper-org/rustnzbd"],
       "automerge": false
@@ -135,11 +130,6 @@
         "oven-sh/bun"
       ],
       "groupName": "bun"
-    },
-    {
-      "description": "linuxserver also publishes Ubuntu-style tags such as 20.04.1 that look like a major update; only accept plain x.y.z app versions.",
-      "matchPackageNames": ["docker.io/linuxserver/qbittorrent"],
-      "allowedVersions": "/^[1-9]\\.\\d+\\.\\d+$/"
     },
     {
       "description": "Denylist, never auto-merge (minors included): Talos upgrades reboot every node of the Omni cluster. TODO: check whether a talosVersion bump replaces the VMs (it feeds the image file ID) or upgrades in place; if in place, drop this rule.",

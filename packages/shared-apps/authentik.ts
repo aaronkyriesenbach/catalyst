@@ -40,8 +40,6 @@ import {
 } from "@catalyst/platform/status";
 import { mirrorRepository } from "@catalyst/versions/images";
 import { readFile, readYaml } from "@catalyst/core/files";
-import { isRecord } from "@catalyst/core/yaml";
-import { buildWafMiddleware, resolveWaf } from "@catalyst/platform/waf";
 import {
   buildAppsBlueprint,
   buildClientSecretBlueprint,
@@ -61,20 +59,12 @@ type PushedCluster = {
   apps: DeclaredApp[];
 };
 
-function pushedClusters(
-  catalog: Catalog,
-  target: string,
-  excluded: readonly string[],
-): PushedCluster[] {
+function pushedClusters(catalog: Catalog, target: string): PushedCluster[] {
   return Object.values(catalog.clusters)
     .flatMap((remote): PushedCluster[] => {
       const delivery = remote.oidcSecrets;
 
-      if (
-        remote.name === target ||
-        excluded.includes(remote.name) ||
-        delivery?.kind !== "pushed"
-      ) {
+      if (remote.name === target || delivery?.kind !== "pushed") {
         return [];
       }
 
@@ -89,46 +79,21 @@ function pushedClusters(
     .sort((a, b) => a.cluster.name.localeCompare(b.cluster.name));
 }
 
-function mergeByName(apps: readonly DeclaredApp[]): DeclaredApp[] {
-  const merged = new Map<string, DeclaredApp>();
+function uniqueByName(apps: readonly DeclaredApp[]): DeclaredApp[] {
+  const unique = new Map<string, DeclaredApp>();
 
   for (const app of apps) {
-    const existing = merged.get(app.name);
-
-    if (existing === undefined) {
-      merged.set(app.name, app);
-      continue;
+    if (unique.has(app.name)) {
+      throw new Error(`OIDC app '${app.name}' is declared more than once`);
     }
 
-    if (
-      existing.url !== app.url ||
-      JSON.stringify(existing.oidc) !== JSON.stringify(app.oidc)
-    ) {
-      throw new Error(
-        `OIDC app '${app.name}' is declared on more than one cluster with different settings`,
-      );
-    }
+    unique.set(app.name, app);
   }
 
-  return [...merged.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...unique.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function sharedAppNames(remotes: readonly PushedCluster[]): Set<string> {
-  const counts = new Map<string, number>();
-
-  for (const app of remotes.flatMap((remote) => remote.apps)) {
-    counts.set(app.name, (counts.get(app.name) ?? 0) + 1);
-  }
-
-  return new Set(
-    [...counts].filter(([, count]) => count > 1).map(([appName]) => appName),
-  );
-}
-
-function buildPushes(
-  remote: PushedCluster,
-  shared: ReadonlySet<string>,
-): ResourceLike[] {
+function buildPushes(remote: PushedCluster): ResourceLike[] {
   const oauth2Apps = remote.apps.filter((app) => app.oidc.kind === "oauth2");
 
   if (oauth2Apps.length === 0) {
@@ -146,9 +111,7 @@ function buildPushes(
     }),
     ...oauth2Apps.map((app) =>
       buildSecretPush({
-        name: shared.has(app.name)
-          ? `push-${remote.cluster.name}-${app.name}`
-          : `push-${app.name}`,
+        name: `push-${app.name}`,
         namespace: authentikNamespace,
         cluster: remote.cluster.name,
         sourceSecret: oidcSecretName(app.name),
@@ -177,7 +140,7 @@ const baseValues = await readYaml("./authentik/values.yaml", import.meta.url);
 function outpostWildcardRoutes(): HTTPRoute[] {
   const { routing } = cluster;
 
-  if (routing.kind !== "cilium" || routing.forwardAuth.kind !== "local") {
+  if (routing.forwardAuth.kind !== "local") {
     return [];
   }
 
@@ -212,64 +175,32 @@ function outpostWildcardRoutes(): HTTPRoute[] {
   );
 }
 
-function withReplicas(
-  values: Record<string, unknown>,
-  replicas: number,
-): Record<string, unknown> {
-  const scaled = { ...values };
-
-  for (const component of ["server", "worker"]) {
-    const current = values[component];
-
-    scaled[component] = { ...(isRecord(current) ? current : {}), replicas };
-  }
-
-  return scaled;
-}
-
-export type AuthentikOptions = {
-  excludeClusters?: readonly string[];
-};
-
-export function authentik(options: AuthentikOptions = {}): StaticApp {
+export function authentik(): StaticApp {
   const smtpSecret = awsRemoteKey(name, "smtp-credentials");
-  const servedElsewhere = cluster.oidcSecrets?.kind === "pushed";
-  const wafSetting = authentikHostOptions.externallyAccessible ? {} : undefined;
-  const resolvedWaf = resolveWaf(
-    name,
-    authentikHostOptions.externallyAccessible,
-    wafSetting,
-  );
 
   const config: StaticApp = {
     kind: "static",
-    status: servedElsewhere
-      ? { exempt: "auth.lab53.net is served by the platform's authentik" }
-      : {
-          targets: [
-            httpTarget(
-              "Authentik",
-              StatusGroup.Platform,
-              serviceUrl(
-                authentikServiceName,
-                authentikNamespace,
-                authentikServicePort,
-                "/-/health/live/",
-              ),
-            ),
-            ...routeTargets("Authentik", "authentik", authentikHostOptions),
-          ],
-        },
+    status: {
+      targets: [
+        httpTarget(
+          "Authentik",
+          StatusGroup.Platform,
+          serviceUrl(
+            authentikServiceName,
+            authentikNamespace,
+            authentikServicePort,
+            "/-/health/live/",
+          ),
+        ),
+        ...routeTargets("Authentik", "authentik", authentikHostOptions),
+      ],
+    },
     name,
     namespace: authentikNamespace,
     derive: ({ catalog, cluster: target }) => {
       const localApps = collectOidcApps(catalog.onCluster(target.name));
-      const remotes = pushedClusters(
-        catalog,
-        target.name,
-        options.excludeClusters ?? [],
-      );
-      const oidcApps = mergeByName([
+      const remotes = pushedClusters(catalog, target.name);
+      const oidcApps = uniqueByName([
         ...localApps,
         ...remotes.flatMap((remote) => remote.apps),
       ]);
@@ -289,8 +220,7 @@ export function authentik(options: AuthentikOptions = {}): StaticApp {
         ...new Set(localOauth2Apps.map((app) => app.namespace)),
       ].sort();
 
-      const shared = sharedAppNames(remotes);
-      const pushes = remotes.flatMap((remote) => buildPushes(remote, shared));
+      const pushes = remotes.flatMap(buildPushes);
 
       const secrets: ResourceLike[] = [
         buildAwsExternalSecret(`${name}-secret-key`, [
@@ -380,18 +310,10 @@ export function authentik(options: AuthentikOptions = {}): StaticApp {
           ...secrets,
           blueprints,
           ...referenceGrant,
-          ...(resolvedWaf && !servedElsewhere
-            ? [buildWafMiddleware(resolvedWaf)]
-            : []),
-          ...(servedElsewhere
-            ? []
-            : [
-                buildRoute(name, authentikServicePort, {
-                  ...authentikHostOptions,
-                  serviceName: authentikServiceName,
-                  waf: wafSetting,
-                }),
-              ]),
+          buildRoute(name, authentikServicePort, {
+            ...authentikHostOptions,
+            serviceName: authentikServiceName,
+          }),
           ...outpostWildcardRoutes(),
         ],
         helmReleases: [
@@ -399,7 +321,7 @@ export function authentik(options: AuthentikOptions = {}): StaticApp {
             chart: "authentik",
             releaseName: name,
             values: {
-              ...(servedElsewhere ? withReplicas(baseValues, 0) : baseValues),
+              ...baseValues,
               blueprints: {
                 configMaps: [blueprintsConfigMap],
                 secrets: oauth2Apps.map((app) => oidcSecretName(app.name)),

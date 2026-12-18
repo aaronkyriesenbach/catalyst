@@ -1,5 +1,4 @@
 import { LimitRange } from "kubernetes-models/v1";
-import { Project } from "@catalyst/core/constants";
 import { site } from "@catalyst/site";
 import type { StaticApp } from "@catalyst/core/types";
 import { appNamespace } from "@catalyst/core/apps";
@@ -10,7 +9,6 @@ export function limitRanges(): StaticApp {
     status: { exempt: "Generates LimitRanges only; nothing runs" },
     name: "limit-ranges",
     namespace: "kube-system",
-    project: Project.SYSTEM,
     derive: ({ catalog, cluster }) => {
       const namespaces = [
         ...new Set([

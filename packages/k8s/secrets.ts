@@ -49,7 +49,7 @@ export const AWS_STORE: ISecretStoreRef = {
 };
 
 type AwsExternalSecretEntry = {
-  /** The remote key in AWS Secrets Manager (e.g. "lab53/cluster0/chat/openrouter-api-key"). */
+  /** The remote key in AWS Secrets Manager (e.g. "lab53/platform/chat/openrouter-api-key"). */
   remoteKey: string;
   /** The property within the secret to extract (or omit to extract the whole secret value). */
   property?: string;

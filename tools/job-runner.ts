@@ -15,12 +15,10 @@ type JobResult = {
 const concurrency = 4;
 
 async function runJob(outDir: string, job: Job): Promise<JobResult> {
-  const { ARGOCD_ENV_APP: _ignored, ...env } = process.env;
   const proc = Bun.spawn(["bun", "run", ...job.args], {
     stdout: "pipe",
     stderr: "pipe",
-    // A stray ARGOCD_ENV_APP would turn the enumerate-all render into a single-app one.
-    env: { ...env, ...job.env },
+    env: { ...process.env, ...job.env },
   });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(proc.stdout).text(),

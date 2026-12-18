@@ -1,7 +1,6 @@
 import { BackendTLSPolicy } from "@kubernetes-models/gateway-api/gateway.networking.k8s.io/v1";
 import { EndpointSlice } from "kubernetes-models/discovery.k8s.io/v1";
 import { Service } from "kubernetes-models/v1";
-import { Project } from "@catalyst/core/constants";
 import type { ResourceLike, StaticApp } from "@catalyst/core/types";
 import { buildRoute } from "@catalyst/k8s/route";
 import {
@@ -119,7 +118,6 @@ function applianceTargets(appliance: Appliance): StatusTarget[] {
 const config: StaticApp = {
   kind: "static",
   name: "appliance-proxies",
-  project: Project.SYSTEM,
   dependsOn: ["gateways", "trust-manager"],
   status: {
     targets: [

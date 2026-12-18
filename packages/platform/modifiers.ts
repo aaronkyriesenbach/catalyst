@@ -30,7 +30,6 @@ import { buildHeadlessService, buildStatefulSet } from "@catalyst/k8s/workload";
 import { buildIscsiPvc, buildIscsiPvcTemplate } from "@catalyst/k8s/storage";
 import { postgresImage } from "@catalyst/versions/images";
 import type { PostgresMajor } from "@catalyst/versions/versions";
-import type { WafOptions } from "./waf";
 import { site } from "@catalyst/site";
 
 export type NasMountConfig = {
@@ -310,14 +309,6 @@ export function withOidcPublicClient(options: {
       oidc: { kind: "oauth2-public", redirectPaths: options.redirectPaths },
     };
   };
-}
-
-export function withWaf(options: WafOptions): WorkloadModifier {
-  return (app) => ({ ...app, waf: options });
-}
-
-export function withoutWaf(reason: string): WorkloadModifier {
-  return (app) => ({ ...app, waf: { exempt: reason } });
 }
 
 export type IscsiVolumeMount = {

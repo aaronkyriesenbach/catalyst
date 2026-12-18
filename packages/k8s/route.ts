@@ -1,4 +1,3 @@
-import { HTTPRoute } from "@kubernetes-models/gateway-api/gateway.networking.k8s.io/v1";
 import { cluster } from "@catalyst/core/cluster";
 import type { Routing } from "@catalyst/core/types";
 import {
@@ -7,18 +6,12 @@ import {
   authentikServicePort,
   FORWARD_AUTH_ALLOWED_RESPONSE_HEADERS,
   FORWARD_AUTH_IDENTITY_HEADERS,
-  FORWARD_AUTH_MIDDLEWARE_NAME,
   OUTPOST_ENVOY_CHECK_PATH,
   OUTPOST_PATH_PREFIX,
   REMOTE_OUTPOST_SERVICE_NAME,
   REMOTE_OUTPOST_SERVICE_PORT,
 } from "@catalyst/platform/auth";
 import { appHostname } from "@catalyst/platform/hostnames";
-import {
-  resolveWaf,
-  WAF_MIDDLEWARE_NAME,
-  type WafSetting,
-} from "@catalyst/platform/waf";
 
 type RouteOptions = {
   subDomain?: string;
@@ -27,11 +20,8 @@ type RouteOptions = {
   externallyAccessible?: boolean;
   authentikForwardAuth?: boolean;
   skipPathRegex?: readonly string[];
-  waf?: WafSetting;
   requestTimeout?: string;
 };
-
-type CiliumRouting = Extract<Routing, { kind: "cilium" }>;
 
 type ExternalAuthFilter = {
   type: "ExternalAuth";
@@ -53,7 +43,7 @@ type RequestHeaderModifierFilter = {
 
 type BackendRef = { name: string; namespace?: string; port: number };
 
-export type CiliumHttpRoute = {
+export type HttpRoute = {
   apiVersion: "gateway.networking.k8s.io/v1";
   kind: "HTTPRoute";
   metadata: { name: string; namespace?: string };
@@ -71,122 +61,7 @@ export type CiliumHttpRoute = {
   };
 };
 
-export function extensionRefFilter(middlewareName: string) {
-  return {
-    type: "ExtensionRef" as const,
-    extensionRef: {
-      group: "traefik.io",
-      kind: "Middleware",
-      name: middlewareName,
-    },
-  };
-}
-
-export function buildRoute(
-  name: string,
-  port: number,
-  options?: RouteOptions,
-): HTTPRoute | CiliumHttpRoute {
-  const routing = cluster.routing;
-
-  return routing.kind === "traefik"
-    ? buildTraefikRoute(name, port, options)
-    : buildCiliumRoute(name, port, routing, options);
-}
-
-function buildTraefikRoute(
-  name: string,
-  port: number,
-  options?: RouteOptions,
-): HTTPRoute {
-  const {
-    subDomain,
-    serviceName,
-    namespace,
-    externallyAccessible,
-    authentikForwardAuth,
-    waf,
-  } = options ?? {};
-
-  if (externallyAccessible && waf === undefined) {
-    throw new Error(
-      `Route '${name}' is externally accessible: pass waf options or an exemption reason`,
-    );
-  }
-
-  const wafEnabled = resolveWaf(name, externallyAccessible, waf) !== undefined;
-  const hostname = appHostname(name, { subDomain, externallyAccessible });
-
-  const { internal, external } = cluster.routing;
-  const parentRefs = externallyAccessible
-    ? [
-        { name: external.name, namespace: external.namespace },
-        { name: internal.name, namespace: internal.namespace },
-      ]
-    : [{ name: internal.name, namespace: internal.namespace }];
-
-  const wafFilters = wafEnabled
-    ? [extensionRefFilter(WAF_MIDDLEWARE_NAME)]
-    : [];
-  const filters = [
-    ...wafFilters,
-    ...(authentikForwardAuth
-      ? [extensionRefFilter(FORWARD_AUTH_MIDDLEWARE_NAME)]
-      : []),
-  ];
-
-  const outpostRule = authentikForwardAuth
-    ? [
-        {
-          matches: [
-            {
-              path: { type: "PathPrefix" as const, value: OUTPOST_PATH_PREFIX },
-            },
-          ],
-          filters: wafFilters.length > 0 ? wafFilters : undefined,
-          backendRefs: [
-            cluster.routing.kind === "traefik" &&
-            cluster.routing.forwardAuth !== undefined
-              ? {
-                  name: REMOTE_OUTPOST_SERVICE_NAME,
-                  port: REMOTE_OUTPOST_SERVICE_PORT,
-                }
-              : {
-                  name: authentikServiceName,
-                  namespace: authentikNamespace,
-                  port: authentikServicePort,
-                },
-          ],
-        },
-      ]
-    : [];
-
-  return new HTTPRoute({
-    metadata: {
-      name,
-      namespace,
-    },
-    spec: {
-      parentRefs,
-      hostnames: [hostname],
-      rules: [
-        ...outpostRule,
-        {
-          filters: filters.length > 0 ? filters : undefined,
-          backendRefs: [
-            {
-              name: serviceName ?? name,
-              port,
-              namespace,
-            },
-          ],
-        },
-      ],
-    },
-  });
-}
-
-function remoteOrLocalOutpostBackend(routing: CiliumRouting): BackendRef {
+function outpostBackend(routing: Routing): BackendRef {
   return routing.forwardAuth.kind === "local"
     ? {
         name: authentikServiceName,
@@ -199,12 +74,12 @@ function remoteOrLocalOutpostBackend(routing: CiliumRouting): BackendRef {
       };
 }
 
-function externalAuthFilter(routing: CiliumRouting): ExternalAuthFilter {
+function externalAuthFilter(routing: Routing): ExternalAuthFilter {
   return {
     type: "ExternalAuth",
     externalAuth: {
       protocol: "HTTP",
-      backendRef: remoteOrLocalOutpostBackend(routing),
+      backendRef: outpostBackend(routing),
       http: {
         path: OUTPOST_ENVOY_CHECK_PATH,
         allowedHeaders: ["cookie"],
@@ -214,12 +89,12 @@ function externalAuthFilter(routing: CiliumRouting): ExternalAuthFilter {
   };
 }
 
-function buildCiliumRoute(
+export function buildRoute(
   name: string,
   port: number,
-  routing: CiliumRouting,
   options?: RouteOptions,
-): CiliumHttpRoute {
+): HttpRoute {
+  const { routing } = cluster;
   const {
     subDomain,
     serviceName,
@@ -290,7 +165,7 @@ function buildCiliumRoute(
               path: { type: "PathPrefix" as const, value: OUTPOST_PATH_PREFIX },
             },
           ],
-          backendRefs: [remoteOrLocalOutpostBackend(routing)],
+          backendRefs: [outpostBackend(routing)],
         },
         ...skipRules,
         {

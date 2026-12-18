@@ -102,10 +102,6 @@ const scopeByGroup: Record<string, GroupScope> = {
     clusterScoped: [],
     namespaced: ["ReplicationDestination", "ReplicationSource"],
   },
-  "traefik.io": {
-    clusterScoped: [],
-    namespaced: ["IngressRoute", "Middleware", "ServersTransport", "TLSOption"],
-  },
   "cilium.io": {
     clusterScoped: [
       "CiliumClusterwideNetworkPolicy",

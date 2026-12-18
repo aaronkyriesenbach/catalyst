@@ -11,8 +11,8 @@ type Enumerate<
 export type Octet<From extends number, To extends number> =
   Exclude<Enumerate<To>, Enumerate<From>> | To;
 
-// The literal second octet keeps every VLAN clear of cluster0's pod and service
-// ranges (10.42/16, 10.43/16), Talos's defaults (10.96/12, 10.244/16) and the LAN.
+// The literal second octet keeps every VLAN clear of the clusters' pod and service
+// ranges (10.60/16 to 10.65/16), Talos's defaults (10.96/12, 10.244/16) and the LAN.
 export const labPrefix = "10.53" as const;
 export type LabPrefix = typeof labPrefix;
 

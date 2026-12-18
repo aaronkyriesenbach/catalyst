@@ -1,4 +1,3 @@
-import { Project } from "@catalyst/core/constants";
 import { Bundle } from "@kubernetes-models/cert-manager/trust.cert-manager.io/v1alpha1";
 import { StatusGroup, tcpTarget } from "@catalyst/platform/status";
 import type { StaticApp } from "@catalyst/core/types";
@@ -74,7 +73,6 @@ export function trustManager(options: TrustManagerOptions): StaticApp {
       ],
     },
     namespace: certManagerNamespace,
-    project: Project.SYSTEM,
     resources: [internalRootCaBundle, ...publicRootsBundle],
     helmReleases: [
       {

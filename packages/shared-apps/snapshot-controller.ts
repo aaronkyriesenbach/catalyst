@@ -1,4 +1,3 @@
-import { Project } from "@catalyst/core/constants";
 import type { StaticApp } from "@catalyst/core/types";
 
 const VERSION = "v8.6.0";
@@ -12,7 +11,6 @@ export function snapshotController(): StaticApp {
     },
     name: "snapshot-controller",
     namespace: "kube-system",
-    project: Project.SYSTEM,
     remoteResources: [
       `${BASE}/deploy/kubernetes/snapshot-controller/rbac-snapshot-controller.yaml`,
       `${BASE}/deploy/kubernetes/snapshot-controller/setup-snapshot-controller.yaml`,

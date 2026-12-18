@@ -17,7 +17,7 @@ function resolve(): Cluster {
 
   if (active === undefined) {
     throw new Error(
-      "No cluster context: read `cluster` inside runInCluster, or set ARGOCD_ENV_CLUSTER",
+      "No cluster context: read `cluster` inside runInCluster, or set CATALYST_CLUSTER",
     );
   }
 

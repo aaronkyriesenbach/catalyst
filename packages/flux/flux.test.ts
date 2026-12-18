@@ -285,16 +285,12 @@ describe("app rendering", () => {
     expect(resources.spec.dependsOn).toEqual([{ name: "demo-chart" }]);
   });
 
-  test("autoSync false suspends and ignoreDifferences is rejected", async () => {
+  test("autoSync false suspends the app", async () => {
     const app = await render(
       staticApp({ resources: [configMap], autoSync: false }),
     );
 
     expect(app.files.get("flux/demo.yaml")).toContain("suspend: true");
-
-    await expect(
-      render(staticApp({ resources: [configMap], ignoreDifferences: [] })),
-    ).rejects.toThrow(/ignoreDifferences/);
   });
 
   test("an app with nothing to render writes no files", async () => {

@@ -1,6 +1,5 @@
 import { join } from "node:path";
 import {
-  appsDirectory,
   clusterAppsDirectory,
   listAppNames,
   listClusterNames,
@@ -15,10 +14,8 @@ if (!outDir) {
   process.exit(1);
 }
 
-async function chartJobs(
-  cluster: string | undefined,
-  appsDir: string,
-): Promise<Job[]> {
+async function chartJobs(cluster: string): Promise<Job[]> {
+  const appsDir = clusterAppsDirectory(cluster);
   const jobs: Job[] = [];
 
   for (const name of listAppNames(appsDir)) {
@@ -36,16 +33,6 @@ async function chartJobs(
   return jobs;
 }
 
-const clusters = listClusterNames();
-const jobs =
-  clusters.length === 0
-    ? await chartJobs(undefined, appsDirectory())
-    : (
-        await Promise.all(
-          clusters.map((cluster) =>
-            chartJobs(cluster, clusterAppsDirectory(cluster)),
-          ),
-        )
-      ).flat();
+const jobs = (await Promise.all(listClusterNames().map(chartJobs))).flat();
 
 process.exit((await runJobs(outDir, jobs)) ? 0 : 1);

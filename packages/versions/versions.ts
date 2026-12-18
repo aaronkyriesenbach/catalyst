@@ -51,11 +51,6 @@ export const images = {
     tag: "1.4.0",
     mirrored: true,
   },
-  transmission: {
-    name: "docker.io/haugene/transmission-openvpn",
-    tag: "5.5.2",
-    mirrored: true,
-  },
   linkwarden: {
     name: "ghcr.io/linkwarden/linkwarden",
     tag: "v2.17.0",
@@ -141,11 +136,6 @@ export const images = {
     tag: "14-vectorchord0.4.3-pgvectors0.2.0",
     mirrored: true,
   },
-  qbittorrent: {
-    name: "docker.io/linuxserver/qbittorrent",
-    tag: "5.3.0",
-    mirrored: true,
-  },
   calino: {
     name: "ghcr.io/ivan-malinovski/calino",
     tag: "0.44.0",
@@ -181,20 +171,10 @@ export const images = {
     tag: "2026.12.0",
     mirrored: true,
   },
-  kubeVip: {
-    name: "ghcr.io/kube-vip/kube-vip",
-    tag: "v1.3.1",
-    mirrored: false,
-  },
   zot: {
     name: "ghcr.io/project-zot/zot",
     tag: "v2.1.24",
     mirrored: false,
-  },
-  dispatcharr: {
-    name: "ghcr.io/dispatcharr/dispatcharr",
-    tag: "0.34.1",
-    mirrored: true,
   },
   rustnzb: {
     name: "ghcr.io/thedancingdeveloper-org/rustnzbd",
@@ -281,23 +261,6 @@ export const helmCharts = {
     chart: "oci://ghcr.io/immich-app/immich-charts/immich",
     version: "0.13.4",
   },
-  crowdsec: {
-    kind: "repo",
-    repo: "https://crowdsecurity.github.io/helm-charts",
-    chart: "crowdsec",
-    version: "0.24.3",
-  },
-  kyoo: {
-    kind: "oci",
-    chart: "oci://ghcr.io/zoriya/helm-charts/kyoo",
-    version: "5.4.0",
-  },
-  traefik: {
-    kind: "repo",
-    repo: "https://traefik.github.io/charts",
-    chart: "traefik",
-    version: "42.4.3",
-  },
   authentik: {
     kind: "repo",
     repo: "https://charts.goauthentik.io",
@@ -309,12 +272,6 @@ export const helmCharts = {
     repo: "https://victoriametrics.github.io/helm-charts/",
     chart: "victoria-metrics-k8s-stack",
     version: "0.100.2",
-  },
-  opentelemetryCollector: {
-    kind: "repo",
-    repo: "https://open-telemetry.github.io/opentelemetry-helm-charts",
-    chart: "opentelemetry-collector",
-    version: "0.184.3",
   },
   cilium: {
     kind: "repo",

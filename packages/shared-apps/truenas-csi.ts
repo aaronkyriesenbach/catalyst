@@ -1,6 +1,5 @@
 import { StorageClass } from "kubernetes-models/storage.k8s.io/v1";
 import { parseAllDocuments } from "yaml";
-import { Project } from "@catalyst/core/constants";
 import type { ResourceLike, StaticApp } from "@catalyst/core/types";
 import { readFile } from "@catalyst/core/files";
 import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
@@ -61,7 +60,6 @@ function manifestsApp(): StaticApp {
     kind: "static",
     status,
     name: "truenas-csi",
-    project: Project.SYSTEM,
     resources: [...deployResources, storageClass, volumeSnapshotClass],
   };
 }
@@ -85,7 +83,6 @@ function chartApp(reclaimPolicy: "Delete" | "Retain"): StaticApp {
     name: "truenas-csi",
     dependsOn: ["external-secrets", "snapshot-controller"],
     namespaceLabels: { "pod-security.kubernetes.io/enforce": "privileged" },
-    project: Project.SYSTEM,
     helmReleases: [
       {
         chart: "truenasCsi",

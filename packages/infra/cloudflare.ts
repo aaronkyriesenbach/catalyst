@@ -10,13 +10,6 @@ export interface CloudflareOutputs {
 }
 
 const outputNames = {
-  cluster0: {
-    certManagerApiToken: "certManagerApiToken",
-    externalDnsApiToken: "externalDnsApiToken",
-    tunnelId: "tunnelId",
-    tunnelAccountTag: "tunnelAccountTag",
-    tunnelCredentialsSecret: "tunnelCredentialsSecret",
-  },
   platform: {
     certManagerApiToken: "platformCertManagerApiToken",
     externalDnsApiToken: "platformExternalDnsApiToken",
@@ -35,7 +28,7 @@ const outputNames = {
 
 export function cloudflareOutputs(
   stackName: string,
-  cluster: keyof typeof outputNames = "cluster0",
+  cluster: keyof typeof outputNames,
 ): CloudflareOutputs {
   const stack = new pulumi.StackReference(stackName);
   const names = outputNames[cluster];

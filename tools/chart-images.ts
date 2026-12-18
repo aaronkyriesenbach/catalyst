@@ -75,11 +75,10 @@ function isSkippedDocument(doc: unknown): boolean {
   const annotations = isRecord(metadata) ? metadata.annotations : undefined;
   const hook = isRecord(annotations) ? annotations["helm.sh/hook"] : undefined;
 
-  // Argo never runs `helm test` hooks, so their images are never pulled.
   return typeof hook === "string" && hook.split(",").includes("test");
 }
 
-function findUnmirroredImages(release: string, manifests: string): string[] {
+function findUnmirroredImages(manifests: string): string[] {
   const refs = new Set<string>();
 
   for (const document of parseAllDocuments(manifests)) {
@@ -90,19 +89,8 @@ function findUnmirroredImages(release: string, manifests: string): string[] {
     }
   }
 
-  const allowed = cluster.gitops.unmirroredChartImages.filter(
-    (entry) => entry.release === release,
-  );
-
   return [...refs]
-    .filter((ref) => {
-      const repository = repositoryOf(ref);
-
-      return (
-        !repository.startsWith(`${site.mirror.host}/`) &&
-        !allowed.some((entry) => repository.startsWith(entry.repository))
-      );
-    })
+    .filter((ref) => !repositoryOf(ref).startsWith(`${site.mirror.host}/`))
     .sort();
 }
 
@@ -114,13 +102,13 @@ export function assertChartImagesMirrored(
     return;
   }
 
-  const unmirrored = findUnmirroredImages(release, manifests);
+  const unmirrored = findUnmirroredImages(manifests);
 
   if (unmirrored.length > 0) {
     throw new Error(
       `Release '${release}' renders images that do not use ${site.mirror.host}:\n` +
         unmirrored.map((ref) => `  - ${ref}`).join("\n") +
-        "\nMirror them with `parameters` or add them to gitops.unmirroredChartImages in the cluster's cluster.ts.",
+        "\nMirror them with `parameters`.",
     );
   }
 }

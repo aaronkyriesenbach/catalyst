@@ -23,7 +23,7 @@ export function mergeValues(
   return merged;
 }
 
-// Kubernetes and ArgoCD parse YAML 1.1, where unquoted `on`/`off`/`yes`/`no` are booleans, but the
+// Kubernetes and Flux parse YAML 1.1, where unquoted `on`/`off`/`yes`/`no` are booleans, but the
 // `yaml` package defaults to 1.2 and leaves them bare; version "1.1" makes it quote them.
 // Literal blocks keep embedded scripts readable; the default folds long lines into `>` blocks.
 export function toYaml(value: unknown): string {

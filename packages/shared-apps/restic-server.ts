@@ -1,4 +1,3 @@
-import { Project } from "@catalyst/core/constants";
 import { applyModifiers, withNasMounts } from "@catalyst/platform/modifiers";
 import { readiness, tcpCheck } from "@catalyst/k8s/probes";
 import { StatusGroup, tcpTarget } from "@catalyst/platform/status";
@@ -26,7 +25,6 @@ export function resticServer(options: ResticServerOptions): WorkloadApp {
         ),
       ],
     },
-    project: Project.SYSTEM,
     podSpec: {
       ...(options.createRepositoryPath && {
         initContainers: [

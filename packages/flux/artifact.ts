@@ -106,12 +106,6 @@ export async function renderFluxApp(
     fluxObjects: [],
   };
 
-  if (config.ignoreDifferences !== undefined) {
-    throw new Error(
-      `App '${name}' sets ignoreDifferences, which has no Flux mapping yet (HelmRelease.spec.driftDetection.ignore and Kustomization patches are untested); remove it or implement the mapping`,
-    );
-  }
-
   if (isEmptyApp(config)) {
     return empty;
   }
@@ -351,12 +345,6 @@ async function loadFluxCluster<T>(
   run: (configs: AppConfig[]) => Promise<T>,
 ): Promise<T> {
   const definition = await loadCluster(clusterName);
-
-  if (definition.delivery.kind !== "flux") {
-    throw new Error(
-      `Cluster '${clusterName}' is delivered by ${definition.delivery.kind}, not flux`,
-    );
-  }
 
   return runInCluster(definition, async () => {
     const configs = await loadAllAppConfigs(clusterName);

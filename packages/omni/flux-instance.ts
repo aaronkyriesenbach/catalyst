@@ -4,12 +4,6 @@ import { stringify } from "yaml";
 export const fluxNamespace = "flux-system";
 
 export function fluxInstanceManifest(cluster: Cluster, ref: string): string {
-  if (cluster.delivery.kind !== "flux") {
-    throw new Error(
-      `Cluster ${cluster.name} has delivery '${cluster.delivery.kind}'; a FluxInstance needs delivery 'flux'`,
-    );
-  }
-
   return stringify({
     apiVersion: "fluxcd.controlplane.io/v1",
     kind: "FluxInstance",

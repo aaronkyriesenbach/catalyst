@@ -2,7 +2,6 @@ import { Certificate } from "@kubernetes-models/cert-manager/cert-manager.io/v1"
 import { ExternalSecret } from "@kubernetes-models/external-secrets/external-secrets.io/v1";
 import { CronJob } from "kubernetes-models/batch/v1";
 import type { IEnvVar } from "kubernetes-models/v1";
-import { Project } from "@catalyst/core/constants";
 import type { ResourceLike, StaticApp } from "@catalyst/core/types";
 import {
   cidrs,
@@ -290,7 +289,6 @@ const config: StaticApp = {
   kind: "static",
   name: appName,
   namespace: appName,
-  project: Project.SYSTEM,
   status: { exempt: "Pushes heartbeats to Gatus instead" },
   dependsOn: [
     "external-secrets",

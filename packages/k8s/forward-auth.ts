@@ -1,17 +1,13 @@
 import { BackendTLSPolicy } from "@kubernetes-models/gateway-api/gateway.networking.k8s.io/v1";
 import { EndpointSlice } from "kubernetes-models/discovery.k8s.io/v1";
 import { Service } from "kubernetes-models/v1";
-import type { Routing, TraefikForwardAuth } from "@catalyst/core/types";
+import type { Routing } from "@catalyst/core/types";
 import {
-  authentikHostname,
   REMOTE_OUTPOST_SERVICE_NAME,
   REMOTE_OUTPOST_SERVICE_PORT,
 } from "@catalyst/platform/auth";
 
-type RemoteForwardAuth = Extract<
-  Extract<Routing, { kind: "cilium" }>["forwardAuth"],
-  { kind: "remote" }
->;
+type RemoteForwardAuth = Extract<Routing["forwardAuth"], { kind: "remote" }>;
 
 const PORT_NAME = "https";
 
@@ -48,27 +44,6 @@ function remoteOutpostEndpoints(address: string): EndpointSlice {
     ],
     endpoints: [{ addresses: [address], conditions: { ready: true } }],
   });
-}
-
-export function buildTraefikRemoteForwardAuthResources(
-  remote: TraefikForwardAuth,
-): (Service | EndpointSlice | BackendTLSPolicy)[] {
-  return [
-    remoteOutpostService(),
-    remoteOutpostEndpoints(remote.address),
-    new BackendTLSPolicy({
-      metadata: { name: REMOTE_OUTPOST_SERVICE_NAME },
-      spec: {
-        targetRefs: [
-          { group: "", kind: "Service", name: REMOTE_OUTPOST_SERVICE_NAME },
-        ],
-        validation: {
-          hostname: authentikHostname,
-          wellKnownCACertificates: "System",
-        },
-      },
-    }),
-  ];
 }
 
 export function buildRemoteForwardAuthResources(

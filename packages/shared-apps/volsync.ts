@@ -1,4 +1,3 @@
-import { Project } from "@catalyst/core/constants";
 import { StatusGroup, tcpTarget } from "@catalyst/platform/status";
 import type { StaticApp } from "@catalyst/core/types";
 import { mirrorRepository } from "@catalyst/versions/images";
@@ -30,7 +29,6 @@ export function volsync(): StaticApp {
       ],
     },
     namespace: "volsync-system",
-    project: Project.SYSTEM,
     helmReleases: [
       {
         chart: "volsync",

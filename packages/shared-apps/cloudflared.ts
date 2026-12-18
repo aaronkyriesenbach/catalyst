@@ -1,6 +1,5 @@
 import { stringify } from "yaml";
 import { cloudflareTunnelId } from "@catalyst/core/cluster";
-import { Project } from "@catalyst/core/constants";
 import { httpCheck, readiness } from "@catalyst/k8s/probes";
 import type { StaticApp } from "@catalyst/core/types";
 import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
@@ -112,7 +111,6 @@ export function cloudflared(options: {
       exempt: "The Public checks travel the tunnel, so they fail when it does",
     },
     name,
-    project: Project.SYSTEM,
     resources: [configMap, credentialsSecret, deployment],
   };
 }

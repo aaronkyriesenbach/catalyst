@@ -3,7 +3,6 @@ import {
   DEFAULT_CLIENT_SECRET_ROTATION,
   oidcCredentialsSecretName,
 } from "@catalyst/platform/auth";
-import { Project } from "@catalyst/core/constants";
 import { appUrl } from "@catalyst/platform/hostnames";
 import { buildOidcCredentialsSecret } from "@catalyst/platform/modifiers";
 import {
@@ -124,7 +123,6 @@ export function victoriaMetrics(options: VictoriaMetricsOptions): StaticApp {
     name,
     dependsOn: ["external-secrets", "truenas-csi", "authentik"],
     namespace: monitoringNamespace,
-    project: Project.SYSTEM,
     subDomain: grafanaSubDomain,
     status: running
       ? {
