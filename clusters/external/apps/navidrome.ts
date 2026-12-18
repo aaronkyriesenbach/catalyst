@@ -43,7 +43,14 @@ export default {
   ...applyModifiers(
     base,
     withIscsiVolumes({
-      main: [{ name: "data", mountPath: "/data", storageRequest: "10Gi" }],
+      main: [
+        {
+          name: "data",
+          mountPath: "/data",
+          storageRequest: "10Gi",
+          backup: true,
+        },
+      ],
     }),
     withNasMounts({
       main: [{ mountPath: "/music", subPath: "media/music" }],

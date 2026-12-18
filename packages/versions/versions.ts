@@ -101,36 +101,6 @@ export const images = {
     tag: "2026.12.2",
     mirrored: true,
   },
-  dragonfly: {
-    name: "docker.dragonflydb.io/dragonflydb/dragonfly",
-    tag: "v2.2.1",
-    mirrored: true,
-  },
-  garage: {
-    name: "docker.io/dxflrs/garage",
-    tag: "v2.6.0",
-    mirrored: true,
-  },
-  typetype: {
-    name: "ghcr.io/typetype-video/typetype",
-    tag: "1.23.0",
-    mirrored: true,
-  },
-  typetypeServer: {
-    name: "ghcr.io/typetype-video/typetype-server",
-    tag: "1.22.0",
-    mirrored: true,
-  },
-  typetypeDownloader: {
-    name: "ghcr.io/typetype-video/typetype-downloader",
-    tag: "1.23.0",
-    mirrored: true,
-  },
-  typetypeToken: {
-    name: "ghcr.io/typetype-video/typetype-token",
-    tag: "1.23.0",
-    mirrored: true,
-  },
   immichPostgres: {
     name: "ghcr.io/immich-app/postgres",
     tag: "14-vectorchord0.4.3-pgvectors0.2.0",

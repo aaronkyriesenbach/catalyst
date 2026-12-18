@@ -73,7 +73,6 @@ export const publicBackends = [
     labels: { "app.kubernetes.io/name": "server" },
     ports: [2283],
   },
-  { namespace: "typetype", labels: {}, ports: [80, 8080] },
 ] as const;
 
 export const publicBackendEgress: NetworkRule[] = publicBackends.map(
