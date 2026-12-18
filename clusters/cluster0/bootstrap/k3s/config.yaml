@@ -1,5 +1,0 @@
-tls-san:
-  - 192.168.53.200
-disable:
-  - servicelb
-  - traefik
