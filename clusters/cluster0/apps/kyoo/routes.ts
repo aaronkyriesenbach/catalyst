@@ -1,7 +1,4 @@
-import { HTTPRoute } from "@kubernetes-models/gateway-api/gateway.networking.k8s.io/v1";
 import { Middleware } from "@kubernetes-models/traefik/traefik.io/v1alpha1/Middleware";
-import { appHostname } from "@catalyst/platform/hostnames";
-import { extensionRefFilter } from "@catalyst/k8s/route";
 
 const namespace = "kyoo";
 
@@ -65,30 +62,3 @@ export const middlewares = [
     },
   }),
 ];
-
-type Backend = { name: string; port: number };
-
-function rule(path: string, backend: Backend, filters: string[] = []) {
-  return {
-    matches: [{ path: { type: "PathPrefix" as const, value: path } }],
-    filters: filters.length > 0 ? filters.map(extensionRefFilter) : undefined,
-    backendRefs: [backend],
-  };
-}
-
-export const route = new HTTPRoute({
-  metadata: { name: namespace },
-  spec: {
-    parentRefs: [{ name: "traefik-internal", namespace: "traefik" }],
-    hostnames: [appHostname(namespace)],
-    rules: [
-      rule("/video", services.transcoder, [cors, phantomToken]),
-      rule("/api", services.api, [cors, phantomToken]),
-      rule("/swagger", services.api),
-      rule("/scanner", services.scanner, [phantomToken]),
-      rule("/auth", services.auth, [stripForwarded]),
-      rule("/.well-known", services.auth),
-      rule("/", services.front),
-    ],
-  },
-});

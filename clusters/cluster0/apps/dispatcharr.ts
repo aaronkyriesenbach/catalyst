@@ -40,7 +40,10 @@ const base: WorkloadApp = {
   subDomain: "dispatcharr",
 };
 
-export default applyModifiers(
-  base,
-  withIscsiVolumes({ main: [{ name: "data", mountPath: "/data" }] }),
-);
+export default {
+  ...applyModifiers(
+    base,
+    withIscsiVolumes({ main: [{ name: "data", mountPath: "/data" }] }),
+  ),
+  webPort: undefined,
+};

@@ -58,16 +58,19 @@ const base: WorkloadApp = {
   webPort: 9091,
 };
 
-export default applyModifiers(
-  base,
-  withNasMounts({
-    main: [
-      { mountPath: "/data", subPath: "downloads" },
-      { mountPath: "/config", subPath: "cluster/transmission/config" },
-      {
-        mountPath: "/etc/openvpn/custom",
-        subPath: "cluster/transmission/protonvpn",
-      },
-    ],
-  }),
-);
+export default {
+  ...applyModifiers(
+    base,
+    withNasMounts({
+      main: [
+        { mountPath: "/data", subPath: "downloads" },
+        { mountPath: "/config", subPath: "cluster/transmission/config" },
+        {
+          mountPath: "/etc/openvpn/custom",
+          subPath: "cluster/transmission/protonvpn",
+        },
+      ],
+    }),
+  ),
+  webPort: undefined,
+};

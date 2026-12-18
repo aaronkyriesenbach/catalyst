@@ -1,6 +1,5 @@
 import {
   httpTarget,
-  routeTargets,
   serviceUrl,
   StatusGroup,
   type StatusTarget,
@@ -12,5 +11,4 @@ export const traefikStatusTargets: StatusTarget[] = [
     StatusGroup.Platform,
     serviceUrl("argocd-server", "argocd", 80, "/healthz"),
   ),
-  ...routeTargets("Argo CD", "argocd", {}),
 ];

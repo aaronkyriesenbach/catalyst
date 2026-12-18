@@ -47,13 +47,16 @@ const base: WorkloadApp = {
   subDomain: "etree",
 };
 
-export default applyModifiers(
-  base,
-  withIscsiVolumes({
-    main: [{ name: "config", mountPath: "/config" }],
-  }),
-  withNasMounts({
-    main: [{ mountPath: "/downloads", subPath: "etree" }],
-  }),
-  withForwardAuth(),
-);
+export default {
+  ...applyModifiers(
+    base,
+    withIscsiVolumes({
+      main: [{ name: "config", mountPath: "/config" }],
+    }),
+    withNasMounts({
+      main: [{ mountPath: "/downloads", subPath: "etree" }],
+    }),
+    withForwardAuth(),
+  ),
+  webPort: undefined,
+};

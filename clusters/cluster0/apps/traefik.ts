@@ -4,7 +4,6 @@ import { readYaml } from "@catalyst/core/files";
 import { certs } from "./traefik/certs";
 import { externalGateway, internalGateway } from "./traefik/gateway";
 import { httpRedirect } from "./traefik/redirect";
-import { routes } from "./traefik/routes";
 import { traefikStatusTargets } from "./traefik/status";
 
 const config: StaticApp = {
@@ -19,13 +18,7 @@ const config: StaticApp = {
       values: await readYaml("./traefik/values.yaml", import.meta.url),
     },
   ],
-  resources: [
-    ...certs,
-    internalGateway,
-    externalGateway,
-    httpRedirect,
-    ...routes,
-  ],
+  resources: [...certs, internalGateway, externalGateway, httpRedirect],
 };
 
 export default config;
