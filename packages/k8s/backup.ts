@@ -1,4 +1,5 @@
 import { ExternalSecret } from "@kubernetes-models/external-secrets/external-secrets.io/v1";
+import type { IResourceRequirements } from "kubernetes-models/v1";
 import { cron, type CronExpression } from "./cron";
 import type { ResourceLike } from "@catalyst/core/types";
 import { cluster } from "@catalyst/core/cluster";
@@ -50,6 +51,7 @@ export type BackupOptions = {
   runAsUser?: number;
   runAsGroup?: number;
   fsGroup?: number;
+  moverResources?: IResourceRequirements;
   retain?: {
     daily?: number;
     weekly?: number;
@@ -132,6 +134,7 @@ function buildReplicationSource(
         repository: secretName,
         pruneIntervalDays: DEFAULT_PRUNE_INTERVAL_DAYS,
         retain,
+        moverResources: options?.moverResources,
         ...(cluster.networkPolicy === undefined
           ? {}
           : { moverPodLabels: VOLSYNC_MOVER_POD_LABELS }),

@@ -195,6 +195,10 @@ export default {
           mountPath: "/config",
           storageRequest: "20Gi",
           backup: true,
+          backupMoverResources: {
+            requests: { memory: "512Mi" },
+            limits: { memory: "2Gi" },
+          },
         },
       ],
     }),

@@ -318,6 +318,7 @@ export type IscsiVolumeMount = {
   backup?: boolean;
   backupSchedule?: CronExpression;
   backupOwner?: number;
+  backupMoverResources?: IResourceRequirements;
 };
 
 export type IscsiVolumesConfig = {
@@ -397,6 +398,7 @@ export function withIscsiVolumes(config: IscsiVolumesConfig): WorkloadModifier {
                 runAsUser: mount.backupOwner,
                 runAsGroup: mount.backupOwner,
                 fsGroup: mount.backupOwner,
+                moverResources: mount.backupMoverResources,
               },
             ),
           ),
