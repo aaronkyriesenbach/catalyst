@@ -8,7 +8,8 @@ Paths in this file are relative to `clusters/cluster0/`.
 The shared services are leaving this cluster for the `platform` cluster (`clusters/platform/AGENTS.md`); the cutover log is in `docs/platform-cutover.md`. Already gone:
 
 - **Status page** (`gatus`, `status.lab53.net`) and **notifications** (`apprise`): both run on the platform; see its Notifications and status sections. The platform's Gatus checks this cluster's apps at route level. Their volumes (`gatus/data-gatus-postgres-0` and its VolSync cache) were set to `Retain` first and still exist on the NAS, with the restic repository `backups/volsync/gatus`, until deleted by hand.
-- **external-cert-deployer**: runs on the platform (`clusters/platform/AGENTS.md`). The leaf `Certificate`s in `apps/traefik/externalApps.ts` are no longer deployed by anything here and can be removed once the platform's runs are trusted.
+- **external-cert-deployer**: runs on the platform (`clusters/platform/AGENTS.md`).
+- **Appliance proxies** (`ui.int`, `pve.int`, `truenas.int`): served by the platform's `appliance-proxies` app (`clusters/platform/AGENTS.md`). The routes, backend `Certificate`s and `apps/traefik/externalApps*.ts` are gone from this cluster, and so is `tools/sync-external-certs.ts`.
 - **Observability** (`victoria-metrics`, `otel-collector`): the stack was scaled to zero and is removed. Its volumes (`vmsingle-vm`, `vlsingle-vm`, `vtsingle-vm`, `vm-grafana`, `queue-otel-gateway-0` in `monitoring`) were set to `Retain` first and still exist on the NAS until they are deleted by hand. `grafana.int.lab53.net` is served by the platform.
 
 ### Moved to the external cluster
@@ -78,11 +79,6 @@ No inbound ports are open. `apps/cloudflared.ts` runs a locally-managed tunnel (
 - **Secrets** (AWS Secrets Manager): `lab53/cluster0/cloudflared/tunnel-credentials` (`AccountTag`, `TunnelSecret`, `TunnelID`, `Endpoint`), `lab53/cluster0/external-dns/cloudflare-api-token` and `lab53/cluster0/cert-manager/cloudflare-api-token` (JSON property `api-token`, zone-scoped DNS edit tokens). The `lab-cloudflare` Pulumi project (`infra/cloudflare`) creates the tunnel and both tokens, and `cluster0-secrets` writes them to AWS. `edge.cloudflareTunnelId` in `cluster.ts` must equal that stack's `tunnelId` output. external-dns reads its token from an environment variable and cert-manager reads it per challenge, so after a token rotation restart `external-dns-ext`; a new tunnel secret restarts cloudflared through Reloader.
 - **Limits**: Cloudflare caps proxied request bodies at 100 MB on the Free plan, so large uploads (e.g. Immich videos) must go through the internal hostname on the LAN. Streaming large media through the proxy is restricted by Cloudflare's terms.
 - **Traefik** is the official `traefik/traefik` chart in the `traefik` namespace, declared in `apps/traefik.ts` with values in `apps/traefik/values.yaml`; k3s's bundled Traefik is turned off with `disable: traefik` in `/etc/rancher/k3s/config.yaml`. The values raise the `https` read/idle timeouts for long uploads and trust pod IPs for forwarded headers. It runs 2 replicas with soft pod anti-affinity and a PodDisruptionBudget (`minAvailable: 1`), and the Service takes the kube-vip VIP `192.168.53.201`. The chart ships the Traefik CRDs, so deleting the Application would delete every Middleware: use `argocd app delete --cascade=false`. The Gateway API CRDs come from `apps/gateway-api.ts` (upstream standard-install bundle, pinned in that file, Renovate does not track it), applied server-side with `Prune=false,Delete=false`; only upgrade within the standard channel and never downgrade. Its image is not mirrored through `zot.int.lab53.net`, because that registry is served through Traefik and a restarted pod could not pull its own image.
-
-### External Apps (traefik module)
-
-- Defined in `apps/traefik/externalApps.config.ts` — proxied non-cluster services (UniFi, TrueNAS, Proxmox).
-- Auto-generates EndpointSlice, Service, Certificate, BackendTLSPolicy, and HTTPRoute per entry.
 
 ### Infrastructure
 

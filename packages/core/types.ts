@@ -209,17 +209,3 @@ type DerivedHelm = { helmReleases?: HelmRelease[] };
 export type StaticDerived = DerivedHelm & { resources?: ResourceLike[] };
 
 export type WorkloadDerived = DerivedHelm & { extraResources?: ResourceLike[] };
-
-export type CertDeployStrategy =
-  | { type: "proxmox"; nodes: { name: string; ipAddress: string }[] }
-  | { type: "truenas"; importedNamePrefix?: string }
-  | { type: "unifi-local-api" };
-
-export type ExternalApp = {
-  name: string;
-  ipAddress: string;
-  port: number;
-  subDomain?: string;
-  insecure?: boolean;
-  certDeploy?: CertDeployStrategy;
-};

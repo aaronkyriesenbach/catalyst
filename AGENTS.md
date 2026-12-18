@@ -18,7 +18,6 @@ catalyst/
 │       ├── apps/            # Each top-level *.ts exports default AppConfig (apps/<name>/ holds its values, scripts, helpers)
 │       ├── infra/           # Infrastructure that can be applied by an infrastructure tool like Pulumi or OpenTofu
 │       ├── bootstrap/       # Manually-applied config/infra, if there is any. An IaC tool (above) should always be used if possible.
-│       ├── tools/           # Cluster-specific CLIs (sync-external-certs)
 │       └── AGENTS.md        # Services and wiring specific to this cluster
 ├── infra/                   # Lab-wide Pulumi projects: proxmox (PVE config, bootstrap/), unifi (VLANs, zones, policies), truenas (NAS config, see its README), aws/foundation (KMS keys, Omni backup bucket, SES identity, IAM users), pki (root CA and one intermediate CA per cluster, published to Secrets Manager) and cloudflare (the cluster0 tunnel, the DNS tokens for cert-manager and external-dns, and the zone's geo-block WAF rule)
 ├── packages/                # Libraries, imported as @catalyst/<package>/<module>; never import from clusters/
@@ -40,7 +39,6 @@ catalyst/
 
 ```bash
 bun run render <app-name>                    # Render single app to stdout YAML (verify changes)
-bun run sync-external-certs [--dry-run]      # Pull TLS certs from cluster via kubectl
 bun run typecheck                            # tsc --noEmit
 bun run validate                             # Render every app and fail on a hostname served by two HTTPRoutes (remote resources and Helm charts are not rendered)
 bun run render-all <outdir>                  # Render every app + project + enumerate-all into <outdir> (what CI runs); other clusters' output is prefixed `<cluster>@`
@@ -196,7 +194,7 @@ Constants that more than one app or tool needs live in a module that imports not
 - `packages/shared-apps/apprise/common.ts` → `appriseName`, `apprisePort`, `appriseUrl`, `appriseNotifiers`
 - `packages/shared-apps/gatus/common.ts` → `gatusUrl`, `heartbeatKey`, `heartbeatSecretName`
 - `apps/rustnzb/common.ts` → `rustnzbName`, `rustnzbNamespace`, `rustnzbPort`, `rustnzbApiKeySecret`
-- `apps/traefik/externalApps.config.ts` → `externalApps`, helper functions
+- `packages/platform/appliances.ts` → `applianceBackendHostname`, `applianceBackendCertSecretName`, `certifiedProxmoxNodes`
 - `packages/platform/waf.ts` → `wafProfiles`, `resolveWaf`, `buildWafMiddleware`, crowdsec namespace and secret names
 - `packages/platform/auth.ts` → `authentikUrl`, `authentikHostOptions`, `buildForwardAuthMiddleware`, `oidcIssuer`, `oidcSecretName`, `DEFAULT_CLIENT_SECRET_ROTATION`
 - `packages/k8s/external-secrets.ts` → `clusterGenerator`, `awsSecretStore` and their refs

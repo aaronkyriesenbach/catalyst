@@ -2,7 +2,6 @@ import { Project } from "@catalyst/core/constants";
 import type { StaticApp } from "@catalyst/core/types";
 import { readYaml } from "@catalyst/core/files";
 import { certs } from "./traefik/certs";
-import { externalAppResources } from "./traefik/externalApps";
 import { externalGateway, internalGateway } from "./traefik/gateway";
 import { httpRedirect } from "./traefik/redirect";
 import { routes } from "./traefik/routes";
@@ -26,7 +25,6 @@ const config: StaticApp = {
     externalGateway,
     httpRedirect,
     ...routes,
-    ...externalAppResources,
   ],
 };
 
