@@ -1,6 +1,17 @@
 import * as cloudflare from "@pulumi/cloudflare";
-import { authentikHostname } from "@catalyst/platform/authentik-host";
+import * as pulumi from "@pulumi/pulumi";
+import { readFile } from "@catalyst/core/files";
+import { oidcIssuer } from "@catalyst/platform/authentik-host";
+import { tailscaleSsoClientName } from "@catalyst/platform/tailscale-sso";
 import { site } from "@catalyst/site";
+
+const accountId = new pulumi.Config().require("accountId");
+const scriptName = "webfinger";
+const workerModule = "webfinger-worker.js";
+
+const workerSource = new Bun.Transpiler({ loader: "ts" }).transformSync(
+  await readFile("./webfinger-worker.ts", import.meta.url),
+);
 
 new cloudflare.DnsRecord("apex-webfinger", {
   zoneId: site.cloudflareZoneId,
@@ -11,26 +22,24 @@ new cloudflare.DnsRecord("apex-webfinger", {
   ttl: 1,
 });
 
-new cloudflare.Ruleset("webfinger-redirect", {
-  zoneId: site.cloudflareZoneId,
-  kind: "zone",
-  phase: "http_request_dynamic_redirect",
-  name: "default",
-  rules: [
+const script = new cloudflare.WorkersScript(scriptName, {
+  accountId,
+  scriptName,
+  mainModule: workerModule,
+  content: workerSource,
+  compatibilityDate: "2026-12-01",
+  bindings: [
+    { name: "DOMAIN", type: "plain_text", text: site.domain },
     {
-      action: "redirect",
-      description: "webfinger-to-authentik",
-      enabled: true,
-      expression: `(http.host eq "${site.domain}" and http.request.uri.path eq "/.well-known/webfinger")`,
-      actionParameters: {
-        fromValue: {
-          statusCode: 307,
-          preserveQueryString: true,
-          targetUrl: {
-            value: `https://${authentikHostname}/.well-known/webfinger`,
-          },
-        },
-      },
+      name: "ISSUER",
+      type: "plain_text",
+      text: oidcIssuer(tailscaleSsoClientName),
     },
   ],
+});
+
+new cloudflare.WorkersRoute("webfinger", {
+  zoneId: site.cloudflareZoneId,
+  pattern: `${site.domain}/.well-known/webfinger*`,
+  script: script.scriptName,
 });
