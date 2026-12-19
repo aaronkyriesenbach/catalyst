@@ -70,7 +70,14 @@ omnictl get clustermachineconfigstatuses -o yaml | rg lastconfigerror
 
 ### Resize machines
 
-A machine request copies the class's `providerdata` when the machine is created, so editing a class does not resize running machines, and the class name is permanent. To resize: apply a new class (a new `name` in `omni.ts`, for example `platform-8g`), point the control-plane machine set at it, scale `controlPlaneSize` from 3 to 4 (a new machine from the new class joins etcd), wait for it to be healthy, then scale back to 3 and confirm with `omnictl get machinesetnodes` which machine Omni removed; repeat until none from the old class remains. DOCS-ONLY: not run on the platform cluster.
+A machine request copies the class's `providerdata` when the machine is created, so editing a class does not resize running machines, but every machine created afterwards uses the edited values (TESTED on the external cluster, 4 to 6 GiB). Edit `memoryMb` in `omni.ts` (keep the class `name`), regenerate and `omnictl apply -f machine-class.yaml`; the `MachineRequestSet` then carries the new value and the existing `MachineRequest`s keep the old one. To replace the machines, one at a time, with `omnictl` from a matching version (`omnictl version` must equal the backend):
+
+1. In the generated `omni-cluster.yaml` (never committed) set the control plane `size` to 4 and `sync`. A fourth machine with the new size joins; wait for the cluster to be `HEALTHY` and every workload available.
+2. Drain an old node (`kubectl drain <node> --ignore-daemonsets --delete-emptydir-data`) so its pods and volumes move first, then delete its request: `omnictl delete machinerequest <request-id> -n infra-provider` (the request id is the VM name suffix). Omni recreates the machine from the edited class. Deleting only the `MachineSetNode` does nothing useful: Omni wipes the machine and allocates the same VM again.
+3. Repeat for each old node, then set `size` back to 3 and `sync`: Omni removes a drained or old node, not a new one (it did both times), and destroys its VM. Check with `omnictl get machinesetnodes`.
+4. A VM that was migrated between Proxmox nodes by hand (`docs/external-cluster-runbook.md`, Rebalancing) is recorded by the provider on its original node, so when its machine request is deleted the provider logs `VM or its node no longer exists, treating as already deprovisioned` and leaves the VM running. Stop and `qm destroy <id> --purge` it by hand and remove its `user-data-<id>.iso`.
+
+The provider's `round-robin` places each new VM on the host with the fewest VMs of that request set (ties by host name), and the three replacements here all landed on andromeda, so check `pvesh get /cluster/resources --type vm` after every step and move VMs by hand when a host is short of memory. A host that runs out of RAM starts swapping guests, and the NAS VM on sirius is the most exposed.
 
 ### Restore etcd (S7)
 
@@ -83,7 +90,7 @@ Restore works only while the `Cluster` resource exists; deleting the cluster los
 - The service-account issuer cannot change on a live cluster: it invalidates every token until pods restart. To move it, list the old URL under `KubeServiceAccountConfig.accepted.issuers` first. The IAM OIDC provider in AWS names the same URL.
 - Removing a `full` manifest from the template deletes what it applied. Removing the Gateway API CRD entry deletes every Gateway and HTTPRoute; removing Cilium removes the CNI.
 - A hand-deleted object from a `full` manifest is recreated only on the next template change.
-- A machine class edit never resizes running machines; the class name is permanent.
+- A machine class edit never resizes running machines, but later machines use the edited values; see Resize machines.
 - Cilium policy audit mode is not used. It is an agent setting in the Cilium manifest this template generates, so enabling and later disabling it would each need a template sync, and it applies to the whole cluster. The platform's network policies are owned by Flux and were enforced namespace by namespace through Flux instead (`docs/network.md`). zot is anonymous and read-only for downstream clusters, so no policy has to guard against pushes.
 
 ## Registry mirror for downstream clusters

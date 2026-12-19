@@ -4,7 +4,7 @@ The `external` cluster: an Omni-managed Talos cluster on VLAN 50 that serves the
 
 ## What it is
 
-- **Machines:** three control-plane nodes (2 vCPU, 4 GiB, 32 GiB disk, machine class `external`, separate from `internal`'s class), schedulable. API VIP `site.external.apiVip` (10.53.50.10), Gateway VIPs `site.external.gateways.internal` (10.53.50.50, the LAN) and `.external` (10.53.50.51, cloudflared only). Pod and service CIDRs `10.64.0.0/16` and `10.65.0.0/16`.
+- **Machines:** three control-plane nodes (2 vCPU, 6 GiB, 32 GiB disk, machine class `external`, separate from `internal`'s class), schedulable. API VIP `site.external.apiVip` (10.53.50.10), Gateway VIPs `site.external.gateways.internal` (10.53.50.50, the LAN) and `.external` (10.53.50.51, cloudflared only). Pod and service CIDRs `10.64.0.0/16` and `10.65.0.0/16`.
 - **Placement:** Omni's round-robin put one VM on sirius, which has no memory to spare (TrueNAS runs there). VM 107 was migrated by hand to cassiopeia, so cassiopeia holds two nodes and andromeda one. Move it back (`docs/external-cluster-runbook.md`, Rebalancing) now that cluster0's VMs are gone.
 - **Delivery:** Flux, from the OCI artifact `ghcr.io/aaronkyriesenbach/catalyst-external` (`latest`). Template, sync, pin and restore are in `packages/omni/README.md`.
 - **Images, secrets, storage:** the same as the internal cluster: `imageSource: mirror` (zot on the platform), ESO with IRSA (role `external-eso`, keys `lab53/external/<namespace>/<name>`, owned by Pulumi in `infra/secrets`), truenas-csi `Retain`, VolSync to this cluster's own `restic-server` (`backups/volsync-external` on the NAS export).

@@ -47,7 +47,7 @@ Remove the route from cluster0 (`webPort: undefined`, `status: { exempt: "Moved 
 
 ## Rebalancing the VMs
 
-VM 107 (`external-control-planes-27fd6p`) runs on cassiopeia next to 106. When cluster0's nodes are shrunk or retired and sirius has 4 GiB free, move it back with the migration steps above (target `sirius`), so the three nodes sit on three hosts again.
+The three nodes (2 vCPU, 6 GiB) sit on three hosts: `external-control-planes-bj8tpk` (VM 106) on andromeda, `-6qz5nw` (VM 110) on cassiopeia and `-vk2547` (VM 109) on sirius. The provider's placement put all three replacements on andromeda, so 110 and 109 were moved by hand with the migration steps above (target host, `--with-local-disks`, the `user-data-<id>.iso` copied to the same storage on the target). The provider still records them on andromeda, so deleting their machine requests later leaves the VMs running: stop and `qm destroy <id> --purge` them by hand (`packages/omni/README.md`, Resize machines). Sirius is the tight host: with 109 it has about 4 GiB available beside the NAS VM.
 
 ## Rebuild checklist
 
