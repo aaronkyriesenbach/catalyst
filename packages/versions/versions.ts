@@ -62,6 +62,11 @@ export const images = {
     tag: "0.2.0",
     mirrored: true,
   },
+  nugsdl: {
+    name: "ghcr.io/aaronkyriesenbach/nugsdl",
+    tag: "0.4.0",
+    mirrored: true,
+  },
   jellyfin: {
     name: "docker.io/jellyfin/jellyfin",
     tag: "12.4",
