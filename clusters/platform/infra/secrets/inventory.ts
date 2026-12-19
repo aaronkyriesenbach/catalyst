@@ -37,6 +37,7 @@ export const suppliedSecrets: readonly SecretId[] = [
   { namespace: "authentik", name: "authentik-secret-key" },
   tailscaleSsoSecret,
   { namespace: "external-dns", name: "unifi-api-key" },
+  { namespace: "zot", name: "ghcr-credentials" },
   { namespace: "external-cert-deployer", name: "proxmox-deploy-creds" },
   { namespace: "external-cert-deployer", name: "truenas-deploy-creds" },
   { namespace: "external-cert-deployer", name: "unifi-deploy-creds" },

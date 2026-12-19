@@ -25,6 +25,7 @@ Every value under `lab53/platform/` is Pulumi-owned and tagged `managed-by=pulum
 | `external-dns/unifi-api-key`          | supplied (property `api-key`)                                            | external-dns-int                                     |
 | `cloudflared/tunnel-credentials`      | the `platform` tunnel from `lab-cloudflare`                              | cloudflared                                          |
 | `truenas-csi/truenas-api-credentials` | `platform-csi` API key from `lab-truenas` (property `api-key`)           | truenas-csi                                          |
+| `zot/ghcr-credentials`                | supplied (JSON with `username` and `password`, a `read:packages` PAT)    | zot                                                  |
 | `volsync-system/restic-password`      | supplied, one value shared by every cluster (property `RESTIC_PASSWORD`) | every `buildBackupResources` repo (authentik, gatus) |
 
 `cert-manager/internal-ca` is written by `lab-pki`, not here.

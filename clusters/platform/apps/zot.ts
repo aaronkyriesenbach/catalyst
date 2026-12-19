@@ -20,7 +20,7 @@ const network: NetworkSetting = {
 };
 
 export default {
-  ...zot({ anonymousReadOnly: true }),
+  ...zot({ anonymousReadOnly: true, ghcrCredentials: true }),
   dependsOn: ["truenas-csi", "gateways"],
   network,
 };

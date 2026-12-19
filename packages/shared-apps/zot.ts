@@ -2,6 +2,7 @@ import { applyModifiers, withIscsiVolumes } from "@catalyst/platform/modifiers";
 import { httpCheck, readiness, startup } from "@catalyst/k8s/probes";
 import type { WorkloadApp } from "@catalyst/core/types";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
+import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
 import { image } from "@catalyst/versions/images";
 import { readFile } from "@catalyst/core/files";
 import { isRecord, mergeValues } from "@catalyst/core/yaml";
@@ -13,8 +14,15 @@ const port = 5000;
 const baseConfig = await readFile("./zot/config.json", import.meta.url);
 const readOnlyConfig = await readFile("./zot/read-only.json", import.meta.url);
 
+const ghcrCredentialsSecretName = `${name}-ghcr-credentials`;
+const ghcrCredentialsDir = "/etc/zot-credentials";
+const ghcrCredentialsFile = `${ghcrCredentialsDir}/credentials.json`;
+const ghcrCredentialsTemplate =
+  '{"ghcr.io":{"username":{{ .username | toJson }},"password":{{ .password | toJson }}}}';
+
 export type ZotOptions = {
   readonly anonymousReadOnly?: boolean;
+  readonly ghcrCredentials?: boolean;
 };
 
 function parseJsonObject(text: string): Record<string, unknown> {
@@ -28,22 +36,51 @@ function parseJsonObject(text: string): Record<string, unknown> {
 }
 
 function zotConfig(options: ZotOptions): string {
-  if (options.anonymousReadOnly !== true) {
+  const overlays: Record<string, unknown>[] = [];
+
+  if (options.anonymousReadOnly === true) {
+    overlays.push(parseJsonObject(readOnlyConfig));
+  }
+
+  if (options.ghcrCredentials === true) {
+    overlays.push({
+      extensions: { sync: { credentialsFile: ghcrCredentialsFile } },
+    });
+  }
+
+  if (overlays.length === 0) {
     return baseConfig;
   }
 
-  const merged = mergeValues(
-    parseJsonObject(baseConfig),
-    parseJsonObject(readOnlyConfig),
-  );
+  const merged = overlays.reduce(mergeValues, parseJsonObject(baseConfig));
 
   return `${JSON.stringify(merged, null, 2)}\n`;
+}
+
+function ghcrCredentialsSecret() {
+  const remoteKey = awsRemoteKey(name, "ghcr-credentials");
+
+  return buildAwsExternalSecret(
+    ghcrCredentialsSecretName,
+    [
+      { remoteKey, property: "username", secretKey: "username" },
+      { remoteKey, property: "password", secretKey: "password" },
+    ],
+    {
+      template: {
+        engineVersion: "v2",
+        data: { "credentials.json": ghcrCredentialsTemplate },
+      },
+    },
+  );
 }
 
 export function zot(options: ZotOptions = {}): WorkloadApp {
   const configConfigMap = buildFileConfigMap(configConfigMapName, {
     "config.json": zotConfig(options),
   });
+
+  const withGhcr = options.ghcrCredentials === true;
 
   const base: WorkloadApp = {
     kind: "workload",
@@ -66,13 +103,37 @@ export function zot(options: ZotOptions = {}): WorkloadApp {
             periodSeconds: 30,
             failureThreshold: 3,
           },
-          volumeMounts: [{ name: "config", mountPath: "/etc/zot" }],
+          volumeMounts: [
+            { name: "config", mountPath: "/etc/zot" },
+            ...(withGhcr
+              ? [
+                  {
+                    name: "ghcr-credentials",
+                    mountPath: ghcrCredentialsDir,
+                    readOnly: true,
+                  },
+                ]
+              : []),
+          ],
         },
       ],
-      volumes: [{ name: "config", configMap: { name: configConfigMapName } }],
+      volumes: [
+        { name: "config", configMap: { name: configConfigMapName } },
+        ...(withGhcr
+          ? [
+              {
+                name: "ghcr-credentials",
+                secret: { secretName: ghcrCredentialsSecretName },
+              },
+            ]
+          : []),
+      ],
     },
     webPort: port,
-    extraResources: [configConfigMap],
+    extraResources: [
+      configConfigMap,
+      ...(withGhcr ? [ghcrCredentialsSecret()] : []),
+    ],
   };
 
   return applyModifiers(
