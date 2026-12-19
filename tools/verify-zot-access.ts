@@ -156,7 +156,6 @@ const pullThrough = [
   "ghcr/project-zot/zot-minimal:v2.1.24",
   "quay/jetstack/cert-manager-acmesolver:v1.17.0",
   "k8s/pause:3.10",
-  "dragonfly/dragonflydb/dragonfly:v1.25.0",
 ];
 
 const ok = (status: number): boolean => status === 200;

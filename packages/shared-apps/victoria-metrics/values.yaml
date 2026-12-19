@@ -1,13 +1,9 @@
 ---
 fullnameOverride: vm
 
-# Cluster infra metrics reach VictoriaMetrics through the OTel Collector
-# (apps/otel-collector), not VMAgent, so this chart only deploys the stores and
-# the Prometheus-format exporters the collector scrapes.
 vmagent:
   enabled: false
 
-# k3s runs these inside one process on localhost; they have no scrape target.
 kubeEtcd:
   enabled: false
 kubeScheduler:

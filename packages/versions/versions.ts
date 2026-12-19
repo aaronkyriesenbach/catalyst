@@ -4,11 +4,7 @@
 // names and tags.
 
 export type ImageRegistry =
-  | "docker.io"
-  | "ghcr.io"
-  | "quay.io"
-  | "registry.k8s.io"
-  | "docker.dragonflydb.io";
+  "docker.io" | "ghcr.io" | "quay.io" | "registry.k8s.io";
 
 export type ImageEntry = {
   readonly name: `${ImageRegistry}/${string}`;

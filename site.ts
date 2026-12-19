@@ -163,7 +163,6 @@ export const site = {
       "ghcr.io": "ghcr",
       "quay.io": "quay",
       "registry.k8s.io": "k8s",
-      "docker.dragonflydb.io": "dragonfly",
     } satisfies Record<ImageRegistry, string>,
   },
   cloudflareZoneId: "6383809236b97157242971dbb4160888",
