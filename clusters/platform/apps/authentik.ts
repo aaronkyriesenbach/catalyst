@@ -66,7 +66,6 @@ const network: NetworkSetting = {
 
 export default {
   ...authentik({
-    defaultApplication: tailscaleSsoClientName,
     externalClients: [
       {
         name: omniSsoClientName,

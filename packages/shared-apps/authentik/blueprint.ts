@@ -293,32 +293,11 @@ function extraGroupEntry(name: string): Entry {
   };
 }
 
-function brandDefaultApplicationEntry(app: OidcApp): Entry {
-  return {
-    model: "authentik_brands.brand",
-    identifiers: { default: true },
-    attrs: { default_application: new KeyOf(applicationId(app.name)) },
-  };
-}
-
-function defaultApplicationEntries(
-  apps: readonly OidcApp[],
-  defaultApplication: string | undefined,
-): Entry[] {
-  if (defaultApplication === undefined) {
-    return [];
-  }
-
-  const app = apps.find((candidate) => candidate.name === defaultApplication);
-
-  if (app?.oidc.kind !== "oauth2") {
-    throw new Error(
-      `Default application '${defaultApplication}' is not an oauth2 app`,
-    );
-  }
-
-  return [brandDefaultApplicationEntry(app)];
-}
+const noDefaultApplicationEntry: Entry = {
+  model: "authentik_brands.brand",
+  identifiers: { default: true },
+  attrs: { default_application: null },
+};
 
 function renderBlueprint(name: string, entries: readonly Entry[]): string {
   return stringify(
@@ -331,7 +310,6 @@ export function buildAppsBlueprint(
   apps: readonly OidcApp[],
   users: readonly DeclaredUser[],
   extraGroups: readonly string[],
-  defaultApplication?: string,
 ): string {
   const needsScopes = apps.some((app) => app.oidc.kind !== "proxy");
   const taken = [...apps.map((app) => app.name), ...RESERVED_GROUPS];
@@ -353,7 +331,7 @@ export function buildAppsBlueprint(
         ]
       : []),
     ...apps.flatMap(appEntries),
-    ...defaultApplicationEntries(apps, defaultApplication),
+    noDefaultApplicationEntry,
     ...extraGroups.map(extraGroupEntry),
     outpostEntry(apps),
     ...users.map((user) => userEntry(user, apps, extraGroups)),
