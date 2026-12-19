@@ -29,6 +29,7 @@ import {
 
 const name = "nugsdl";
 const port = 8080;
+const subDomain = "nugs";
 const oidcCredentials = oidcCredentialsSecretName(name);
 const nugsCredentials = "nugs-credentials";
 
@@ -53,7 +54,7 @@ const base: WorkloadApp = {
         ports: [{ name: "http", containerPort: port }],
         env: [
           { name: "TZ", value: site.timezone },
-          { name: "NUGSDL_BASE_URL", value: appUrl(name) },
+          { name: "NUGSDL_BASE_URL", value: appUrl(name, { subDomain }) },
           { name: "NUGSDL_LISTEN_ADDR", value: `:${port}` },
           { name: "NUGSDL_DATA_DIR", value: "/data" },
           secretEnv("NUGSDL_OIDC_ISSUER", oidcCredentials, "issuer_url"),
@@ -76,6 +77,7 @@ const base: WorkloadApp = {
     volumes: [tmpVolume],
   },
   webPort: port,
+  subDomain,
   extraResources: [
     buildAwsExternalSecret(nugsCredentials, [
       {
