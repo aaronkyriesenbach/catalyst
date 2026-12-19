@@ -28,6 +28,10 @@ const script = new cloudflare.WorkersScript(scriptName, {
   mainModule: workerModule,
   content: workerSource,
   compatibilityDate: "2026-12-01",
+  observability: {
+    enabled: true,
+    logs: { enabled: true, invocationLogs: true },
+  },
   bindings: [
     { name: "DOMAIN", type: "plain_text", text: site.domain },
     {

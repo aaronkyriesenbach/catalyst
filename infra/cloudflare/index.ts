@@ -2,6 +2,7 @@ import * as cloudflare from "@pulumi/cloudflare";
 import * as pulumi from "@pulumi/pulumi";
 import * as random from "@pulumi/random";
 import { site } from "@catalyst/site";
+import "./bots";
 import "./waf";
 import "./webfinger";
 
