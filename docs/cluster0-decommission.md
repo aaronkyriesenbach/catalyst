@@ -32,5 +32,6 @@ kyoo, dispatcharr, qbittorrent and transmission were scaled to zero and never po
 ## Left to do by hand
 
 - Check the B2 bucket after the next 00:00 run: a bucket that keeps all file versions retains hidden copies of the deleted repositories until a lifecycle rule ("keep only the last version") removes them.
-- The restic repository `volsync-internal/holyarrs/holyarrs-config` is about 172 GiB for 2 snapshots of a 16 GiB volume: the OOM-killed movers left unreferenced packs. `restic prune` on it (with the shared password) recovers the space.
+- The holyarrs repository was pruned (2026-12-18 night): `volsync-internal/holyarrs/holyarrs-config` went from 168.4 GiB to 14.46 GiB. The OOM-killed movers had left 9,827 unreferenced pack files (154 GiB); `restic prune` removed them (0 packs repacked) and `restic check --read-data-subset=10%` found no errors. Run from a pod in the app's namespace with the `lab53.net/backup-mover` label, the mover image and the app's `<pvc>-restic-config` Secret.
+- Cassiopeia's Proxmox certificate was uploaded by hand and the deployer now covers all three nodes (commit `d8e9793`): the node serves the internal-CA leaf, verified against the internal root, and the deployer reports `proxmox/cassiopeia: already in sync`.
 - The five SendGrid CNAMEs in Cloudflare (`em5750`, `url7118`, `50331255`, `s1`/`s2._domainkey`) are SendGrid's domain authentication for TrueNAS's outgoing mail (`infra/truenas` sends through `smtp.sendgrid.net`). They are created by hand, not by Pulumi, and must stay while TrueNAS uses SendGrid.
