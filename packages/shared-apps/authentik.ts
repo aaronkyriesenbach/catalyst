@@ -164,10 +164,6 @@ const recoveryFlow = await readFile(
   import.meta.url,
 );
 const flows = await readFile("./authentik/flows.yaml", import.meta.url);
-const removeBuiltinDefaults = await readFile(
-  "./authentik/remove-builtin-defaults.yaml",
-  import.meta.url,
-);
 const enrollmentFlow = await readFile(
   "./authentik/enrollment-flow.yaml",
   import.meta.url,
@@ -321,7 +317,6 @@ export function authentik(options: AuthentikOptions = {}): StaticApp {
         "catalyst-apps.yaml": buildAppsBlueprint(oidcApps, users, groups),
         "recovery-flow.yaml": recoveryFlow,
         "flows.yaml": flows,
-        "remove-builtin-defaults.yaml": removeBuiltinDefaults,
         "enrollment-flow.yaml": enrollmentFlow,
         "email-verification.yaml": buildEmailVerificationBlueprint(),
       });
