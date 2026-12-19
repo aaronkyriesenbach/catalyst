@@ -3,16 +3,10 @@ version: 1
 metadata:
   name: catalyst-recovery-flow
 entries:
-  # Make sure the default login flow + default brand exist before we patch them below.
   - model: authentik_blueprints.metaapplyblueprint
     attrs:
       identifiers:
-        name: Default - Authentication flow
-      required: true
-  - model: authentik_blueprints.metaapplyblueprint
-    attrs:
-      identifiers:
-        name: Default - Brand
+        name: catalyst-flows
       required: true
 
   - id: flow
@@ -138,7 +132,7 @@ entries:
   - model: authentik_stages_identification.identificationstage
     state: present
     identifiers:
-      name: default-authentication-identification
+      name: authentication-identification
     attrs:
       # user_fields must be restated: the serializer validates the attrs without the instance.
       user_fields: [email, username]

@@ -163,10 +163,7 @@ const recoveryFlow = await readFile(
   "./authentik/recovery-flow.yaml",
   import.meta.url,
 );
-const passkeyLogin = await readFile(
-  "./authentik/passkey-login.yaml",
-  import.meta.url,
-);
+const flows = await readFile("./authentik/flows.yaml", import.meta.url);
 const enrollmentFlow = await readFile(
   "./authentik/enrollment-flow.yaml",
   import.meta.url,
@@ -319,7 +316,7 @@ export function authentik(options: AuthentikOptions = {}): StaticApp {
       const blueprints = buildFileConfigMap(blueprintsConfigMap, {
         "catalyst-apps.yaml": buildAppsBlueprint(oidcApps, users, groups),
         "recovery-flow.yaml": recoveryFlow,
-        "passkey-login.yaml": passkeyLogin,
+        "flows.yaml": flows,
         "enrollment-flow.yaml": enrollmentFlow,
         "email-verification.yaml": buildEmailVerificationBlueprint(),
       });

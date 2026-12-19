@@ -29,6 +29,7 @@ return {
 `;
 
 export const APPS_BLUEPRINT_NAME = "catalyst-apps";
+export const FLOWS_BLUEPRINT_NAME = "catalyst-flows";
 
 class KeyOf {
   constructor(readonly id: string) {}
@@ -96,13 +97,9 @@ const providerId = (app: string) => `provider-${app}`;
 const applicationId = (app: string) => `app-${app}`;
 
 const implicitConsentFlow = () =>
-  new Find(
-    "authentik_flows.flow",
-    "slug",
-    "default-provider-authorization-implicit-consent",
-  );
+  new Find("authentik_flows.flow", "slug", "provider-authorization");
 const invalidationFlow = () =>
-  new Find("authentik_flows.flow", "slug", "default-invalidation-flow");
+  new Find("authentik_flows.flow", "slug", "invalidation");
 // Authentik cannot tell the outpost that its session ended, so this bounds how long a user who
 // logged out of authentik keeps access to a forward-auth app.
 const PROXY_SESSION_VALIDITY = "minutes=15";
@@ -319,10 +316,7 @@ export function buildAppsBlueprint(
   }
 
   return renderBlueprint(APPS_BLUEPRINT_NAME, [
-    requiredBlueprint(
-      "Default - Provider authorization flow (implicit consent)",
-    ),
-    requiredBlueprint("Default - Invalidation flow"),
+    requiredBlueprint(FLOWS_BLUEPRINT_NAME),
     requiredBlueprint("authentik Bootstrap"),
     ...(needsScopes
       ? [
@@ -369,8 +363,8 @@ const emailVerifiedFlows = [
     order: 30,
   },
   {
-    slug: "default-user-settings-flow",
-    blueprint: "Default - User settings flow",
+    slug: "user-settings",
+    blueprint: FLOWS_BLUEPRINT_NAME,
     order: 110,
   },
 ] as const;

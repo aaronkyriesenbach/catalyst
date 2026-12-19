@@ -1,0 +1,409 @@
+version: 1
+metadata:
+  name: catalyst-flows
+entries:
+  - id: flow-authentication
+    model: authentik_flows.flow
+    identifiers:
+      slug: authentication
+    attrs:
+      name: Sign in
+      title: Sign in
+      designation: authentication
+      authentication: none
+
+  - id: flow-invalidation
+    model: authentik_flows.flow
+    identifiers:
+      slug: invalidation
+    attrs:
+      name: Sign out
+      title: Signing out...
+      designation: invalidation
+      authentication: none
+
+  - id: flow-provider-authorization
+    model: authentik_flows.flow
+    identifiers:
+      slug: provider-authorization
+    attrs:
+      name: Authorize application
+      title: Redirecting to %(app)s
+      designation: authorization
+      authentication: require_authenticated
+
+  - id: flow-user-settings
+    model: authentik_flows.flow
+    identifiers:
+      slug: user-settings
+    attrs:
+      name: User settings
+      title: Update your info
+      designation: stage_configuration
+      authentication: require_authenticated
+
+  - id: flow-password-change
+    model: authentik_flows.flow
+    identifiers:
+      slug: password-change
+    attrs:
+      name: Change password
+      title: Change password
+      designation: stage_configuration
+      authentication: require_authenticated
+
+  - id: flow-webauthn-setup
+    model: authentik_flows.flow
+    identifiers:
+      slug: webauthn-setup
+    attrs:
+      name: Set up a passkey
+      title: Set up a passkey
+      designation: stage_configuration
+      authentication: require_authenticated
+
+  - id: stage-authentication-mfa-validation
+    model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+    identifiers:
+      name: authentication-mfa-validation
+    attrs:
+      device_classes: [webauthn]
+      not_configured_action: skip
+  - id: stage-authentication-identification
+    model: authentik_stages_identification.identificationstage
+    identifiers:
+      name: authentication-identification
+    attrs:
+      user_fields: [email, username]
+      webauthn_stage: !KeyOf stage-authentication-mfa-validation
+  - id: stage-authentication-password
+    model: authentik_stages_password.passwordstage
+    identifiers:
+      name: authentication-password
+    attrs:
+      backends:
+        - authentik.core.auth.InbuiltBackend
+        - authentik.core.auth.TokenBackend
+      configure_flow: !KeyOf flow-password-change
+  - id: stage-authentication-login
+    model: authentik_stages_user_login.userloginstage
+    identifiers:
+      name: authentication-login
+
+  - id: policy-authentication-password-needed
+    model: authentik_policies_expression.expressionpolicy
+    identifiers:
+      name: authentication-password-needed
+    attrs:
+      expression: |
+        flow_plan = request.context.get("flow_plan")
+        if not flow_plan:
+            return True
+        return not hasattr(flow_plan.context.get("pending_user"), "backend")
+  - id: policy-authentication-mfa-needed
+    model: authentik_policies_expression.expressionpolicy
+    identifiers:
+      name: authentication-mfa-needed
+    attrs:
+      expression: |
+        flow_plan = request.context.get("flow_plan")
+        if not flow_plan:
+            return True
+        return not (flow_plan.context.get("auth_method") == "auth_webauthn_pwl")
+
+  - id: binding-authentication-identification
+    model: authentik_flows.flowstagebinding
+    identifiers:
+      {
+        target: !KeyOf flow-authentication,
+        stage: !KeyOf stage-authentication-identification,
+        order: 10,
+      }
+  - id: binding-authentication-password
+    model: authentik_flows.flowstagebinding
+    identifiers:
+      {
+        target: !KeyOf flow-authentication,
+        stage: !KeyOf stage-authentication-password,
+        order: 20,
+      }
+    attrs:
+      re_evaluate_policies: true
+  - id: binding-authentication-mfa-validation
+    model: authentik_flows.flowstagebinding
+    identifiers:
+      {
+        target: !KeyOf flow-authentication,
+        stage: !KeyOf stage-authentication-mfa-validation,
+        order: 30,
+      }
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      {
+        target: !KeyOf flow-authentication,
+        stage: !KeyOf stage-authentication-login,
+        order: 100,
+      }
+  - model: authentik_policies.policybinding
+    identifiers:
+      {
+        target: !KeyOf binding-authentication-password,
+        policy: !KeyOf policy-authentication-password-needed,
+        order: 10,
+      }
+    attrs:
+      failure_result: true
+  - model: authentik_policies.policybinding
+    identifiers:
+      {
+        target: !KeyOf binding-authentication-mfa-validation,
+        policy: !KeyOf policy-authentication-mfa-needed,
+        order: 10,
+      }
+    attrs:
+      failure_result: true
+
+  - id: stage-invalidation-logout
+    model: authentik_stages_user_logout.userlogoutstage
+    identifiers:
+      name: invalidation-logout
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      {
+        target: !KeyOf flow-invalidation,
+        stage: !KeyOf stage-invalidation-logout,
+        order: 0,
+      }
+
+  - id: prompt-user-settings-username
+    model: authentik_stages_prompt.prompt
+    identifiers:
+      name: user-settings-field-username
+    attrs:
+      order: 200
+      field_key: username
+      label: Username
+      type: username
+      required: true
+      placeholder: Username
+      placeholder_expression: false
+      initial_value_expression: true
+      initial_value: |
+        try:
+            return user.username
+        except:
+            return ''
+  - id: prompt-user-settings-name
+    model: authentik_stages_prompt.prompt
+    identifiers:
+      name: user-settings-field-name
+    attrs:
+      order: 201
+      field_key: name
+      label: Name
+      type: text
+      required: true
+      placeholder: Name
+      placeholder_expression: false
+      initial_value_expression: true
+      initial_value: |
+        try:
+            return user.name
+        except:
+            return ''
+  - id: prompt-user-settings-email
+    model: authentik_stages_prompt.prompt
+    identifiers:
+      name: user-settings-field-email
+    attrs:
+      order: 202
+      field_key: email
+      label: Email
+      type: email
+      required: true
+      placeholder: Email
+      placeholder_expression: false
+      initial_value_expression: true
+      initial_value: |
+        try:
+            return user.email
+        except:
+            return ''
+  - id: prompt-user-settings-locale
+    model: authentik_stages_prompt.prompt
+    identifiers:
+      name: user-settings-field-locale
+    attrs:
+      order: 203
+      field_key: attributes.settings.locale
+      label: Locale
+      type: ak-locale
+      required: true
+      placeholder: Locale
+      placeholder_expression: false
+      initial_value_expression: true
+      initial_value: |
+        try:
+            return user.attributes.get("settings", {}).get("locale", "")
+        except:
+            return ''
+  - id: policy-user-settings-authorization
+    model: authentik_policies_expression.expressionpolicy
+    identifiers:
+      name: user-settings-authorization
+    attrs:
+      expression: |
+        from authentik.admin.utils import get_system_settings
+        from authentik.core.models import (
+            USER_ATTRIBUTE_CHANGE_EMAIL,
+            USER_ATTRIBUTE_CHANGE_NAME,
+            USER_ATTRIBUTE_CHANGE_USERNAME
+        )
+        prompt_data = request.context.get("prompt_data")
+        settings = get_system_settings()
+
+        if not request.user.group_attributes(request.http_request).get(
+            USER_ATTRIBUTE_CHANGE_EMAIL, settings.default_user_change_email
+        ):
+            if prompt_data.get("email") != request.user.email:
+                ak_message("Not allowed to change email address.")
+                return False
+
+        if not request.user.group_attributes(request.http_request).get(
+            USER_ATTRIBUTE_CHANGE_NAME, settings.default_user_change_name
+        ):
+            if prompt_data.get("name") != request.user.name:
+                ak_message("Not allowed to change name.")
+                return False
+
+        if not request.user.group_attributes(request.http_request).get(
+            USER_ATTRIBUTE_CHANGE_USERNAME, settings.default_user_change_username
+        ):
+            if prompt_data.get("username") != request.user.username:
+                ak_message("Not allowed to change username.")
+                return False
+
+        return True
+  - id: stage-user-settings-prompt
+    model: authentik_stages_prompt.promptstage
+    identifiers:
+      name: user-settings-prompt
+    attrs:
+      fields:
+        - !KeyOf prompt-user-settings-username
+        - !KeyOf prompt-user-settings-name
+        - !KeyOf prompt-user-settings-email
+        - !KeyOf prompt-user-settings-locale
+      validation_policies:
+        - !KeyOf policy-user-settings-authorization
+  - id: stage-user-settings-write
+    model: authentik_stages_user_write.userwritestage
+    identifiers:
+      name: user-settings-write
+    attrs:
+      user_creation_mode: never_create
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      {
+        target: !KeyOf flow-user-settings,
+        stage: !KeyOf stage-user-settings-prompt,
+        order: 20,
+      }
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      {
+        target: !KeyOf flow-user-settings,
+        stage: !KeyOf stage-user-settings-write,
+        order: 100,
+      }
+
+  - id: policy-password-change-strength
+    model: authentik_policies_password.passwordpolicy
+    identifiers:
+      name: password-change-strength
+    attrs:
+      password_field: password
+      check_static_rules: true
+      check_zxcvbn: true
+      length_min: 8
+      zxcvbn_score_threshold: 2
+      error_message: Password needs to be 8 characters or longer.
+  - id: prompt-password-change-password
+    model: authentik_stages_prompt.prompt
+    identifiers:
+      name: password-change-field-password
+    attrs:
+      order: 300
+      field_key: password
+      label: Password
+      type: password
+      required: true
+      placeholder: Password
+      placeholder_expression: false
+  - id: prompt-password-change-password-repeat
+    model: authentik_stages_prompt.prompt
+    identifiers:
+      name: password-change-field-password-repeat
+    attrs:
+      order: 301
+      field_key: password_repeat
+      label: Password (repeat)
+      type: password
+      required: true
+      placeholder: Password (repeat)
+      placeholder_expression: false
+  - id: stage-password-change-prompt
+    model: authentik_stages_prompt.promptstage
+    identifiers:
+      name: password-change-prompt
+    attrs:
+      fields:
+        - !KeyOf prompt-password-change-password
+        - !KeyOf prompt-password-change-password-repeat
+      validation_policies:
+        - !KeyOf policy-password-change-strength
+  - id: stage-password-change-write
+    model: authentik_stages_user_write.userwritestage
+    identifiers:
+      name: password-change-write
+    attrs:
+      user_creation_mode: never_create
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      {
+        target: !KeyOf flow-password-change,
+        stage: !KeyOf stage-password-change-prompt,
+        order: 0,
+      }
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      {
+        target: !KeyOf flow-password-change,
+        stage: !KeyOf stage-password-change-write,
+        order: 1,
+      }
+
+  - id: stage-webauthn-setup
+    model: authentik_stages_authenticator_webauthn.authenticatorwebauthnstage
+    identifiers:
+      name: webauthn-setup
+    attrs:
+      friendly_name: Passkey
+      configure_flow: !KeyOf flow-webauthn-setup
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      {
+        target: !KeyOf flow-webauthn-setup,
+        stage: !KeyOf stage-webauthn-setup,
+        order: 0,
+      }
+
+  - model: authentik_brands.brand
+    state: present
+    identifiers:
+      domain: authentik-default
+    attrs:
+      default: true
+      flow_authentication: !KeyOf flow-authentication
+      flow_invalidation: !KeyOf flow-invalidation
+      flow_user_settings: !KeyOf flow-user-settings

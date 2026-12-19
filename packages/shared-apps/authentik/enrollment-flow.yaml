@@ -6,7 +6,7 @@ entries:
   - model: authentik_blueprints.metaapplyblueprint
     attrs:
       identifiers:
-        name: Default - Authentication flow
+        name: catalyst-flows
       required: true
 
   # Group that new users are added to. `created` = never touches an existing group (members preserved).
@@ -147,7 +147,7 @@ entries:
   - model: authentik_stages_identification.identificationstage
     state: present
     identifiers:
-      name: default-authentication-identification
+      name: authentication-identification
     attrs:
       # user_fields must be restated: the serializer validates the attrs without the instance.
       user_fields: [email, username]

@@ -1,5 +1,15 @@
 ---
 global:
+  volumes:
+    - name: builtin-blueprints-default
+      emptyDir: {}
+    - name: builtin-blueprints-example
+      emptyDir: {}
+  volumeMounts:
+    - name: builtin-blueprints-default
+      mountPath: /blueprints/default
+    - name: builtin-blueprints-example
+      mountPath: /blueprints/example
   # Reloader does not fire when an optional Secret is first created.
   deploymentAnnotations:
     reloader.stakater.com/auto: "true"
