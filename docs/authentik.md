@@ -15,6 +15,7 @@ Identity provider for the cluster. Apps use it through forward auth ([forward-au
 | `packages/shared-apps/authentik/recovery-flow.yaml`   | Password recovery flow, also used to email a user a set-password link                                                                                                          |
 | `packages/shared-apps/authentik/enrollment-flow.yaml` | Invitation-only enrollment flow                                                                                                                                                |
 | `packages/platform/omni-sso.ts`                       | Names of the Omni SSO client, its Dex hostname and the AWS secret shared with the Omni stack                                                                                   |
+| `packages/platform/tailscale-sso.ts`                  | Names of the Tailscale SSO client, its login URL and callback path and the AWS secret Pulumi supplies                                                                          |
 | `packages/shared-apps/oidc-secrets.ts`                | Receiver on a consumer cluster for the pushed client secrets                                                                                                                   |
 | `packages/platform/auth.ts`                           | authentik URL, forward-auth Middleware, issuer helper                                                                                                                          |
 
@@ -86,7 +87,7 @@ The `catalyst-email-verification` blueprint (`buildEmailVerificationBlueprint`) 
 
 ## External OIDC clients
 
-A client whose app is not on a catalyst cluster, such as Dex for Omni, is passed to the factory as `externalClients` in `clusters/platform/apps/authentik.ts`. It gets the same group, provider, application and policy binding as an app, but its secret is read from AWS Secrets Manager (`secretRemoteKey`) instead of being generated, is not rotated and is not pushed anywhere, because the consumer owns the value. The `omni` client's secret is created by the `omni-platform` Pulumi stack (`clusters/omni/AGENTS.md`).
+A client whose app is not on a catalyst cluster, such as Dex for Omni, is passed to the factory as `externalClients` in `clusters/platform/apps/authentik.ts`. It gets the same group, provider, application and policy binding as an app, but its secret is read from AWS Secrets Manager (`secretRemoteKey`) instead of being generated, is not rotated and is not pushed anywhere, because the consumer owns the value. The `omni` client's secret is created by the `omni-platform` Pulumi stack (`clusters/omni/AGENTS.md`). The `tailscale` client (`packages/platform/tailscale-sso.ts`) is Tailscale's custom OIDC login: its secret is the supplied Pulumi value `lab53/platform/authentik/oidc-client-tailscale` (`clusters/platform/infra/secrets`), and `defaultApplication: "tailscale"` makes the default brand's `/.well-known/webfinger` answer with its issuer. Tailscale looks WebFinger up on the email domain, so `infra/cloudflare/webfinger.ts` redirects `lab53.net/.well-known/webfinger` to authentik, and the geo-block and bot rules in `infra/cloudflare/waf.ts` exempt Tailscale's control-plane ranges.
 
 ## First boot
 

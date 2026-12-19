@@ -1,6 +1,12 @@
 import { authentik } from "@catalyst/shared-apps/authentik";
 import { awsRemoteKey } from "@catalyst/k8s/secrets";
 import {
+  tailscaleSsoCallbackPath,
+  tailscaleSsoClientName,
+  tailscaleSsoSecret,
+  tailscaleSsoUrl,
+} from "@catalyst/platform/tailscale-sso";
+import {
   dexCallbackPath,
   dexHostname,
   omniHostname,
@@ -60,6 +66,7 @@ const network: NetworkSetting = {
 
 export default {
   ...authentik({
+    defaultApplication: tailscaleSsoClientName,
     externalClients: [
       {
         name: omniSsoClientName,
@@ -69,6 +76,16 @@ export default {
         secretRemoteKey: awsRemoteKey(
           omniSsoSecret.namespace,
           omniSsoSecret.name,
+        ),
+      },
+      {
+        name: tailscaleSsoClientName,
+        url: tailscaleSsoUrl,
+        launchUrl: tailscaleSsoUrl,
+        redirectPaths: [tailscaleSsoCallbackPath],
+        secretRemoteKey: awsRemoteKey(
+          tailscaleSsoSecret.namespace,
+          tailscaleSsoSecret.name,
         ),
       },
     ],

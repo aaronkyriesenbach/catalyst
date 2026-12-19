@@ -61,6 +61,7 @@ export type ExternalOidcClient = {
 };
 
 export type AuthentikOptions = {
+  defaultApplication?: string;
   externalClients?: readonly ExternalOidcClient[];
 };
 
@@ -314,7 +315,12 @@ export function authentik(options: AuthentikOptions = {}): StaticApp {
       ];
 
       const blueprints = buildFileConfigMap(blueprintsConfigMap, {
-        "catalyst-apps.yaml": buildAppsBlueprint(oidcApps, users, groups),
+        "catalyst-apps.yaml": buildAppsBlueprint(
+          oidcApps,
+          users,
+          groups,
+          options.defaultApplication,
+        ),
         "recovery-flow.yaml": recoveryFlow,
         "flows.yaml": flows,
         "enrollment-flow.yaml": enrollmentFlow,

@@ -1,5 +1,6 @@
 import type { SecretId } from "@catalyst/infra/owned-secret";
 import { resticPasswordId } from "@catalyst/k8s/restic-password";
+import { tailscaleSsoSecret } from "@catalyst/platform/tailscale-sso";
 
 export const appriseSesCredentials: SecretId = {
   namespace: "apprise",
@@ -34,6 +35,7 @@ export const truenasCsiApiCredentials: SecretId = {
 export const suppliedSecrets: readonly SecretId[] = [
   { namespace: "apprise", name: "pushover-credentials" },
   { namespace: "authentik", name: "authentik-secret-key" },
+  tailscaleSsoSecret,
   { namespace: "external-dns", name: "unifi-api-key" },
   { namespace: "external-cert-deployer", name: "proxmox-deploy-creds" },
   { namespace: "external-cert-deployer", name: "truenas-deploy-creds" },
