@@ -3,6 +3,7 @@ import * as pulumi from "@pulumi/pulumi";
 import * as random from "@pulumi/random";
 import { site } from "@catalyst/site";
 import "./waf";
+import "./webfinger";
 
 const config = new pulumi.Config();
 const accountId = config.require("accountId");
