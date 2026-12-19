@@ -9,7 +9,7 @@ export const applianceBackendCertSecretName = (name: string): string =>
 export const applianceDeployCredsSecretName = (name: string): string =>
   `${name}-deploy-creds`;
 
-const certifiedProxmoxNodeNames = ["andromeda", "sirius"];
+const certifiedProxmoxNodeNames = ["andromeda", "sirius", "cassiopeia"];
 
 export const certifiedProxmoxNodes = site.proxmox.nodes.filter(({ name }) =>
   certifiedProxmoxNodeNames.includes(name),
