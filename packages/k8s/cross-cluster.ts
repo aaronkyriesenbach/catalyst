@@ -10,6 +10,8 @@ import type { PushFederation, ResourceLike } from "@catalyst/core/types";
 export const PUSHER_NAME = "eso-pusher";
 export const PUSH_TOKEN_KEY = "token";
 
+const STORE_REFRESH_SECONDS = 60;
+
 export function remoteStoreName(clusterName: string): string {
   return `push-${clusterName}`;
 }
@@ -42,6 +44,7 @@ export function buildRemoteNamespaceStore(
   return new ClusterSecretStore({
     metadata: { name: remoteStoreName(store.cluster) },
     spec: {
+      refreshInterval: STORE_REFRESH_SECONDS,
       conditions: [{ namespaces: [...store.pusherNamespaces].sort() }],
       provider: {
         kubernetes: {
