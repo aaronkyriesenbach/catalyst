@@ -75,7 +75,7 @@ function buildConfig(oidSecret: string) {
         },
         {
           name: "Live",
-          collectionType: "homevideos",
+          collectionType: "musicvideos",
           libraryOptions: { pathInfos: [{ path: "/live" }] },
         },
       ],

@@ -59,7 +59,7 @@ const app = applyModifiers(
     main: [
       { mountPath: "/movies", subPath: "media/movies" },
       { mountPath: "/tv", subPath: "media/tv" },
-      { mountPath: "/live", subPath: "media/live" },
+      { mountPath: "/live", subPath: "media/live/video" },
     ],
   }),
   withOidcClient({
