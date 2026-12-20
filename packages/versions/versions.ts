@@ -64,7 +64,7 @@ export const images = {
   },
   nugsdl: {
     name: "ghcr.io/aaronkyriesenbach/nugsdl",
-    tag: "0.6.0",
+    tag: "0.7.0",
     mirrored: true,
   },
   jellyfin: {
