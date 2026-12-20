@@ -5,7 +5,7 @@ import {
   RoleBinding,
 } from "kubernetes-models/rbac.authorization.k8s.io/v1";
 import { Secret, ServiceAccount } from "kubernetes-models/v1";
-import type { ResourceLike } from "@catalyst/core/types";
+import type { PushFederation, ResourceLike } from "@catalyst/core/types";
 
 export const PUSHER_NAME = "eso-pusher";
 export const PUSH_TOKEN_KEY = "token";
@@ -16,6 +16,15 @@ export function remoteStoreName(clusterName: string): string {
 
 export function remoteTokenSecretName(clusterName: string): string {
   return `push-${clusterName}-token`;
+}
+
+export function federatedTokenSecretName(
+  clusterName: string,
+  federation: PushFederation,
+): string {
+  return federation === "active"
+    ? remoteTokenSecretName(clusterName)
+    : `${remoteTokenSecretName(clusterName)}-federated`;
 }
 
 export type RemoteNamespaceStore = {
@@ -98,6 +107,7 @@ export function buildSecretPush(push: SecretPush): PushSecret {
 export function buildPushReceiver(
   namespace: string,
   secretNames: readonly string[],
+  federatedUsername?: string,
 ): ResourceLike[] {
   const metadata = { name: PUSHER_NAME, namespace };
 
@@ -138,7 +148,18 @@ export function buildPushReceiver(
         kind: "Role",
         name: PUSHER_NAME,
       },
-      subjects: [{ kind: "ServiceAccount", name: PUSHER_NAME, namespace }],
+      subjects: [
+        { kind: "ServiceAccount", name: PUSHER_NAME, namespace },
+        ...(federatedUsername === undefined
+          ? []
+          : [
+              {
+                kind: "User",
+                apiGroup: "rbac.authorization.k8s.io",
+                name: federatedUsername,
+              },
+            ]),
+      ],
     }),
   ];
 }
