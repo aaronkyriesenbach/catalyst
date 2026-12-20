@@ -19,6 +19,7 @@ import {
   tcp,
   type NetworkSetting,
 } from "@catalyst/k8s/network-policy";
+import { PUSH_TOKEN_REFRESHER_LABELS } from "@catalyst/k8s/push-token-refresher";
 import {
   authentikTelemetryEgress,
   cloudflaredPods,
@@ -60,6 +61,11 @@ const network: NetworkSetting = {
       egress: outbound,
     },
     { name: "worker", pods: worker, egress: outbound },
+    {
+      name: "push-token-refresher",
+      pods: PUSH_TOKEN_REFRESHER_LABELS,
+      egress: [apiServerEgress()],
+    },
     volsyncMoverAllow,
   ],
 };

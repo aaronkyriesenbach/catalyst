@@ -29,7 +29,13 @@ import { buildNamespaceSecretReader } from "@catalyst/k8s/cross-namespace";
 import {
   buildRemoteNamespaceStore,
   buildSecretPush,
+  federatedTokenSecretName,
 } from "@catalyst/k8s/cross-cluster";
+import {
+  buildPushTokenRefresher,
+  type PushTokenTarget,
+} from "@catalyst/k8s/push-token-refresher";
+import { pushIdentity } from "@catalyst/core/federation";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { buildRoute } from "@catalyst/k8s/route";
 import {
@@ -38,7 +44,7 @@ import {
   serviceUrl,
   StatusGroup,
 } from "@catalyst/platform/status";
-import { mirrorRepository } from "@catalyst/versions/images";
+import { mirrorRepository, image } from "@catalyst/versions/images";
 import { readFile, readYaml } from "@catalyst/core/files";
 import {
   buildAppsBlueprint,
@@ -169,6 +175,34 @@ const enrollmentFlow = await readFile(
   import.meta.url,
 );
 const baseValues = await readYaml("./authentik/values.yaml", import.meta.url);
+const refreshScript = await readFile(
+  "./authentik/refresh-push-tokens.ts",
+  import.meta.url,
+);
+
+function pushTokenTargets(
+  remotes: readonly PushedCluster[],
+  source: string,
+): PushTokenTarget[] {
+  return remotes.flatMap((remote) => {
+    const { federation } = remote.delivery;
+
+    if (federation === undefined) {
+      return [];
+    }
+
+    return [
+      {
+        identity: pushIdentity({
+          source,
+          target: remote.cluster.name,
+          namespace: authentikNamespace,
+        }),
+        secretName: federatedTokenSecretName(remote.cluster.name, federation),
+      },
+    ];
+  });
+}
 
 function outpostWildcardRoutes(): HTTPRoute[] {
   const { routing } = cluster;
@@ -311,6 +345,12 @@ export function authentik(options: AuthentikOptions = {}): StaticApp {
             })
           : []),
         ...pushes,
+        ...buildPushTokenRefresher({
+          namespace: authentikNamespace,
+          image: image("bun"),
+          script: refreshScript,
+          targets: pushTokenTargets(remotes, target.name),
+        }),
       ];
 
       const blueprints = buildFileConfigMap(blueprintsConfigMap, {
