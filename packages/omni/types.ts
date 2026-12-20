@@ -7,6 +7,13 @@ export type ServiceAccountIssuer = {
   readonly jwksUri: string;
 };
 
+export type TrustedIssuer = {
+  readonly issuerUrl: string;
+  readonly audience: string;
+  readonly subject: string;
+  readonly usernamePrefix: string;
+};
+
 export type OmniMachineClass = {
   readonly name: string;
   readonly vlan: VlanId;
@@ -21,6 +28,7 @@ export type OmniCluster = {
   readonly systemExtensions: readonly `siderolabs/${string}`[];
   readonly apiVipLink: string;
   readonly serviceAccountIssuer: ServiceAccountIssuer;
+  readonly trustedIssuers?: readonly TrustedIssuer[];
   readonly backupInterval: string;
   readonly fluxArtifactRef?: string;
 };
