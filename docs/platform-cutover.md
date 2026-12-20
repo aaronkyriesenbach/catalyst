@@ -96,7 +96,7 @@ Moves the shared services from cluster0 to the platform cluster, one at a time. 
 ## Not done (needs the user)
 
 - **cluster0's authentik**: scaled to zero with no route (`replicas: 0` in git) and its database retained, as the rollback. After the soak (two days): back up the platform's database, set the cluster0 PVs to `Retain`, delete `clusters/cluster0/apps/authentik.ts` (`--cascade=false` where resources must survive) and the `k8s-authentik` leftovers, update `docs/authentik.md` again, and delete the platform Secret `authentik/push-cluster0-token` with cluster0.
-- **Pending secrets and tokens**: client-secret rotation (90 days) was exercised only for propagation, not for a real expiry. Federated pusher authentication for the Omni-built clusters is not built.
+- **Pending secrets and tokens**: client-secret rotation (90 days) was exercised only for propagation, not for a real expiry. Federated pusher authentication for the Omni-built clusters is built (`clusters/platform/AGENTS.md`): the platform mints one hour tokens that the internal and external API servers trust, so no pusher credential is copied by hand.
 - **cluster0's zot**: retire after a soak (the PVC `zot/zot-data` is 50Gi, `Delete` reclaim: set `Retain` first).
 - **cassiopeia** (`10.53.10.23`): served Proxmox's own certificate; the first certificate was uploaded by hand on 2026-12-18 and the deployer now covers it.
 

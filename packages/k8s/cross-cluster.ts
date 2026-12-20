@@ -4,8 +4,7 @@ import {
   Role,
   RoleBinding,
 } from "kubernetes-models/rbac.authorization.k8s.io/v1";
-import { Secret, ServiceAccount } from "kubernetes-models/v1";
-import type { PushFederation, ResourceLike } from "@catalyst/core/types";
+import type { ResourceLike } from "@catalyst/core/types";
 
 export const PUSHER_NAME = "eso-pusher";
 export const PUSH_TOKEN_KEY = "token";
@@ -18,15 +17,6 @@ export function remoteStoreName(clusterName: string): string {
 
 export function remoteTokenSecretName(clusterName: string): string {
   return `push-${clusterName}-token`;
-}
-
-export function federatedTokenSecretName(
-  clusterName: string,
-  federation: PushFederation,
-): string {
-  return federation === "active"
-    ? remoteTokenSecretName(clusterName)
-    : `${remoteTokenSecretName(clusterName)}-federated`;
 }
 
 export type RemoteNamespaceStore = {
@@ -110,19 +100,11 @@ export function buildSecretPush(push: SecretPush): PushSecret {
 export function buildPushReceiver(
   namespace: string,
   secretNames: readonly string[],
-  federatedUsername?: string,
+  federatedUsername: string,
 ): ResourceLike[] {
   const metadata = { name: PUSHER_NAME, namespace };
 
   return [
-    new ServiceAccount({ metadata }),
-    new Secret({
-      metadata: {
-        ...metadata,
-        annotations: { "kubernetes.io/service-account.name": PUSHER_NAME },
-      },
-      type: "kubernetes.io/service-account-token",
-    }),
     new Role({
       metadata,
       rules: [
@@ -152,16 +134,11 @@ export function buildPushReceiver(
         name: PUSHER_NAME,
       },
       subjects: [
-        { kind: "ServiceAccount", name: PUSHER_NAME, namespace },
-        ...(federatedUsername === undefined
-          ? []
-          : [
-              {
-                kind: "User",
-                apiGroup: "rbac.authorization.k8s.io",
-                name: federatedUsername,
-              },
-            ]),
+        {
+          kind: "User",
+          apiGroup: "rbac.authorization.k8s.io",
+          name: federatedUsername,
+        },
       ],
     }),
   ];

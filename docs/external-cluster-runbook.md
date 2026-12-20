@@ -18,7 +18,7 @@ Everything specific to `clusters/external` that `packages/omni/README.md` does n
 3. `omnictl kubeconfig <path> -c external --service-account --user <name> --ttl 24h --merge=false -f`.
 4. Publish the JWKS: `kubectl --kubeconfig <path> get --raw /openid/v1/jwks`, set it as `jwks:external` on `infra/aws/foundation` and `pulumi up`. Restart ESO. `ClusterSecretStore/aws-secrets-manager` must become `Valid`.
 5. Commit `api-ca.crt` (`kubectl -n kube-system get cm kube-root-ca.crt -o jsonpath='{.data.ca\.crt}'`) so `cluster.ts` sets `oidcSecrets: pushed`.
-6. Create `authentik/push-external-token` on the platform (`clusters/external/AGENTS.md`), and annotate `ClusterSecretStore/push-external` and the `PushSecret`s with `force-sync` if they stay errored.
+6. Nothing to copy: the platform's refresher mints `authentik/push-external-token` itself (`clusters/platform/AGENTS.md`). The store turns `Valid` within 20 minutes of the API being reachable, or at once after `kubectl --context platform -n authentik create job --from=cronjob/push-token-refresher push-token-refresher-now`. The Omni template already makes this cluster's API server trust the platform issuer (`trustedIssuers` in `omni.ts`).
 7. **Restart the Cilium operator** (`kubectl -n kube-system rollout restart deploy/cilium-operator`) if the Gateways stay `Programmed: Unknown` with no address. The Gateway API CRDs arrive in the same Omni sync as Cilium and the controller does not pick them up until it restarts (seen here: both Gateways sat at `Waiting for controller` until the restart).
 
 ### Order problems found (all fixed in Git; keep them in mind)
@@ -51,4 +51,4 @@ The three nodes (2 vCPU, 6 GiB) sit on three hosts: `external-control-planes-bj8
 
 ## Rebuild checklist
 
-Everything above in order, then the apps restore themselves from Git; restore the stateful volumes from this cluster's own repository (`backups/volsync-external`, the shared Pulumi-owned password) with the steps above, using `rest:http://restic-server.restic-server:8000/<ns>/<pvc>` as the repository and no migration server. Recreate `authentik/push-external-token` on the platform and republish the JWKS.
+Everything above in order, then the apps restore themselves from Git; restore the stateful volumes from this cluster's own repository (`backups/volsync-external`, the shared Pulumi-owned password) with the steps above, using `rest:http://restic-server.restic-server:8000/<ns>/<pvc>` as the repository and no migration server. Republish the JWKS; the push token needs nothing.

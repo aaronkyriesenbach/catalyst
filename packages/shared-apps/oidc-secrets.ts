@@ -37,15 +37,11 @@ export function oidcSecrets(): StaticApp {
         ...new Set(oauth2Apps.map((app) => app.namespace)),
       ].sort();
 
-      const federatedUsername =
-        target.oidcSecrets?.kind === "pushed" &&
-        target.oidcSecrets.federation !== undefined
-          ? pushIdentity({
-              source: identityProviderCluster(catalog),
-              target: target.name,
-              namespace: authentikNamespace,
-            }).username
-          : undefined;
+      const federatedUsername = pushIdentity({
+        source: identityProviderCluster(catalog),
+        target: target.name,
+        namespace: authentikNamespace,
+      }).username;
 
       return {
         resources: [

@@ -6,6 +6,7 @@ import { infraVersions } from "@catalyst/versions/versions";
 import { parse, parseAllDocuments } from "yaml";
 import platformOmni from "../../clusters/platform/omni";
 import internalOmni from "../../clusters/internal/omni";
+import externalOmni from "../../clusters/external/omni";
 import { pushIdentity } from "@catalyst/core/federation";
 import {
   assertServiceAccountIssuerEmitted,
@@ -66,6 +67,7 @@ spec:
 
 const platform = await loadCluster("platform");
 const internal = await loadCluster("internal");
+const external = await loadCluster("external");
 
 function documentsOf(content: string | undefined): Record<string, unknown>[] {
   return parseAllDocuments(content ?? "").map(
@@ -311,6 +313,31 @@ describe("federated push trust", () => {
         { path: "/healthz" },
       ],
     });
+  });
+
+  test("every cluster that receives pushed OIDC secrets trusts exactly its own push identity", () => {
+    const pushed = [
+      { cluster: internal, omni: internalOmni },
+      { cluster: external, omni: externalOmni },
+    ];
+
+    for (const { cluster, omni } of pushed) {
+      const expected = pushIdentity({
+        source: "platform",
+        target: cluster.name,
+        namespace: "authentik",
+      });
+
+      expect(cluster.oidcSecrets?.kind).toBe("pushed");
+      expect(omni.trustedIssuers).toEqual([
+        {
+          issuerUrl: platformOmni.serviceAccountIssuer.issuerUrl,
+          audience: expected.audience,
+          subject: expected.subject,
+          usernamePrefix: "platform:",
+        },
+      ]);
+    }
   });
 
   test("stays on the control plane api-server patch", () => {

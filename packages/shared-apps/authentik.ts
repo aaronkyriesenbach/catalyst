@@ -29,7 +29,7 @@ import { buildNamespaceSecretReader } from "@catalyst/k8s/cross-namespace";
 import {
   buildRemoteNamespaceStore,
   buildSecretPush,
-  federatedTokenSecretName,
+  remoteTokenSecretName,
 } from "@catalyst/k8s/cross-cluster";
 import {
   buildPushTokenRefresher,
@@ -184,24 +184,14 @@ function pushTokenTargets(
   remotes: readonly PushedCluster[],
   source: string,
 ): PushTokenTarget[] {
-  return remotes.flatMap((remote) => {
-    const { federation } = remote.delivery;
-
-    if (federation === undefined) {
-      return [];
-    }
-
-    return [
-      {
-        identity: pushIdentity({
-          source,
-          target: remote.cluster.name,
-          namespace: authentikNamespace,
-        }),
-        secretName: federatedTokenSecretName(remote.cluster.name, federation),
-      },
-    ];
-  });
+  return remotes.map((remote) => ({
+    identity: pushIdentity({
+      source,
+      target: remote.cluster.name,
+      namespace: authentikNamespace,
+    }),
+    secretName: remoteTokenSecretName(remote.cluster.name),
+  }));
 }
 
 function outpostWildcardRoutes(): HTTPRoute[] {
