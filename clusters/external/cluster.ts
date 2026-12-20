@@ -17,7 +17,7 @@ const oidcSecrets: OidcSecretDelivery | undefined = existsSync(
       kind: "pushed",
       server: `https://${site.external.apiVip}:6443`,
       caBundle: await readFile("./api-ca.crt", import.meta.url),
-      federation: "alongside",
+      federation: "active",
     }
   : undefined;
 
