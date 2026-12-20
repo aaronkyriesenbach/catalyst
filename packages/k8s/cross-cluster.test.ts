@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   buildPushReceiver,
+  buildRemoteNamespaceStore,
   federatedTokenSecretName,
   remoteTokenSecretName,
 } from "./cross-cluster";
@@ -35,6 +36,40 @@ describe("buildPushReceiver", () => {
         name: "platform:system:serviceaccount:authentik:eso-push-internal",
       },
     ]);
+  });
+});
+
+describe("buildRemoteNamespaceStore", () => {
+  const store = JSON.parse(
+    JSON.stringify(
+      buildRemoteNamespaceStore({
+        cluster: "internal",
+        remoteNamespace: "oidc-secrets",
+        server: "https://10.0.0.1:6443",
+        caBundle: "ca",
+        tokenNamespace: "authentik",
+        pusherNamespaces: ["authentik"],
+      }),
+    ),
+  ) as {
+    spec: {
+      refreshInterval: number;
+      provider: {
+        kubernetes: {
+          auth: { token: { bearerToken: { name: string; key: string } } };
+        };
+      };
+    };
+  };
+
+  test("revalidates every minute so a late token does not leave it invalid", () => {
+    expect(store.spec.refreshInterval).toBe(60);
+  });
+
+  test("reads the bearer token from the push token Secret", () => {
+    expect(store.spec.provider.kubernetes.auth.token.bearerToken).toEqual(
+      expect.objectContaining({ name: "push-internal-token", key: "token" }),
+    );
   });
 });
 
