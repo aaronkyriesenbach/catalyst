@@ -57,6 +57,11 @@ export const images = {
     tag: "v0.108.1",
     mirrored: true,
   },
+  mealie: {
+    name: "ghcr.io/mealie-recipes/mealie",
+    tag: "v3.33.0",
+    mirrored: true,
+  },
   shakedown: {
     name: "ghcr.io/aaronkyriesenbach/shakedown",
     tag: "0.2.0",

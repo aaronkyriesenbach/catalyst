@@ -64,6 +64,7 @@ export const publicBackends = [
   appBackend("trilium", 8080),
   appBackend("shakedown", 8080),
   appBackend("linkwarden", 3000),
+  appBackend("mealie", 9000),
   appBackend("jellyfin", 8096),
   appBackend("bookorbit", 3000),
   appBackend("navidrome", 4533),
