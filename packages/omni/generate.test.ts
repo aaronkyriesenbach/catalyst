@@ -5,6 +5,8 @@ import { site } from "@catalyst/site";
 import { infraVersions } from "@catalyst/versions/versions";
 import { parse, parseAllDocuments } from "yaml";
 import platformOmni from "../../clusters/platform/omni";
+import internalOmni from "../../clusters/internal/omni";
+import { pushIdentity } from "@catalyst/core/federation";
 import {
   assertServiceAccountIssuerEmitted,
   generateOmniTemplate,
@@ -63,6 +65,7 @@ spec:
 };
 
 const platform = await loadCluster("platform");
+const internal = await loadCluster("internal");
 
 function documentsOf(content: string | undefined): Record<string, unknown>[] {
   return parseAllDocuments(content ?? "").map(
@@ -261,6 +264,71 @@ describe("generateOmniTemplate for a cluster that pulls through the mirror", () 
     expect(files["registry-mirror.yaml"]).toBe(
       registryMirrorPatch(sources.registryCaPem),
     );
+  });
+});
+
+describe("federated push trust", () => {
+  const identity = pushIdentity({
+    source: "platform",
+    target: "internal",
+    namespace: "authentik",
+  });
+  const files = generateOmniTemplate({
+    cluster: internal,
+    omni: internalOmni,
+    sources,
+  });
+  const authentication = documentsOf(files["api-server.yaml"]).find(
+    (document) => document.kind === "KubeAuthenticationConfig",
+  ) as { configuration: { anonymous: unknown; jwt: unknown[] } };
+
+  test("the internal API server trusts the platform issuer for one audience", () => {
+    expect(authentication.configuration.jwt).toEqual([
+      {
+        issuer: {
+          url: "https://lab53-oidc.s3.us-east-1.amazonaws.com/platform",
+          audiences: [identity.audience],
+        },
+        claimMappings: {
+          username: { claim: "sub", prefix: "platform:" },
+        },
+        claimValidationRules: [
+          {
+            expression: `claims.sub == '${identity.subject}'`,
+            message: `only ${identity.subject} may use this issuer`,
+          },
+        ],
+      },
+    ]);
+  });
+
+  test("keeps anonymous access limited to the health endpoints", () => {
+    expect(authentication.configuration.anonymous).toEqual({
+      enabled: true,
+      conditions: [
+        { path: "/livez" },
+        { path: "/readyz" },
+        { path: "/healthz" },
+      ],
+    });
+  });
+
+  test("stays on the control plane api-server patch", () => {
+    expect(controlPlanePatchFiles(files)).toContain("api-server.yaml");
+  });
+
+  test("a cluster without trusted issuers gets no authentication document", () => {
+    const withoutTrust = generateOmniTemplate({
+      cluster: platform,
+      omni: platformOmni,
+      sources,
+    });
+
+    expect(
+      documentsOf(withoutTrust["api-server.yaml"]).some(
+        (document) => document.kind === "KubeAuthenticationConfig",
+      ),
+    ).toBe(false);
   });
 });
 

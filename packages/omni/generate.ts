@@ -149,6 +149,7 @@ export function generateOmniTemplate(input: GenerateInput): TemplateFiles {
       apiVip: cluster.network.vips.api,
       apiVipLink: omni.apiVipLink,
       issuer: omni.serviceAccountIssuer,
+      trustedIssuers: omni.trustedIssuers,
     }),
     ...(registryMirror
       ? {
