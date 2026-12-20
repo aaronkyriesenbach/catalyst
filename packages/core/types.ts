@@ -140,16 +140,8 @@ export type Routing = {
 
 export type Delivery = { artifactRepository: string };
 
-export type PushFederation = "alongside" | "active";
-
 export type OidcSecretDelivery =
-  | { kind: "local" }
-  | {
-      kind: "pushed";
-      server: string;
-      caBundle: string;
-      federation?: PushFederation;
-    };
+  { kind: "local" } | { kind: "pushed"; server: string; caBundle: string };
 
 export type NetworkPolicySettings = {
   readonly exemptNamespaces: readonly string[];

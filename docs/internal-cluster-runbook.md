@@ -19,14 +19,14 @@ Copying supplied values between stacks without printing them: `(cd <source stack
 2. `omnictl kubeconfig <path> -c internal --service-account --user <name> --ttl 24h --merge=false -f`.
 3. Publish the JWKS: set `jwks:internal` on `infra/aws/foundation` to `kubectl --kubeconfig <path> get --raw /openid/v1/jwks` and `pulumi up`. Then restart ESO. `ClusterSecretStore/aws-secrets-manager` must become `Valid`.
 4. Commit `api-ca.crt` (`kubectl -n kube-system get cm kube-root-ca.crt -o jsonpath='{.data.ca\.crt}'`) so `cluster.ts` sets `oidcSecrets: pushed`.
-5. Create `authentik/push-internal-token` on the platform (see `AGENTS.md`).
+5. Nothing to copy: the platform's refresher mints `authentik/push-internal-token` itself (`clusters/platform/AGENTS.md`). Within 20 minutes of the cluster being reachable the store turns `Valid` on its own. To skip the wait, run `kubectl --context platform -n authentik create job --from=cronjob/push-token-refresher push-token-refresher-now`. The Omni template already makes this cluster's API server trust the platform issuer (`trustedIssuers` in `omni.ts`); publishing the platform's own JWKS is the only other requirement, and it is already in place.
 
 ### Order problems found (all fixed in Git; keep them in mind)
 
 - The default-deny used to apply with the first Kustomization and starved Helm of the API server. It now waits for every plumbing app.
 - The DNS allow (`network-policy-dns`) must be live before any app's own allow policy, because an app that has a policy with egress rules is default-deny for egress even without the cluster-wide rule.
 - cert-manager needs TCP and UDP 53 to the internet for the DNS-01 self-check.
-- ESO caches a failed store validation. After publishing the JWKS or creating a token, annotate the `ClusterSecretStore` with `force-sync=$(date +%s)` or restart ESO.
+- ESO caches a failed store validation. After publishing the JWKS, annotate the `ClusterSecretStore` with `force-sync=$(date +%s)` or restart ESO. The `push-<cluster>` stores revalidate every 60 seconds on their own.
 - Each new artifact makes the whole Kustomization chain reconcile in order; a `volsync is not ready` message a minute after a push is normal.
 
 ## Restoring an app's data from a restic repository

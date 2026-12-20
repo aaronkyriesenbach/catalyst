@@ -1,41 +1,55 @@
 import { describe, expect, test } from "bun:test";
-import {
-  buildPushReceiver,
-  buildRemoteNamespaceStore,
-  federatedTokenSecretName,
-  remoteTokenSecretName,
-} from "./cross-cluster";
+import { buildPushReceiver, buildRemoteNamespaceStore } from "./cross-cluster";
 
-type Binding = {
+type Resource = {
   kind: string;
+  metadata: { name: string };
   subjects?: { kind: string; name: string; apiGroup?: string }[];
+  rules?: { resources: string[]; verbs: string[]; resourceNames?: string[] }[];
 };
 
-function bindingOf(federatedUsername?: string): Binding | undefined {
-  return buildPushReceiver("oidc-secrets", ["oidc-app"], federatedUsername)
-    .map((resource) => JSON.parse(JSON.stringify(resource)) as Binding)
-    .find((resource) => resource.kind === "RoleBinding");
-}
+const username = "platform:system:serviceaccount:authentik:eso-push-internal";
+
+const receiver = buildPushReceiver(
+  "oidc-secrets",
+  ["oidc-b", "oidc-a"],
+  username,
+).map((resource) => JSON.parse(JSON.stringify(resource)) as Resource);
 
 describe("buildPushReceiver", () => {
-  test("binds only the token ServiceAccount without a federated username", () => {
-    expect(bindingOf()?.subjects).toEqual([
-      expect.objectContaining({ kind: "ServiceAccount", name: "eso-pusher" }),
-    ]);
-  });
+  test("binds the Role to the federated user and nothing else", () => {
+    const binding = receiver.find(
+      (resource) => resource.kind === "RoleBinding",
+    );
 
-  test("also binds the federated user to the same Role", () => {
-    expect(
-      bindingOf("platform:system:serviceaccount:authentik:eso-push-internal")
-        ?.subjects,
-    ).toEqual([
-      expect.objectContaining({ kind: "ServiceAccount", name: "eso-pusher" }),
+    expect(binding?.subjects).toEqual([
       {
         kind: "User",
         apiGroup: "rbac.authorization.k8s.io",
-        name: "platform:system:serviceaccount:authentik:eso-push-internal",
+        name: username,
       },
     ]);
+  });
+
+  test("creates no ServiceAccount and no long-lived token Secret", () => {
+    expect(
+      receiver.filter(
+        (resource) =>
+          resource.kind === "ServiceAccount" || resource.kind === "Secret",
+      ),
+    ).toEqual([]);
+  });
+
+  test("limits updates to the named Secrets", () => {
+    const role = receiver.find((resource) => resource.kind === "Role");
+
+    expect(role?.rules).toContainEqual(
+      expect.objectContaining({
+        resources: ["secrets"],
+        resourceNames: ["oidc-a", "oidc-b"],
+        verbs: ["get", "update", "patch", "delete"],
+      }),
+    );
   });
 });
 
@@ -69,20 +83,6 @@ describe("buildRemoteNamespaceStore", () => {
   test("reads the bearer token from the push token Secret", () => {
     expect(store.spec.provider.kubernetes.auth.token.bearerToken).toEqual(
       expect.objectContaining({ name: "push-internal-token", key: "token" }),
-    );
-  });
-});
-
-describe("federatedTokenSecretName", () => {
-  test("writes beside the hand-made token while the new path is proven", () => {
-    expect(federatedTokenSecretName("internal", "alongside")).toBe(
-      "push-internal-token-federated",
-    );
-  });
-
-  test("takes over the store's token Secret once active", () => {
-    expect(federatedTokenSecretName("internal", "active")).toBe(
-      remoteTokenSecretName("internal"),
     );
   });
 });
