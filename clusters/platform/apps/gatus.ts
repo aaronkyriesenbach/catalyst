@@ -10,6 +10,8 @@ import {
   certDeployerPods,
   cloudflaredPods,
   externalDnsLabels,
+  openbaoPort,
+  openbaoServerLabels,
   resticEgress,
   volsyncMoverAllow,
 } from "../network";
@@ -67,6 +69,7 @@ const network: NetworkSetting = {
           { "app.kubernetes.io/name": "volsync" },
           8443,
         ),
+        checkedService("openbao", openbaoServerLabels, openbaoPort),
         checkedService("zot", { app: "zot" }, 5000),
         checkedService(
           "monitoring",

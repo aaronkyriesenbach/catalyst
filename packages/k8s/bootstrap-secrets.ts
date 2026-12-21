@@ -15,6 +15,7 @@ export const bootstrapSecretIds = {
   externalDnsUnifiApiKey: { namespace: "external-dns", name: "unifi-api-key" },
   resticPassword: resticPasswordId,
   omniDexOidcClient: { namespace: "authentik", name: "oidc-client-omni-dex" },
+  openbaoUnsealKey: { namespace: "openbao", name: "unseal-key" },
 } as const satisfies Record<string, BootstrapSecretId>;
 
 export function isBootstrapSecret(namespace: string, name: string): boolean {

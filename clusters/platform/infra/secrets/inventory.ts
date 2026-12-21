@@ -1,4 +1,5 @@
 import type { SecretId } from "@catalyst/infra/owned-secret";
+import { bootstrapSecretIds } from "@catalyst/k8s/bootstrap-secrets";
 import { resticPasswordId } from "@catalyst/k8s/restic-password";
 import { tailscaleSsoSecret } from "@catalyst/platform/tailscale-sso";
 
@@ -42,10 +43,7 @@ export const externalDnsUnifiApiKey: SecretId = {
   name: "unifi-api-key",
 };
 
-export const openbaoUnsealKey: SecretId = {
-  namespace: "openbao",
-  name: "unseal-key",
-};
+export const openbaoUnsealKey: SecretId = bootstrapSecretIds.openbaoUnsealKey;
 
 export const suppliedSecrets: readonly SecretId[] = [
   { namespace: "apprise", name: "pushover-credentials" },

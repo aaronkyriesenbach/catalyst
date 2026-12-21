@@ -38,6 +38,19 @@ export const alertmanagerPods = pods(monitoring, {
   "app.kubernetes.io/name": "vmalertmanager",
 });
 
+export const openbaoPort = 8200;
+
+export const openbaoServerLabels = {
+  "app.kubernetes.io/name": "openbao",
+  component: "server",
+};
+
+export const openbaoNamespacePods = pods("openbao");
+
+export const esoControllerPods = pods("external-secrets", {
+  "app.kubernetes.io/name": "external-secrets",
+});
+
 export const apprisePods = pods("apprise", { app: "apprise" });
 
 export const cloudflaredPods = pods("cloudflared", { app: "cloudflared" });

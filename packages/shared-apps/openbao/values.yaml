@@ -1,0 +1,80 @@
+---
+global:
+  tlsDisable: false
+
+injector:
+  enabled: false
+
+csi:
+  enabled: false
+
+ui:
+  enabled: false
+
+server:
+  updateStrategyType: RollingUpdate
+  authDelegator:
+    enabled: true
+  statefulSet:
+    annotations:
+      reloader.stakater.com/auto: "true"
+  extraSecretEnvironmentVars:
+    - envName: BAO_UNSEAL_KEY
+      secretName: openbao-unseal
+      secretKey: key
+  extraEnvironmentVars:
+    BAO_ADDR: https://127.0.0.1:8200
+    BAO_CACERT: /openbao/tls/ca.crt
+  volumes:
+    - name: tls
+      secret:
+        secretName: openbao-tls
+  volumeMounts:
+    - name: tls
+      mountPath: /openbao/tls
+      readOnly: true
+  readinessProbe:
+    enabled: true
+    path: "/v1/sys/health?standbyok=true&uninitcode=204"
+    port: 8200
+  dataStorage:
+    enabled: true
+    size: 2Gi
+  ha:
+    enabled: true
+    replicas: 1
+    disruptionBudget:
+      enabled: false
+    raft:
+      enabled: true
+      setNodeId: true
+      config: |
+        ui = false
+        disable_mlock = true
+        listener "tcp" {
+          address = "[::]:8200"
+          cluster_address = "[::]:8201"
+          tls_cert_file = "/openbao/tls/tls.crt"
+          tls_key_file = "/openbao/tls/tls.key"
+          tls_min_version = "tls12"
+        }
+        storage "raft" {
+          path = "/openbao/data"
+        }
+        service_registration "kubernetes" {}
+        audit "file" "stdout" {
+          description = "audit log to the container output"
+          options {
+            file_path = "stdout"
+          }
+        }
+        seal "static" {
+          current_key_id = "lab53-1"
+          current_key = "env://BAO_UNSEAL_KEY"
+        }
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
