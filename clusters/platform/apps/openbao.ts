@@ -5,7 +5,10 @@ import {
   tcp,
   type NetworkSetting,
 } from "@catalyst/k8s/network-policy";
-import { openbaoSnapshotLabels } from "@catalyst/shared-apps/openbao/common";
+import {
+  openbaoSnapshotLabels,
+  openbaoTokenRefresherLabels,
+} from "@catalyst/shared-apps/openbao/common";
 import {
   esoControllerPods,
   gatusPods,
@@ -13,6 +16,7 @@ import {
   openbaoPort,
   openbaoServerLabels,
   openbaoServerPods,
+  openbaoTokenRefresherPods,
   volsyncMoverAllow,
 } from "../network";
 
@@ -26,6 +30,7 @@ const network: NetworkSetting = {
         { peer: gatusPods, ports: tcp(openbaoPort) },
         { peer: esoControllerPods, ports: tcp(openbaoPort) },
         { peer: openbaoNamespacePods, ports: tcp(openbaoPort) },
+        { peer: openbaoTokenRefresherPods, ports: tcp(openbaoPort) },
       ],
       egress: [apiServerEgress()],
     },
@@ -34,6 +39,15 @@ const network: NetworkSetting = {
       pods: openbaoSnapshotLabels,
       egress: [
         { peer: openbaoServerPods, ports: tcp(openbaoPort) },
+        { peer: gatusPods, ports: tcp(8080) },
+      ],
+    },
+    {
+      name: "token-refresher",
+      pods: openbaoTokenRefresherLabels,
+      egress: [
+        { peer: openbaoServerPods, ports: tcp(openbaoPort) },
+        apiServerEgress(),
         { peer: gatusPods, ports: tcp(8080) },
       ],
     },

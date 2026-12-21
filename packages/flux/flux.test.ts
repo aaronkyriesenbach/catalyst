@@ -19,6 +19,11 @@ import {
   helmValues,
   parseParameterPath,
 } from "./helm";
+import {
+  assertKustomizationGraph,
+  FOUNDATION_KUSTOMIZATIONS,
+  type KustomizationNode,
+} from "./kustomization-graph";
 import { withDefaultNamespace, type Manifest } from "./manifests";
 import { contentHash } from "./artifact";
 
@@ -218,6 +223,120 @@ describe("dependencies", () => {
 
     expect(() => assertUniqueFluxObjects([app("a"), app("b")])).toThrow(
       /both 'a' and 'b'/,
+    );
+  });
+});
+
+describe("kustomization graph", () => {
+  function graph(edges: Record<string, string[]>): KustomizationNode[] {
+    return Object.entries(edges).map(([name, dependsOn]) => ({
+      name,
+      dependsOn,
+    }));
+  }
+
+  test("an acyclic graph passes", () => {
+    expect(() =>
+      assertKustomizationGraph(
+        graph({
+          "external-secrets": [],
+          "cert-manager": ["external-secrets"],
+          app: ["cert-manager", "external-secrets"],
+        }),
+      ),
+    ).not.toThrow();
+  });
+
+  test("a three-Kustomization cycle fails with its path", () => {
+    expect(() =>
+      assertKustomizationGraph(graph({ a: ["b"], b: ["c"], c: ["a"] })),
+    ).toThrow(/cycle: a -> b -> c -> a/);
+  });
+
+  test("a dependency no app renders fails", () => {
+    expect(() => assertKustomizationGraph(graph({ a: ["missing"] }))).toThrow(
+      /'a' dependsOn 'missing', which no app renders/,
+    );
+  });
+
+  test("a foundation edge to a non-foundation app fails with its path", () => {
+    expect(() =>
+      assertKustomizationGraph(
+        graph({
+          "cert-manager": ["helper"],
+          helper: ["other"],
+          other: [],
+        }),
+      ),
+    ).toThrow(/'cert-manager' depends on 'helper'.*: cert-manager -> helper$/);
+    expect(() =>
+      assertKustomizationGraph(
+        graph({
+          "cert-manager": ["cert-manager-chart"],
+          "cert-manager-chart": ["external-secrets"],
+          "external-secrets": ["store"],
+          store: [],
+        }),
+      ),
+    ).toThrow(
+      /'cert-manager' depends on 'store'.*: cert-manager -> cert-manager-chart -> external-secrets -> store$/,
+    );
+  });
+
+  test("-chart and -resources siblings of a foundation app are allowed", () => {
+    expect(() =>
+      assertKustomizationGraph(
+        graph({
+          "external-secrets": ["external-secrets-chart"],
+          "external-secrets-chart": [],
+          "trust-manager": ["trust-manager-chart"],
+          "trust-manager-chart": ["cert-manager-resources"],
+          "cert-manager-resources": ["cert-manager"],
+          "cert-manager": ["external-secrets"],
+        }),
+      ),
+    ).not.toThrow();
+  });
+
+  test("a sibling suffix does not make an unrelated app foundation", () => {
+    expect(() =>
+      assertKustomizationGraph(
+        graph({
+          volsync: ["authentik-chart"],
+          "authentik-chart": [],
+        }),
+      ),
+    ).toThrow(/'volsync' depends on 'authentik-chart'/);
+  });
+
+  test("the historical deadlock fails", () => {
+    const deadlock = graph({
+      "external-secrets": ["openbao-store"],
+      "openbao-store": ["trust-manager"],
+      "trust-manager": ["trust-manager-chart"],
+      "trust-manager-chart": ["cert-manager"],
+      "cert-manager": ["cert-manager-chart"],
+      "cert-manager-chart": ["external-secrets"],
+    });
+
+    expect(() => assertKustomizationGraph(deadlock)).toThrow(
+      /cycle: external-secrets -> openbao-store -> trust-manager -> trust-manager-chart -> cert-manager -> cert-manager-chart -> external-secrets/,
+    );
+    expect(() => assertKustomizationGraph(deadlock, [])).toThrow(/cycle/);
+  });
+
+  test("the foundation set names the shared infrastructure", () => {
+    expect(FOUNDATION_KUSTOMIZATIONS).toEqual(
+      expect.arrayContaining([
+        "external-secrets",
+        "cert-manager",
+        "trust-manager",
+        "truenas-csi",
+        "volsync",
+        "restic-server",
+        "gatus",
+        "zot",
+      ]),
     );
   });
 });

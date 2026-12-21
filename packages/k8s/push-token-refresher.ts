@@ -1,4 +1,4 @@
-import { CronJob } from "kubernetes-models/batch/v1";
+import type { CronJob } from "kubernetes-models/batch/v1";
 import {
   Role,
   RoleBinding,
@@ -7,6 +7,7 @@ import { ServiceAccount } from "kubernetes-models/v1";
 import type { PushIdentity } from "@catalyst/core/federation";
 import type { ResourceLike } from "@catalyst/core/types";
 import { everyNMinutes, type CronExpression } from "./cron";
+import { buildBunScriptCronJob } from "./script-cronjob";
 import { buildFileConfigMap } from "./workload";
 
 export const PUSH_TOKEN_REFRESHER_NAME = "push-token-refresher";
@@ -97,65 +98,21 @@ function buildRefresherCronJob(options: PushTokenRefresherOptions): CronJob {
     secretName: target.secretName,
   }));
 
-  return new CronJob({
-    metadata: {
-      name: PUSH_TOKEN_REFRESHER_NAME,
-      namespace: options.namespace,
-    },
-    spec: {
-      schedule: options.schedule ?? DEFAULT_SCHEDULE,
-      concurrencyPolicy: "Forbid",
-      successfulJobsHistoryLimit: 1,
-      failedJobsHistoryLimit: 3,
-      jobTemplate: {
-        spec: {
-          backoffLimit: 2,
-          activeDeadlineSeconds: 300,
-          template: {
-            metadata: { labels: { ...PUSH_TOKEN_REFRESHER_LABELS } },
-            spec: {
-              restartPolicy: "Never",
-              serviceAccountName: PUSH_TOKEN_REFRESHER_NAME,
-              securityContext: {
-                runAsNonRoot: true,
-                runAsUser: 1000,
-                runAsGroup: 1000,
-              },
-              containers: [
-                {
-                  name: "refresh",
-                  image: options.image,
-                  command: ["bun", "run", `/app/${SCRIPT_FILE}`],
-                  env: [
-                    { name: "PUSH_NAMESPACE", value: options.namespace },
-                    {
-                      name: "TOKEN_TTL_SECONDS",
-                      value: String(PUSH_TOKEN_TTL_SECONDS),
-                    },
-                    { name: "PUSH_TARGETS", value: JSON.stringify(targets) },
-                  ],
-                  resources: {
-                    requests: { cpu: "50m", memory: "128Mi" },
-                    limits: { memory: "256Mi" },
-                  },
-                  securityContext: {
-                    allowPrivilegeEscalation: false,
-                    capabilities: { drop: ["ALL"] },
-                    seccompProfile: { type: "RuntimeDefault" },
-                  },
-                  volumeMounts: [
-                    { name: "script", mountPath: "/app", readOnly: true },
-                  ],
-                },
-              ],
-              volumes: [
-                { name: "script", configMap: { name: SCRIPT_CONFIG_MAP } },
-              ],
-            },
-          },
-        },
-      },
-    },
+  return buildBunScriptCronJob({
+    name: PUSH_TOKEN_REFRESHER_NAME,
+    namespace: options.namespace,
+    labels: PUSH_TOKEN_REFRESHER_LABELS,
+    serviceAccountName: PUSH_TOKEN_REFRESHER_NAME,
+    containerName: "refresh",
+    image: options.image,
+    scriptFile: SCRIPT_FILE,
+    scriptConfigMap: SCRIPT_CONFIG_MAP,
+    schedule: options.schedule ?? DEFAULT_SCHEDULE,
+    env: [
+      { name: "PUSH_NAMESPACE", value: options.namespace },
+      { name: "TOKEN_TTL_SECONDS", value: String(PUSH_TOKEN_TTL_SECONDS) },
+      { name: "PUSH_TARGETS", value: JSON.stringify(targets) },
+    ],
   });
 }
 
