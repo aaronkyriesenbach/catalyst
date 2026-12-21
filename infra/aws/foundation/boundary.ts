@@ -30,6 +30,15 @@ const document = account.apply((accountId) =>
         Resource: `arn:aws:ssm:${region}:${accountId}:parameter/${prefix}/*`,
       },
       {
+        Sid: "DecryptParametersViaSsm",
+        Effect: "Allow",
+        Action: "kms:Decrypt",
+        Resource: `arn:aws:kms:${region}:${accountId}:key/*`,
+        Condition: {
+          StringEquals: { "kms:ViaService": `ssm.${region}.amazonaws.com` },
+        },
+      },
+      {
         Sid: "SendMail",
         Effect: "Allow",
         Action: ["ses:SendEmail", "ses:SendRawEmail"],
