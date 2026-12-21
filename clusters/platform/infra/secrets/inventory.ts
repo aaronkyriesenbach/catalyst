@@ -42,6 +42,11 @@ export const externalDnsUnifiApiKey: SecretId = {
   name: "unifi-api-key",
 };
 
+export const openbaoUnsealKey: SecretId = {
+  namespace: "openbao",
+  name: "unseal-key",
+};
+
 export const suppliedSecrets: readonly SecretId[] = [
   { namespace: "apprise", name: "pushover-credentials" },
   { namespace: "authentik", name: "authentik-secret-key" },
