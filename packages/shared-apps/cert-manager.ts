@@ -1,19 +1,29 @@
 import { StatusGroup, tcpTarget } from "@catalyst/platform/status";
 import type { StaticApp } from "@catalyst/core/types";
-import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
+import { bootstrapSecretIds } from "@catalyst/k8s/bootstrap-secrets";
+import { buildAwsExternalSecret, secretSource } from "@catalyst/k8s/secrets";
 import { mirrorParameters } from "@catalyst/versions/images";
 import { internalCaResources } from "./cert-manager/internal-ca";
 import { certManagerNamespace } from "./cert-manager/common";
 import { issuers } from "./cert-manager/issuers";
 
 export function certManager(): StaticApp {
-  const cloudflareTokenSecret = buildAwsExternalSecret("cloudflare-api-token", [
-    {
-      remoteKey: awsRemoteKey(certManagerNamespace, "cloudflare-api-token"),
-      property: "api-token",
-      secretKey: "api-token",
-    },
-  ]);
+  const cloudflareToken = bootstrapSecretIds.certManagerCloudflareToken;
+  const cloudflareTokenSource = secretSource(
+    cloudflareToken.namespace,
+    cloudflareToken.name,
+  );
+  const cloudflareTokenSecret = buildAwsExternalSecret(
+    cloudflareToken.name,
+    [
+      {
+        remoteKey: cloudflareTokenSource.remoteKey,
+        property: "api-token",
+        secretKey: "api-token",
+      },
+    ],
+    { store: cloudflareTokenSource.store },
+  );
 
   return {
     kind: "static",

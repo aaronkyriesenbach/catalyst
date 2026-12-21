@@ -1,3 +1,5 @@
-export const certManagerNamespace = "cert-manager";
+import { bootstrapSecretIds } from "@catalyst/k8s/bootstrap-secrets";
 
-export const internalCaSecretName = "internal-ca";
+export const certManagerNamespace = bootstrapSecretIds.internalCa.namespace;
+
+export const internalCaSecretName = bootstrapSecretIds.internalCa.name;
