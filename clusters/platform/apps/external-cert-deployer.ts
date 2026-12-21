@@ -90,6 +90,7 @@ const targets: DeployTarget[] = [
     schedule: "23 * * * *",
     strategy: { type: "truenas" },
     credentialEnv: (secret) => [
+      secretEnv("TRUENAS_USERNAME", secret, "username"),
       secretEnv("TRUENAS_API_KEY", secret, "api-key"),
     ],
   },

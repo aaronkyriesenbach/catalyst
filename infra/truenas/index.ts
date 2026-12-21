@@ -170,17 +170,77 @@ new truenas.CloudsyncTask("backblaze-data", {
 const apiKey = (name: string) =>
   new truenas.ApiKey(name, { name, username: adminUser });
 
+const csiRoles = [
+  "POOL_READ",
+  "ZFS_RESOURCE_READ",
+  "DATASET_WRITE",
+  "DATASET_DELETE",
+  "SNAPSHOT_WRITE",
+  "SNAPSHOT_DELETE",
+  "SHARING_ISCSI_WRITE",
+  "SHARING_NVME_TARGET_READ",
+];
+const certDeployerRoles = ["CERTIFICATE_WRITE", "SYSTEM_GENERAL_WRITE"];
+
+function scopedApiKey(
+  username: string,
+  groupId: pulumi.Input<number>,
+): truenas.ApiKey {
+  const user = new truenas.User(username, {
+    username,
+    fullName: username,
+    groups: [groupId],
+    home: "/var/empty",
+    shell: "/usr/sbin/nologin",
+    smb: false,
+    passwordDisabled: true,
+  });
+
+  return new truenas.ApiKey(username, {
+    name: username,
+    username: user.username,
+  });
+}
+
+function privilegedGroup(name: string, roles: string[]): truenas.Group {
+  const group = new truenas.Group(name, { name, smb: false });
+
+  new truenas.Privilege(name, {
+    name,
+    localGroups: [group.gid],
+    dsGroups: [],
+    roles,
+    webShell: false,
+  });
+
+  return group;
+}
+
+const csiGroup = privilegedGroup("csi-driver", csiRoles);
+const certDeployerGroup = privilegedGroup("cert-deployer", certDeployerRoles);
+
+const certDeployerApiKey = scopedApiKey(
+  "cert-deployer",
+  certDeployerGroup.groupId,
+);
+const omniCsiApiKey = scopedApiKey("csi-omni", csiGroup.groupId);
+const platformCsiApiKey = scopedApiKey("csi-platform", csiGroup.groupId);
+const internalCsiApiKey = scopedApiKey("csi-internal", csiGroup.groupId);
+const externalCsiApiKey = scopedApiKey("csi-external", csiGroup.groupId);
+
 const certAutomationApiKey = apiKey("cert-automation");
-const omniApiKey = apiKey("omni");
-const platformCsiApiKey = apiKey("platform-csi");
-const internalCsiApiKey = apiKey("internal-csi");
-const externalCsiApiKey = apiKey("external-csi");
+apiKey("omni");
+apiKey("platform-csi");
+apiKey("internal-csi");
+apiKey("external-csi");
 
 export const aaronSmbPassword = pulumi.secret(aaronPassword.result);
 export const certAutomationApiKeyValue = pulumi.secret(
   certAutomationApiKey.key,
 );
-export const omniApiKeyValue = pulumi.secret(omniApiKey.key);
+export const certDeployerApiKeyValue = pulumi.secret(certDeployerApiKey.key);
+export const certDeployerUsername = certDeployerApiKey.username;
+export const omniApiKeyValue = pulumi.secret(omniCsiApiKey.key);
 export const platformCsiApiKeyValue = pulumi.secret(platformCsiApiKey.key);
 export const internalCsiApiKeyValue = pulumi.secret(internalCsiApiKey.key);
 export const externalCsiApiKeyValue = pulumi.secret(externalCsiApiKey.key);

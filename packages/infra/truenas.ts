@@ -23,11 +23,42 @@ export function externalCsiTruenasApiKey(
   return truenasApiKey(stackName, "externalCsiApiKeyValue");
 }
 
+export function certDeployerTruenasApiKey(
+  stackName: string,
+): pulumi.Output<string> {
+  return truenasApiKey(stackName, "certDeployerApiKeyValue");
+}
+
+export function certDeployerTruenasUsername(
+  stackName: string,
+): pulumi.Output<string> {
+  return stringOutput(
+    truenasStack(stackName),
+    stackName,
+    "certDeployerUsername",
+  );
+}
+
+const stackReferences = new Map<string, pulumi.StackReference>();
+
+function truenasStack(stackName: string): pulumi.StackReference {
+  const existing = stackReferences.get(stackName);
+
+  if (existing !== undefined) {
+    return existing;
+  }
+
+  const created = new pulumi.StackReference(stackName);
+  stackReferences.set(stackName, created);
+
+  return created;
+}
+
 function truenasApiKey(
   stackName: string,
   outputName: string,
 ): pulumi.Output<string> {
-  const stack = new pulumi.StackReference(stackName);
-
-  return pulumi.secret(stringOutput(stack, stackName, outputName));
+  return pulumi.secret(
+    stringOutput(truenasStack(stackName), stackName, outputName),
+  );
 }

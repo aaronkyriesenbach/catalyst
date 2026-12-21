@@ -329,7 +329,7 @@ async function deployTruenas(
   keyPem: string,
 ): Promise<void> {
   const apiKey = requireEnv("TRUENAS_API_KEY");
-  const username = process.env.TRUENAS_USERNAME ?? "truenas_admin";
+  const username = requireEnv("TRUENAS_USERNAME");
   const importName = `${prefix}-${new Date()
     .toISOString()
     .replace(/[^0-9]/g, "")
