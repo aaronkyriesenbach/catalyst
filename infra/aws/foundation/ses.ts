@@ -2,7 +2,7 @@ import * as aws from "@pulumi/aws";
 
 const identity = "lab53.net";
 
-const emailIdentity = new aws.sesv2.EmailIdentity(
+export const emailIdentity = new aws.sesv2.EmailIdentity(
   identity,
   {
     emailIdentity: identity,
