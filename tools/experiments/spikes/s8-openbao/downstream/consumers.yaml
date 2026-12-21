@@ -1,0 +1,117 @@
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: bao-vault
+spec:
+  provider:
+    vault:
+      server: http://__PLATFORM_IP__:30820
+      path: secret
+      version: v2
+      auth:
+        tokenSecretRef:
+          name: openbao-token
+          namespace: bao-token
+          key: token
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: bao-openbao
+spec:
+  provider:
+    openBao:
+      server: http://__PLATFORM_IP__:30820
+      path: secret
+      version: v2
+      auth:
+        tokenSecretRef:
+          name: openbao-token
+          namespace: bao-token
+          key: token
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: apps
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kv-vault
+  namespace: apps
+spec:
+  refreshInterval: 30s
+  secretStoreRef:
+    name: bao-vault
+    kind: ClusterSecretStore
+  target:
+    name: kv-vault
+  data:
+    - secretKey: password
+      remoteRef:
+        key: internal/app
+        property: password
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kv-openbao
+  namespace: apps
+spec:
+  refreshInterval: 30s
+  secretStoreRef:
+    name: bao-openbao
+    kind: ClusterSecretStore
+  target:
+    name: kv-openbao
+  data:
+    - secretKey: password
+      remoteRef:
+        key: internal/app
+        property: password
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: kv-forbidden
+  namespace: apps
+spec:
+  refreshInterval: 30s
+  secretStoreRef:
+    name: bao-vault
+    kind: ClusterSecretStore
+  target:
+    name: kv-forbidden
+  data:
+    - secretKey: password
+      remoteRef:
+        key: external/app
+        property: password
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: bao-internal
+spec:
+  vault:
+    server: http://__PLATFORM_IP__:30820
+    path: pki-internal/sign/internal
+    auth:
+      tokenSecretRef:
+        name: openbao-token
+        key: token
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: bao-external
+spec:
+  vault:
+    server: http://__PLATFORM_IP__:30820
+    path: pki-external/sign/external
+    auth:
+      tokenSecretRef:
+        name: openbao-token
+        key: token

@@ -1,0 +1,54 @@
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: push-down-bao-token
+spec:
+  provider:
+    kubernetes:
+      remoteNamespace: bao-token
+      server:
+        url: https://__DOWN_IP__:6443
+        caBundle: __DOWN_CA__
+      auth:
+        token:
+          bearerToken:
+            name: pusher-token
+            namespace: openbao
+            key: token
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: push-down-cert-manager
+spec:
+  provider:
+    kubernetes:
+      remoteNamespace: cert-manager
+      server:
+        url: https://__DOWN_IP__:6443
+        caBundle: __DOWN_CA__
+      auth:
+        token:
+          bearerToken:
+            name: pusher-token
+            namespace: openbao
+            key: token
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: bao-local
+spec:
+  provider:
+    vault:
+      server: http://bao.openbao.svc:8200
+      path: secret
+      version: v2
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: eso-platform
+          serviceAccountRef:
+            name: external-secrets
+            namespace: external-secrets

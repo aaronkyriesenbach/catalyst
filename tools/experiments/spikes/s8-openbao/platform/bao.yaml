@@ -1,0 +1,115 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openbao
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bao-config
+  namespace: openbao
+data:
+  bao.hcl: |
+    ui = false
+    disable_mlock = true
+    api_addr = "http://bao.openbao.svc:8200"
+    cluster_addr = "http://127.0.0.1:8201"
+    listener "tcp" {
+      address = "0.0.0.0:8200"
+      tls_disable = true
+    }
+    storage "raft" {
+      path = "/openbao/data"
+      node_id = "bao-0"
+    }
+    seal "static" {
+      current_key_id = "spike-1"
+      current_key = "file:///openbao/secrets/unseal.key"
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bao
+  namespace: openbao
+spec:
+  selector:
+    app: bao
+  ports:
+    - name: api
+      port: 8200
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bao-nodeport
+  namespace: openbao
+spec:
+  type: NodePort
+  selector:
+    app: bao
+  ports:
+    - name: api
+      port: 8200
+      nodePort: 30820
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: bao
+  namespace: openbao
+spec:
+  serviceName: bao
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bao
+  template:
+    metadata:
+      labels:
+        app: bao
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: bao
+          image: ghcr.io/openbao/openbao:2.7.4
+          args: ["server", "-config=/openbao/config/bao.hcl"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: BAO_ADDR
+              value: http://127.0.0.1:8200
+          ports:
+            - containerPort: 8200
+          readinessProbe:
+            tcpSocket:
+              port: 8200
+          volumeMounts:
+            - name: config
+              mountPath: /openbao/config
+            - name: seal
+              mountPath: /openbao/secrets
+              readOnly: true
+            - name: data
+              mountPath: /openbao/data
+      volumes:
+        - name: config
+          configMap:
+            name: bao-config
+        - name: seal
+          secret:
+            secretName: bao-seal
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

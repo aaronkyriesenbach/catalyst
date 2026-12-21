@@ -1,0 +1,48 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ok-internal
+  namespace: apps
+spec:
+  secretName: ok-internal
+  dnsNames: ["a.int.lab53.net"]
+  duration: 24h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: bao-internal
+    kind: ClusterIssuer
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: bad-domain
+  namespace: apps
+spec:
+  secretName: bad-domain
+  dnsNames: ["x.lab53.net"]
+  duration: 24h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: bao-internal
+    kind: ClusterIssuer
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: cross-cluster
+  namespace: apps
+spec:
+  secretName: cross-cluster
+  dnsNames: ["y.lab53.net"]
+  duration: 24h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: bao-external
+    kind: ClusterIssuer

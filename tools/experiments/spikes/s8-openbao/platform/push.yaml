@@ -1,0 +1,30 @@
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: push-bao-token
+  namespace: openbao
+spec:
+  refreshInterval: 1m
+  updatePolicy: Replace
+  deletionPolicy: None
+  secretStoreRefs:
+    - name: push-down-bao-token
+      kind: ClusterSecretStore
+    - name: push-down-cert-manager
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: openbao-token-internal
+  data:
+    - match:
+        secretKey: token
+        remoteRef:
+          remoteKey: openbao-token
+          property: token
+      metadata:
+        apiVersion: kubernetes.external-secrets.io/v1alpha1
+        kind: PushSecretMetadata
+        spec:
+          sourceMergePolicy: Replace
+          targetMergePolicy: Replace
