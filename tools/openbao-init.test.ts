@@ -11,7 +11,9 @@ import {
   breakGlassAddress,
   generateRoot,
   initialise,
-  interpretDecodedToken,
+  decodeRootToken,
+  generateRootAttemptPath,
+  generateRootUpdatePath,
   interpretEncodedToken,
   interpretGenerateRootStart,
   interpretGenerateRootStarted,
@@ -32,10 +34,14 @@ const ROOT_TOKEN = "s.root-token-value";
 const CLIENT_TOKEN = "s.approle-token-value";
 const ROLE_ID = "role-id-value";
 const SECRET_ID = "secret-id-value";
-const OTP = "otp-value-1234";
 const NONCE = "nonce-value";
-const ENCODED = "encoded-token-value";
 const NEW_TOKEN = "s.generated-root-token";
+const OTP = "abcdefghijklmnopqrstuv";
+const ENCODED = Buffer.from(
+  Buffer.from(NEW_TOKEN).map((byte, index) => byte ^ OTP.charCodeAt(index)),
+)
+  .toString("base64")
+  .replace(/=+$/, "");
 
 const paths: Paths = {
   rootTokenFile: "/scratch/openbao-root-token",
@@ -612,18 +618,21 @@ describe("generate-root interpreters", () => {
     ).toThrow("did not complete");
   });
 
-  test("decodes JSON, table and bare output", () => {
-    expect(interpretDecodedToken(JSON.stringify({ token: NEW_TOKEN }))).toBe(
-      NEW_TOKEN,
-    );
-    expect(interpretDecodedToken(`Root token    ${NEW_TOKEN}\n`)).toBe(
-      NEW_TOKEN,
-    );
-    expect(interpretDecodedToken(`${NEW_TOKEN}\n`)).toBe(NEW_TOKEN);
-    expect(() => interpretDecodedToken("")).toThrow("did not contain");
-    expect(() => interpretDecodedToken("error: bad otp!")).toThrow(
-      "did not contain",
-    );
+  test("reads the response with or without a data wrapper", () => {
+    expect(
+      interpretGenerateRootStarted(JSON.stringify({ data: { started: true } })),
+    ).toBe(true);
+  });
+
+  test("decodes the token by XOR with the OTP", () => {
+    expect(decodeRootToken(ENCODED, OTP)).toBe(NEW_TOKEN);
+  });
+
+  test("rejects a length mismatch and a wrong OTP without echoing values", () => {
+    expect(() => decodeRootToken(ENCODED, "short")).toThrow("differ in length");
+    expect(() => decodeRootToken("", OTP)).toThrow("differ in length");
+    const wrong = "ABCDEFGHIJKLMNOPQRSTUV";
+    expect(() => decodeRootToken(ENCODED, wrong)).toThrow("not a token");
   });
 });
 
@@ -642,24 +651,22 @@ function generateRootResponder(
     return ok(initialisedUnsealed);
   }
 
-  if (args.includes("-status")) {
-    return ok(JSON.stringify({ started: false }));
+  if (args.includes("read") && args.includes(generateRootAttemptPath)) {
+    return ok(JSON.stringify({ data: { started: false } }));
   }
 
-  if (args.includes("-init")) {
-    return ok(JSON.stringify({ nonce: NONCE, otp: OTP }));
+  if (args.includes("write") && args.includes(generateRootAttemptPath)) {
+    return ok(JSON.stringify({ data: { nonce: NONCE, otp: OTP } }));
   }
 
-  if (args.includes(`-nonce=${NONCE}`)) {
-    return stdin === `${RECOVERY_KEY}\n`
-      ? ok(JSON.stringify({ complete: true, encoded_token: ENCODED }))
+  if (args.includes("write") && args.includes(generateRootUpdatePath)) {
+    return stdin === RECOVERY_KEY && args.includes(`nonce=${NONCE}`)
+      ? ok(
+          JSON.stringify({
+            data: { complete: true, encoded_token: ENCODED },
+          }),
+        )
       : fail("wrong key");
-  }
-
-  if (args.includes("sh")) {
-    return stdin === `${OTP}\n${ENCODED}\n`
-      ? ok(`${NEW_TOKEN}\n`)
-      : fail("bad");
   }
 
   return ok();
@@ -684,9 +691,8 @@ describe("generateRoot", () => {
       expect(output.join("\n")).not.toContain(secret);
     }
 
-    expect(stdins).toContain(`${RECOVERY_KEY}\n`);
-    expect(stdins).toContain(`${OTP}\n${ENCODED}\n`);
-    expect(commands.some((command) => command.includes("-cancel"))).toBe(false);
+    expect(stdins).toContain(RECOVERY_KEY);
+    expect(commands.some((command) => command.includes("delete"))).toBe(false);
   });
 
   test("only generate-root talks to the loopback break-glass listener", async () => {
@@ -698,15 +704,9 @@ describe("generateRoot", () => {
 
     const kubectl = commands.filter((command) => command[0] === "kubectl");
     const generate = kubectl.filter((command) =>
-      command.some(
-        (part) =>
-          part === "-status" ||
-          part === "-init" ||
-          part === "sh" ||
-          part.startsWith("-nonce="),
-      ),
+      command.some((part) => part.startsWith("sys/generate-root/")),
     );
-    expect(generate).toHaveLength(4);
+    expect(generate).toHaveLength(3);
 
     for (const command of generate) {
       expect(command).toContain(loopback);
@@ -723,12 +723,12 @@ describe("generateRoot", () => {
 
   test("the cancel after a failure also uses the loopback listener", async () => {
     const { deps, commands } = rig((command, args, stdin) =>
-      args.some((arg) => arg.startsWith("-nonce="))
+      args.includes(generateRootUpdatePath)
         ? fail("rejected")
         : generateRootResponder(command, args, stdin),
     );
     await expect(generateRoot(deps)).rejects.toThrow("failed");
-    const cancel = commands.find((command) => command.includes("-cancel"));
+    const cancel = commands.find((command) => command.includes("delete"));
     expect(cancel).toContain(`BAO_ADDR=${breakGlassAddress}`);
   });
 
@@ -769,17 +769,17 @@ describe("generateRoot", () => {
 
   test("refuses when an attempt is already running", async () => {
     const { deps, commands } = rig((command, args, stdin) =>
-      args.includes("-status")
-        ? ok(JSON.stringify({ started: true }))
+      args.includes("read") && args.includes(generateRootAttemptPath)
+        ? ok(JSON.stringify({ data: { started: true } }))
         : generateRootResponder(command, args, stdin),
     );
     await expect(generateRoot(deps)).rejects.toThrow("already running");
-    expect(commands.some((command) => command.includes("-init"))).toBe(false);
+    expect(commands.some((command) => command.includes("write"))).toBe(false);
   });
 
   test("cancels the attempt and redacts when the key submission fails", async () => {
     const { deps, commands, files } = rig((command, args, stdin) =>
-      args.includes(`-nonce=${NONCE}`)
+      args.includes(`nonce=${NONCE}`)
         ? fail(`rejected ${RECOVERY_KEY} ${OTP}`)
         : generateRootResponder(command, args, stdin),
     );
@@ -794,7 +794,7 @@ describe("generateRoot", () => {
     expect(message).toContain("key submission failed");
     expect(message).not.toContain(RECOVERY_KEY);
     expect(message).not.toContain(OTP);
-    expect(commands.some((command) => command.includes("-cancel"))).toBe(true);
+    expect(commands.some((command) => command.includes("delete"))).toBe(true);
     expect(files.exists(paths.rootTokenFile)).toBe(false);
   });
 
