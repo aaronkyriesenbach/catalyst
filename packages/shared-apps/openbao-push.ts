@@ -1,9 +1,15 @@
 import type { Cluster, ResourceLike, StaticApp } from "@catalyst/core/types";
 import { authentikNamespace } from "@catalyst/platform/auth";
+import { buildNamespaceExternalSecret } from "@catalyst/k8s/cross-namespace";
 import {
   buildRemoteNamespaceStore,
   buildSecretPush,
 } from "@catalyst/k8s/cross-cluster";
+import {
+  downstreamHeartbeatSecretName,
+  gatusName,
+  heartbeatSecretKey,
+} from "./gatus/common";
 import {
   downstreamClusters,
   openbaoClientNamespace,
@@ -44,6 +50,16 @@ function pushesTo(remote: Cluster): ResourceLike[] {
       keys: [openbaoTokenSecretKey],
       refreshInterval: pushRefreshInterval,
     }),
+    buildSecretPush({
+      name: `push-${downstreamHeartbeatSecretName}-${remote.name}`,
+      namespace: openbaoTokenNamespace,
+      cluster: remote.name,
+      purpose: storePurpose,
+      sourceSecret: downstreamHeartbeatSecretName,
+      remoteSecret: downstreamHeartbeatSecretName,
+      keys: [heartbeatSecretKey],
+      refreshInterval: pushRefreshInterval,
+    }),
   ];
 }
 
@@ -59,8 +75,30 @@ export function openbaoPush(): StaticApp {
       exempt:
         "renders ClusterSecretStores and PushSecrets and runs no pods: ESO pushes from the external-secrets namespace",
     },
-    derive: ({ catalog, cluster: target }) => ({
-      resources: downstreamClusters(catalog, target.name).flatMap(pushesTo),
-    }),
+    derive: ({ catalog, cluster: target }) => {
+      const downstream = downstreamClusters(catalog, target.name);
+
+      return {
+        resources: [
+          ...(downstream.length > 0
+            ? [
+                buildNamespaceExternalSecret(
+                  downstreamHeartbeatSecretName,
+                  {
+                    namespace: gatusName,
+                    secretName: downstreamHeartbeatSecretName,
+                  },
+                  [{ property: heartbeatSecretKey }],
+                  {
+                    namespace: openbaoTokenNamespace,
+                    refreshInterval: pushRefreshInterval,
+                  },
+                ),
+              ]
+            : []),
+          ...downstream.flatMap(pushesTo),
+        ],
+      };
+    },
   };
 }

@@ -1,7 +1,14 @@
 import { gatus, HEARTBEAT_INTERVAL } from "@catalyst/shared-apps/gatus";
+import { downstreamHeartbeatTokenEnv } from "@catalyst/shared-apps/gatus/common";
 import {
+  openbaoSnapshotHeartbeatDescription,
   openbaoSnapshotHeartbeatInterval,
   openbaoSnapshotHeartbeatName,
+  openbaoTokenCheckHeartbeatDescription,
+  openbaoTokenCheckHeartbeatInterval,
+  openbaoTokenCheckHeartbeatName,
+  openbaoTokenNamespace,
+  openbaoTokenRefresherHeartbeatDescription,
   openbaoTokenRefresherHeartbeatInterval,
   openbaoTokenRefresherHeartbeatName,
 } from "@catalyst/shared-apps/openbao/common";
@@ -110,14 +117,28 @@ export default {
         name: openbaoSnapshotHeartbeatName,
         interval: openbaoSnapshotHeartbeatInterval,
         group: StatusGroup.Platform,
+        description: openbaoSnapshotHeartbeatDescription,
       },
       {
         name: openbaoTokenRefresherHeartbeatName,
         interval: openbaoTokenRefresherHeartbeatInterval,
         group: StatusGroup.Platform,
+        description: openbaoTokenRefresherHeartbeatDescription,
       },
     ],
-    heartbeatConsumerNamespaces: ["external-cert-deployer", "openbao"],
+    downstreamHeartbeats: (clusters) =>
+      clusters.map((cluster) => ({
+        name: openbaoTokenCheckHeartbeatName(cluster),
+        interval: openbaoTokenCheckHeartbeatInterval,
+        group: StatusGroup.Platform,
+        tokenEnv: downstreamHeartbeatTokenEnv,
+        description: openbaoTokenCheckHeartbeatDescription(cluster),
+      })),
+    heartbeatConsumerNamespaces: [
+      "external-cert-deployer",
+      "openbao",
+      openbaoTokenNamespace,
+    ],
     notify: true,
     monitoredClusters: ["internal", "external"],
     selfRouteChecks: true,

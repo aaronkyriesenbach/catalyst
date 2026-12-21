@@ -8,7 +8,9 @@ type Resource = {
   kind: string;
   metadata: { name: string; namespace?: string };
   subjects?: { name: string }[];
+  rules?: unknown;
   spec?: {
+    schedule?: string;
     conditions?: { namespaces: string[] }[];
     provider?: {
       vault?: {
@@ -31,10 +33,12 @@ const catalog = await loadCatalog();
 
 async function derived(clusterName: string): Promise<Resource[]> {
   const cluster = await loadCluster(clusterName);
-  const app = runInCluster(cluster, () =>
-    openbaoClient({ caBundleConfigMap: "public-roots-bundle" }),
+  const result = runInCluster(cluster, () =>
+    openbaoClient({ caBundleConfigMap: "public-roots-bundle" }).derive?.({
+      catalog,
+      cluster,
+    }),
   );
-  const result = app.derive?.({ catalog, cluster });
 
   return (result?.resources ?? []).map(
     (resource) => JSON.parse(JSON.stringify(resource)) as Resource,
@@ -103,6 +107,36 @@ describe("openbaoClient", () => {
         ]);
         expect(copy?.metadata.name).toBe("openbao-token");
         expect(copy?.spec?.secretStoreRef?.name).toBe("k8s-openbao-token");
+      });
+
+      test("checks the token every ten minutes with a least-privilege role", async () => {
+        const resources = await derived(clusterName);
+        const role = resources.find(
+          (resource) =>
+            resource.kind === "ClusterRole" &&
+            resource.metadata.name === "openbao-token-check",
+        );
+        const job = resources.find((resource) => resource.kind === "CronJob");
+        const receiver = resources.find(
+          (resource) =>
+            resource.kind === "Role" && resource.metadata.name === "eso-pusher",
+        );
+
+        expect(role?.rules).toEqual([
+          {
+            apiGroups: ["external-secrets.io"],
+            resources: ["clustersecretstores"],
+            resourceNames: ["openbao"],
+            verbs: ["get"],
+          },
+        ]);
+        expect(job?.spec?.schedule).toBe("*/10 * * * *");
+        expect(JSON.stringify(receiver?.rules)).toContain(
+          "gatus-heartbeat-downstream",
+        );
+        expect(JSON.stringify(job)).toContain(
+          `platform_openbao-token-${clusterName}`,
+        );
       });
 
       test("reads only its own canary entry", async () => {

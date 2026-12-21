@@ -5,11 +5,15 @@ import { resolveStatusTargets, StatusGroup } from "@catalyst/platform/status";
 import type { StatusTarget } from "@catalyst/platform/status";
 import type { AppConfig, Catalog, WorkloadApp } from "@catalyst/core/types";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
+import { buildRoute } from "@catalyst/k8s/route";
 import { buildGeneratedSecret } from "@catalyst/k8s/secrets";
 import { buildNamespaceSecretReader } from "@catalyst/k8s/cross-namespace";
 import { image } from "@catalyst/versions/images";
 import { buildAlerting } from "./gatus/alerting";
 import {
+  downstreamHeartbeatSecretName,
+  downstreamHeartbeatTokenEnv,
+  downstreamRouteName,
   gatusName,
   gatusPort,
   heartbeatSecretKey,
@@ -17,6 +21,7 @@ import {
   heartbeatTokenEnv,
 } from "./gatus/common";
 import { buildGatusConfig, type Heartbeat } from "./gatus/config";
+import { downstreamClusterNames } from "./openbao/common";
 
 const configMapName = `${gatusName}-config`;
 const configFile = "config.yaml";
@@ -28,6 +33,7 @@ export const HEARTBEAT_INTERVAL = "3h";
 export type GatusOptions = {
   heartbeats: readonly Heartbeat[];
   heartbeatConsumerNamespaces: readonly string[];
+  downstreamHeartbeats?: (clusters: readonly string[]) => readonly Heartbeat[];
   notify?: boolean;
   monitoredClusters?: readonly string[];
   selfRouteChecks?: boolean;
@@ -122,6 +128,19 @@ const base = (options: GatusOptions): WorkloadApp => ({
               },
             },
           },
+          ...(options.downstreamHeartbeats !== undefined
+            ? [
+                {
+                  name: downstreamHeartbeatTokenEnv,
+                  valueFrom: {
+                    secretKeyRef: {
+                      name: downstreamHeartbeatSecretName,
+                      key: heartbeatSecretKey,
+                    },
+                  },
+                },
+              ]
+            : []),
         ],
         ports: [{ name: "http", containerPort: gatusPort }],
         securityContext: {
@@ -150,10 +169,26 @@ const base = (options: GatusOptions): WorkloadApp => ({
     ...buildGeneratedSecret(heartbeatSecretName, [
       { key: heartbeatSecretKey, length: 40, alphanumeric: true },
     ]),
+    ...(options.downstreamHeartbeats !== undefined
+      ? [
+          ...buildGeneratedSecret(downstreamHeartbeatSecretName, [
+            { key: heartbeatSecretKey, length: 40, alphanumeric: true },
+          ]),
+          buildRoute(downstreamRouteName, gatusPort, {
+            subDomain: "status",
+            serviceName: gatusName,
+          }),
+        ]
+      : []),
     ...(options.heartbeatConsumerNamespaces.length > 0
       ? buildNamespaceSecretReader({
           sourceNamespace: gatusName,
-          secretNames: [heartbeatSecretName],
+          secretNames: [
+            heartbeatSecretName,
+            ...(options.downstreamHeartbeats !== undefined
+              ? [downstreamHeartbeatSecretName]
+              : []),
+          ],
           consumerNamespaces: [...options.heartbeatConsumerNamespaces],
         })
       : []),
@@ -164,7 +199,12 @@ const base = (options: GatusOptions): WorkloadApp => ({
         catalog.onCluster(cluster.name),
         (own) =>
           remoteRouteTargets(catalog, options.monitoredClusters ?? [], own),
-        options.heartbeats,
+        [
+          ...options.heartbeats,
+          ...(options.downstreamHeartbeats?.(
+            downstreamClusterNames(catalog, cluster.name),
+          ) ?? []),
+        ],
         options.notify !== false,
         options.selfRouteChecks === true,
       ),
