@@ -2,9 +2,10 @@
 
 ## Projects
 
-| Project            | Path                              | What it owns                                                                    |
-| ------------------ | --------------------------------- | ------------------------------------------------------------------------------- |
-| `platform-secrets` | `clusters/platform/infra/secrets` | Secrets Manager values Pulumi owns for the platform: credentials, SES and keys. |
+| Project            | Path                              | What it owns                                                                                             |
+| ------------------ | --------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `platform-secrets` | `clusters/platform/infra/secrets` | Secrets Manager values Pulumi owns for the platform: credentials, SES and keys.                          |
+| `openbao-config`   | `clusters/platform/infra/openbao` | The configuration inside the platform's OpenBao: KV, policies, token roles, Kubernetes and AppRole auth. |
 
 The platform's tunnel and DNS tokens are in `lab-cloudflare` (`infra/cloudflare`), its TrueNAS CSI key in `lab-truenas` (`infra/truenas`), and its intermediate CA and ESO role in `lab-pki` and `lab-aws-foundation`. `platform-secrets` reads the first two through stack references (`cloudflareStack`, `truenasStack`).
 

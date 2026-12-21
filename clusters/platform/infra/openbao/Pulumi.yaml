@@ -1,0 +1,6 @@
+name: openbao-config
+description: OpenBao configuration for the platform cluster.
+runtime: bun
+config:
+  vault:skipChildToken:
+    value: "true"
