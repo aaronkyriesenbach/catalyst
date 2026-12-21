@@ -10,7 +10,7 @@
         "@kubernetes-models/flux-cd": "4.0.0",
         "@kubernetes-models/gateway-api": "^2.0.0",
         "@muhlba91/pulumi-proxmoxve": "8.8.1",
-        "@pulumi/aws": "7.57.0",
+        "@pulumi/aws": "7.58.0",
         "@pulumi/cloudflare": "6.25.0",
         "@pulumi/command": "1.3.0",
         "@pulumi/kubernetes": "4.35.2",
@@ -115,7 +115,7 @@
 
     "@protobufjs/utf8": ["@protobufjs/utf8@1.1.2", "", {}, "sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug=="],
 
-    "@pulumi/aws": ["@pulumi/aws@7.57.0", "", { "dependencies": { "@pulumi/pulumi": "^3.269.0", "mime": "^2.0.0" } }, "sha512-dx+I+yLmU0sQuw+w4oe941skOHNeNa7WgU0UXWMuSmeUPMePlfHM/09MNC+VdsbDUGBfQyMYOLyCmqT3H5U8TA=="],
+    "@pulumi/aws": ["@pulumi/aws@7.58.0", "", { "dependencies": { "@pulumi/pulumi": "^3.269.0", "mime": "^2.0.0" } }, "sha512-1zfd3TlEs7c0iMCy51zpeGejYEmHKR6q9qWXwCitonNTU3xbqXs4F0NYpg0AYvMqLTZv5YkV80pgsDUZrOf/vw=="],
 
     "@pulumi/cloudflare": ["@pulumi/cloudflare@6.25.0", "", { "dependencies": { "@pulumi/pulumi": "^3.269.0" } }, "sha512-5hhE7GqskZD0gXAPpFehRDiJlFE6DBhjrb2b2YdpUEPtt2hsOgITtWG5qg4CpX6UNcqkyjyZCumbgQ0REngtZw=="],
 
