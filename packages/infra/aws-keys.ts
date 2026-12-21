@@ -7,3 +7,11 @@ export function awsSecretKey(
 ): string {
   return `${site.awsSecretsPrefix}/${cluster}/${namespace}/${name}`;
 }
+
+export function awsParameterKey(
+  cluster: string,
+  namespace: string,
+  name: string,
+): string {
+  return `/${awsSecretKey(cluster, namespace, name)}`;
+}

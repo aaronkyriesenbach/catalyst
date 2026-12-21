@@ -37,11 +37,16 @@ export const truenasDeployCredentials: SecretId = {
   name: "truenas-deploy-creds",
 };
 
+export const externalDnsUnifiApiKey: SecretId = {
+  namespace: "external-dns",
+  name: "unifi-api-key",
+};
+
 export const suppliedSecrets: readonly SecretId[] = [
   { namespace: "apprise", name: "pushover-credentials" },
   { namespace: "authentik", name: "authentik-secret-key" },
   tailscaleSsoSecret,
-  { namespace: "external-dns", name: "unifi-api-key" },
+  externalDnsUnifiApiKey,
   { namespace: "zot", name: "ghcr-credentials" },
   { namespace: "external-cert-deployer", name: "proxmox-deploy-creds" },
   { namespace: "external-cert-deployer", name: "unifi-deploy-creds" },

@@ -8,17 +8,17 @@ import {
   truenasCsiApiCredentials,
   truenasDeployCredentials,
 } from "./inventory";
-import { ownedSecret } from "./owned";
+import { ownedParameter, ownedSecret } from "./owned";
 
 const config = new pulumi.Config();
 const truenasStack = config.require("truenasStack");
 
-ownedSecret(
-  truenasCsiApiCredentials,
-  pulumi.jsonStringify({
-    "api-key": platformCsiTruenasApiKey(truenasStack),
-  }),
-);
+const truenasCsiCredentials = pulumi.jsonStringify({
+  "api-key": platformCsiTruenasApiKey(truenasStack),
+});
+
+ownedSecret(truenasCsiApiCredentials, truenasCsiCredentials);
+ownedParameter(truenasCsiApiCredentials, truenasCsiCredentials);
 
 ownedSecret(
   truenasDeployCredentials,

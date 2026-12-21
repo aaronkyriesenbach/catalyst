@@ -5,7 +5,7 @@ import {
   cloudflaredTunnelCredentials,
   externalDnsCloudflareToken,
 } from "./inventory";
-import { ownedSecret } from "./owned";
+import { ownedParameter, ownedSecret } from "./owned";
 
 const config = new pulumi.Config();
 const cloudflare = cloudflareOutputs(
@@ -13,10 +13,12 @@ const cloudflare = cloudflareOutputs(
   "platform",
 );
 
-ownedSecret(
-  certManagerCloudflareToken,
-  pulumi.jsonStringify({ "api-token": cloudflare.certManagerApiToken }),
-);
+const certManagerToken = pulumi.jsonStringify({
+  "api-token": cloudflare.certManagerApiToken,
+});
+
+ownedSecret(certManagerCloudflareToken, certManagerToken);
+ownedParameter(certManagerCloudflareToken, certManagerToken);
 
 ownedSecret(
   externalDnsCloudflareToken,

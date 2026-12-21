@@ -1,6 +1,7 @@
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
 import { awsSecretKey } from "@catalyst/infra/aws-keys";
+import { ownedParameterWriter } from "@catalyst/infra/owned-secret";
 import { omniSsoSecret } from "@catalyst/platform/omni-sso";
 import { clusterName } from "../common";
 import { config } from "./context";
@@ -30,6 +31,17 @@ const secrets: Readonly<Record<string, StoredSecret>> = {
     value: authentikClientSecret.result,
   },
 };
+
+const writeOmniParameter = ownedParameterWriter(clusterName);
+const writePlatformParameter = ownedParameterWriter("platform");
+
+writeOmniParameter(
+  { namespace: "omni", name: "etcd-encryption-key" },
+  config.requireSecret("etcdEncryptionKey"),
+  { tier: "Advanced" },
+);
+
+writePlatformParameter(omniSsoSecret, authentikClientSecret.result);
 
 for (const [name, { key, value }] of Object.entries(secrets)) {
   const secret = new aws.secretsmanager.Secret(name, { name: key });
