@@ -11,8 +11,10 @@ export const PUSH_TOKEN_KEY = "token";
 
 const STORE_REFRESH_SECONDS = 60;
 
-export function remoteStoreName(clusterName: string): string {
-  return `push-${clusterName}`;
+export function remoteStoreName(clusterName: string, purpose?: string): string {
+  return purpose === undefined
+    ? `push-${clusterName}`
+    : `push-${clusterName}-${purpose}`;
 }
 
 export function remoteTokenSecretName(clusterName: string): string {
@@ -21,6 +23,7 @@ export function remoteTokenSecretName(clusterName: string): string {
 
 export type RemoteNamespaceStore = {
   cluster: string;
+  purpose?: string;
   remoteNamespace: string;
   server: string;
   caBundle: string;
@@ -32,7 +35,7 @@ export function buildRemoteNamespaceStore(
   store: RemoteNamespaceStore,
 ): ClusterSecretStore {
   return new ClusterSecretStore({
-    metadata: { name: remoteStoreName(store.cluster) },
+    metadata: { name: remoteStoreName(store.cluster, store.purpose) },
     spec: {
       refreshInterval: STORE_REFRESH_SECONDS,
       conditions: [{ namespaces: [...store.pusherNamespaces].sort() }],
@@ -62,6 +65,7 @@ export type SecretPush = {
   name: string;
   namespace: string;
   cluster: string;
+  purpose?: string;
   sourceSecret: string;
   remoteSecret: string;
   keys: readonly string[];
@@ -76,7 +80,10 @@ export function buildSecretPush(push: SecretPush): PushSecret {
       updatePolicy: "Replace",
       deletionPolicy: "None",
       secretStoreRefs: [
-        { name: remoteStoreName(push.cluster), kind: "ClusterSecretStore" },
+        {
+          name: remoteStoreName(push.cluster, push.purpose),
+          kind: "ClusterSecretStore",
+        },
       ],
       selector: { secret: { name: push.sourceSecret } },
       data: push.keys.map((key) => ({

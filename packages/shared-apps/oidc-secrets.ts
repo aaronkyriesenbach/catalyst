@@ -1,25 +1,9 @@
-import {
-  authentikNamespace,
-  oidcSecretName,
-  oidcSecretsNamespace,
-} from "@catalyst/platform/auth";
-import { pushIdentity } from "@catalyst/core/federation";
-import type { Catalog, StaticApp } from "@catalyst/core/types";
+import { oidcSecretName, oidcSecretsNamespace } from "@catalyst/platform/auth";
+import type { StaticApp } from "@catalyst/core/types";
 import { buildNamespaceSecretReader } from "@catalyst/k8s/cross-namespace";
 import { buildPushReceiver } from "@catalyst/k8s/cross-cluster";
 import { collectOidcApps } from "./authentik/collect";
-
-function identityProviderCluster(catalog: Catalog): string {
-  const provider = catalog.entries.find(
-    (entry) => entry.config.name === "authentik",
-  );
-
-  if (provider === undefined) {
-    throw new Error("No cluster runs authentik to push OIDC secrets");
-  }
-
-  return provider.cluster;
-}
+import { platformPusherIdentity } from "./authentik/common";
 
 export function oidcSecrets(): StaticApp {
   return {
@@ -37,11 +21,10 @@ export function oidcSecrets(): StaticApp {
         ...new Set(oauth2Apps.map((app) => app.namespace)),
       ].sort();
 
-      const federatedUsername = pushIdentity({
-        source: identityProviderCluster(catalog),
-        target: target.name,
-        namespace: authentikNamespace,
-      }).username;
+      const federatedUsername = platformPusherIdentity(
+        catalog,
+        target.name,
+      ).username;
 
       return {
         resources: [

@@ -2,7 +2,7 @@ import { Certificate } from "@kubernetes-models/cert-manager/cert-manager.io/v1"
 import { BackendTLSPolicy } from "@kubernetes-models/gateway-api/gateway.networking.k8s.io/v1";
 import { CronJob } from "kubernetes-models/batch/v1";
 import { ServiceAccount } from "kubernetes-models/v1";
-import type { Catalog, ResourceLike, StaticApp } from "@catalyst/core/types";
+import type { ResourceLike, StaticApp } from "@catalyst/core/types";
 import { readFile, readYaml } from "@catalyst/core/files";
 import { mergeValues } from "@catalyst/core/yaml";
 import { bootstrapSecretIds } from "@catalyst/k8s/bootstrap-secrets";
@@ -30,6 +30,8 @@ import {
   heartbeatSecretName,
 } from "./gatus/common";
 import {
+  downstreamClusterNames,
+  openbaoSubDomain,
   openbaoSnapshotHeartbeatName,
   openbaoSnapshotLabels,
   openbaoSnapshotName,
@@ -37,7 +39,7 @@ import {
 import { buildOpenbaoTokenRefresher } from "./openbao/refresher";
 
 const name = "openbao";
-const subDomain = "bao";
+const subDomain = openbaoSubDomain;
 const port = 8200;
 const portName = "https";
 const unsealSecretName = `${name}-unseal`;
@@ -283,14 +285,6 @@ function statusTargets(): StatusTarget[] {
       conditions: [...activeAndUnsealed, "[CERTIFICATE_EXPIRATION] > 168h"],
     },
   ];
-}
-
-function downstreamClusterNames(catalog: Catalog, self: string): string[] {
-  return Object.values(catalog.clusters)
-    .filter(
-      (remote) => remote.name !== self && remote.oidcSecrets?.kind === "pushed",
-    )
-    .map((remote) => remote.name);
 }
 
 export function openbao(options: OpenbaoOptions = {}): StaticApp {
