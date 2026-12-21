@@ -23,7 +23,6 @@ server:
       secretName: openbao-unseal
       secretKey: key
   extraEnvironmentVars:
-    BAO_ADDR: https://127.0.0.1:8200
     BAO_CACERT: /openbao/tls/ca.crt
   volumes:
     - name: tls
