@@ -1,7 +1,6 @@
 set -eu
 
-plat=kind-bao-platform
-down=kind-bao-down
+. "$(dirname "$0")/env.sh"
 limit=${LIMIT:-420}
 
 kubectl --context "$plat" -n openbao patch cronjob refresher \
