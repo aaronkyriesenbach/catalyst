@@ -16,6 +16,7 @@
     "verify-zot-access": "bun run tools/verify-zot-access.ts",
     "unifi-api-keys": "bun run tools/unifi-api-keys.ts",
     "verify-network": "bun run tools/verify-network.ts",
+    "openbao-init": "bun run tools/openbao-init.ts",
     "validate": "bun run tools/validate.ts",
     "omni-template": "bun run tools/omni-template.ts",
     "test-omni": "bun test packages/omni"
