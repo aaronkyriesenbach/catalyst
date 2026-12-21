@@ -18,3 +18,9 @@ new vault.kv.SecretV2("canary", {
   name: "canary",
   dataJson: JSON.stringify({ value: "ok" }),
 });
+
+new vault.kv.SecretV2("canary-hello", {
+  mount: kvMount.path,
+  name: "platform/canary/hello",
+  dataJson: JSON.stringify({ value: "hello" }),
+});

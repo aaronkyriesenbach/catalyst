@@ -28,6 +28,7 @@ export default {
       "external-cert-deployer",
       "appliance-proxies",
       "openbao",
+      "external-secrets",
     ],
   }),
   network,

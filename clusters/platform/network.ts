@@ -45,6 +45,8 @@ export const openbaoServerLabels = {
   component: "server",
 };
 
+export const openbaoServerPods = pods("openbao", openbaoServerLabels);
+
 export const openbaoNamespacePods = pods("openbao");
 
 export const esoControllerPods = pods("external-secrets", {
