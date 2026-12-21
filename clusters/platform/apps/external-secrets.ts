@@ -7,6 +7,7 @@ import {
   type NetworkSetting,
 } from "@catalyst/k8s/network-policy";
 import {
+  awsParameterStoreEgress,
   awsSecretsEgress,
   externalApiEgress,
   gatusPods,
@@ -24,6 +25,7 @@ const network: NetworkSetting = {
       egress: [
         apiServerEgress(),
         awsSecretsEgress,
+        awsParameterStoreEgress,
         internalApiEgress,
         externalApiEgress,
       ],
@@ -47,6 +49,7 @@ const network: NetworkSetting = {
 export default {
   ...externalSecrets({
     auth: { kind: "irsa", roleArn: platformEsoRoleArn },
+    parameterStore: true,
   }),
   network,
 };
