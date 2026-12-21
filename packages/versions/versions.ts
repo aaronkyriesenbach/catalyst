@@ -72,6 +72,11 @@ export const images = {
     tag: "0.7.0",
     mirrored: true,
   },
+  yatteeServer: {
+    name: "docker.io/yattee/yattee-server",
+    tag: "1.0.12",
+    mirrored: true,
+  },
   jellyfin: {
     name: "docker.io/jellyfin/jellyfin",
     tag: "12.4",
