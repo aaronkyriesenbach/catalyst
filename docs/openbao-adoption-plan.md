@@ -106,6 +106,19 @@ G1 is done (the operator approved P0.1 on 2026-12-21 and the agent principal is 
 
 The stop conditions in the standing orders still apply. When one triggers, the agent stops and reports instead of pushing on.
 
+#### Secret inventory check (`bun run check-secret-inventory`)
+
+Run it at the start and end of every Phase 4 task. It renders the platform, internal and external artifacts (no cluster, AWS or OpenBao needed), collects every `ExternalSecret` key, including those embedded in a HelmRelease's `extraObjects`, together with its store (`aws-secrets-manager`, `aws-parameter-store`, `openbao`), and compares them with the Pulumi inventories (`clusters/*/infra/secrets/inventory.ts`, `lab-pki`, `omni-platform`). One row per secret: owner project, store per cluster, target (`secret/<cluster>/<namespace>/<name>`, `secret/shared/...`, Parameter Store, PKI, merged or dropped) and status (`consumed-from-AWS`, `consumed-from-PS`, `consumed-from-KV`, `unconsumed`). It exits 1 when:
+
+- an `ExternalSecret` key is in no inventory (or names a store the secret is not in, such as a Parameter Store key for a secret without a parameter);
+- an inventory secret has no consumer and is not in `allowUnconsumed`, or an `allowUnconsumed` entry is consumed or names no secret;
+- two secrets target one KV path;
+- one secret is consumed from two stores in one cluster (a merged secret counts with its target).
+
+Flags: `--cluster <name>` limits the table and the failures to one cluster, `--json` prints machine-readable output. `--live` logs into OpenBao with the AppRole files in `~/.config/catalyst-agent` (as `pulumi.sh` does, over `https://bao.int.lab53.net`, `OPENBAO_ADDR` overrides, https only) and adds a `LIVE` column with `PRESENT`, `MISSING`, `FORBIDDEN` or `ERROR` for each KV path from `secret/metadata/<path>`; names only, never values. A secret consumed from KV whose path is `MISSING` fails the run; a path the token may not read shows `FORBIDDEN` with a stated limitation. `pulumi-writer` grants `read` on `secret/metadata/*` (TESTED: `secret/platform/canary/hello` is `PRESENT`, an absent path `MISSING`).
+
+Exceptions are explicit lists in `tools/secret-inventory-sources.ts`, each with its reason: `allowUnconsumed` (Omni's etcd key, which Omni reads from Pulumi; `omni/omni/dex-admin-password`, dropped in Phase 7; the OpenBao recovery key, which only the agent principal reads, D6) and `allowedExtraKeys` (the `platform/canary/hello` KV canary). A new secret in an `inventory.ts` appears automatically; a secret written elsewhere (`lab-pki`, `omni-platform`) is added in `buildInventory`. The destination rules (shared rustnzb key, the merged bookorbit key, PKI, dropped) live in the same file. The check is also a test (`bun test tools/secret-inventory-sources.test.ts`).
+
 ## 5. Phases
 
 Each task has an ID, an owner (**me** or a subagent role), dependencies, and acceptance criteria. Parallel lanes are marked.
