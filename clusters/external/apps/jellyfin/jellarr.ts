@@ -1,6 +1,6 @@
 import { CronJob } from "kubernetes-models/batch/v1";
 import type { ResourceLike } from "@catalyst/core/types";
-import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
+import { buildSecretExternalSecret } from "@catalyst/k8s/secrets";
 import { buildNamespaceExternalSecret } from "@catalyst/k8s/cross-namespace";
 import { ROTATING_CONSUMER_REFRESH_INTERVAL } from "@catalyst/k8s/secrets";
 import {
@@ -16,9 +16,9 @@ const name = "jellarr";
 const configSecretName = `${name}-config`;
 const secretName = `${name}-credentials`;
 
-const apiKeySecret = buildAwsExternalSecret(secretName, [
+const apiKeySecret = buildSecretExternalSecret(secretName, [
   {
-    remoteKey: awsRemoteKey(jellyfinName, secretName),
+    secret: { namespace: jellyfinName, name: secretName },
     property: "api-key",
     secretKey: "api-key",
   },

@@ -16,7 +16,7 @@ import {
   StatusGroup,
 } from "@catalyst/platform/status";
 import { gateway, tcp } from "@catalyst/k8s/network-policy";
-import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
+import { buildSecretExternalSecret } from "@catalyst/k8s/secrets";
 import {
   cloudflaredPods,
   internetHttps,
@@ -32,10 +32,10 @@ const dbKeys = [
   "DB_USERNAME",
 ] as const;
 
-const dbSecret = buildAwsExternalSecret(
+const dbSecret = buildSecretExternalSecret(
   "immich-db",
   dbKeys.map((key) => ({
-    remoteKey: awsRemoteKey("immich", "immich-db"),
+    secret: { namespace: "immich", name: "immich-db" },
     property: key,
     secretKey: key,
   })),

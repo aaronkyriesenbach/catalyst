@@ -368,6 +368,26 @@ describe("analyze", () => {
   });
 });
 
+describe("a merged secret whose cluster reads the shared KV path", () => {
+  test("is consumed and raises no problem", () => {
+    const shared = entry("internal/rustnzb/api-key", {
+      destination: { kind: "kv", path: "secret/shared/rustnzb/api-key" },
+    });
+    const merged = entry("external/bookorbit/rustnzb-api-key", {
+      destination: { kind: "merged", into: shared.id },
+    });
+    const analysis = run(
+      [shared, merged],
+      [
+        consumer("external", "openbao", "shared/rustnzb/api-key"),
+        consumer("internal", "openbao", "shared/rustnzb/api-key"),
+      ],
+    );
+
+    expect(analysis.problems).toEqual([]);
+  });
+});
+
 describe("filterAnalysis and formatTable", () => {
   const entries = [entry("internal/demo/one"), entry("external/demo/two")];
   const analysis = run(entries, [

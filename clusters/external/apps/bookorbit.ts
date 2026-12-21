@@ -8,9 +8,8 @@ import {
 import { appUrl } from "@catalyst/platform/hostnames";
 import type { WorkloadApp } from "@catalyst/core/types";
 import {
-  awsRemoteKey,
-  buildAwsExternalSecret,
   buildGeneratedSecret,
+  buildSecretExternalSecret,
 } from "@catalyst/k8s/secrets";
 import { httpCheck, readiness, startup } from "@catalyst/k8s/probes";
 import { image } from "@catalyst/versions/images";
@@ -94,9 +93,9 @@ const base: WorkloadApp = {
       { key: "jwt-secret", length: 64, alphanumeric: true },
       { key: "setup-bootstrap-token", length: 32, alphanumeric: true },
     ]),
-    buildAwsExternalSecret(bookRequestKeySecretName, [
+    buildSecretExternalSecret(bookRequestKeySecretName, [
       {
-        remoteKey: awsRemoteKey(name, "book-request-key"),
+        secret: { namespace: name, name: "book-request-key" },
         property: "key",
         secretKey: "key",
       },

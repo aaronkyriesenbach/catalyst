@@ -2,7 +2,7 @@ import { stringify } from "yaml";
 import { cloudflareTunnelId } from "@catalyst/core/cluster";
 import { httpCheck, readiness } from "@catalyst/k8s/probes";
 import type { StaticApp } from "@catalyst/core/types";
-import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
+import { buildSecretExternalSecret } from "@catalyst/k8s/secrets";
 import { buildDeployment, buildFileConfigMap } from "@catalyst/k8s/workload";
 import { image } from "@catalyst/versions/images";
 
@@ -31,9 +31,9 @@ export function cloudflared(options: {
     "config.yml": stringify(tunnelConfig),
   });
 
-  const credentialsSecret = buildAwsExternalSecret(credentialsSecretName, [
+  const credentialsSecret = buildSecretExternalSecret(credentialsSecretName, [
     {
-      remoteKey: awsRemoteKey(name, "tunnel-credentials"),
+      secret: { namespace: name, name: "tunnel-credentials" },
       secretKey: "credentials.json",
     },
   ]);

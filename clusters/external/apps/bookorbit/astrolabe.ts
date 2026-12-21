@@ -2,7 +2,7 @@ import type { IContainer, IVolume } from "kubernetes-models/v1";
 import type { ResourceLike } from "@catalyst/core/types";
 import { readFile } from "@catalyst/core/files";
 import { oidcCredentialsSecretName } from "@catalyst/platform/auth";
-import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
+import { buildSecretExternalSecret } from "@catalyst/k8s/secrets";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { image } from "@catalyst/versions/images";
 import { restrictedContainer } from "@catalyst/k8s/security";
@@ -57,24 +57,24 @@ export const astrolabeResources: ResourceLike[] = [
   buildFileConfigMap(name, {
     "config.yml": await readFile("./astrolabe.yml", import.meta.url),
   }),
-  buildAwsExternalSecret(adminSecretName, [
+  buildSecretExternalSecret(adminSecretName, [
     {
-      remoteKey: awsRemoteKey(appName, "astrolabe-admin"),
+      secret: { namespace: appName, name: "astrolabe-admin" },
       property: "password",
       secretKey: "password",
     },
   ]),
-  buildAwsExternalSecret(rustnzbSecretName, [
+  buildSecretExternalSecret(rustnzbSecretName, [
     {
-      remoteKey: awsRemoteKey(appName, "rustnzb-api-key"),
+      secret: { namespace: appName, name: "rustnzb-api-key" },
       property: "api-key",
       secretKey: "api-key",
     },
   ]),
   ...indexers.map(({ secret }) =>
-    buildAwsExternalSecret(secret, [
+    buildSecretExternalSecret(secret, [
       {
-        remoteKey: awsRemoteKey(appName, secret),
+        secret: { namespace: appName, name: secret },
         property: "api-key",
         secretKey: "api-key",
       },
