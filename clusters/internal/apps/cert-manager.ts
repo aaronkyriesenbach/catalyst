@@ -37,4 +37,7 @@ const network: NetworkSetting = {
   ],
 };
 
-export default { ...certManager(), network };
+export default {
+  ...certManager({ internalCaIssuer: "openbao" }),
+  network,
+};

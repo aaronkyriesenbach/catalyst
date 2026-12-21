@@ -3,11 +3,18 @@ import type { StaticApp } from "@catalyst/core/types";
 import { bootstrapSecretIds } from "@catalyst/k8s/bootstrap-secrets";
 import { buildAwsExternalSecret, secretSource } from "@catalyst/k8s/secrets";
 import { mirrorParameters } from "@catalyst/versions/images";
-import { internalCaResources } from "./cert-manager/internal-ca";
+import {
+  internalCaResources,
+  type InternalCaIssuer,
+} from "./cert-manager/internal-ca";
 import { certManagerNamespace } from "./cert-manager/common";
 import { issuers } from "./cert-manager/issuers";
 
-export function certManager(): StaticApp {
+export type CertManagerOptions = {
+  internalCaIssuer?: InternalCaIssuer;
+};
+
+export function certManager(options: CertManagerOptions = {}): StaticApp {
   const cloudflareToken = bootstrapSecretIds.certManagerCloudflareToken;
   const cloudflareTokenSource = secretSource(
     cloudflareToken.namespace,
@@ -39,7 +46,11 @@ export function certManager(): StaticApp {
         ),
       ],
     },
-    resources: [...issuers, ...internalCaResources(), cloudflareTokenSecret],
+    resources: [
+      ...issuers,
+      ...internalCaResources(options.internalCaIssuer ?? "secret"),
+      cloudflareTokenSecret,
+    ],
     helmReleases: [
       {
         chart: "certManager",

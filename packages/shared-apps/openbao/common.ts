@@ -50,6 +50,18 @@ export function openbaoTokenCheckHeartbeatDescription(cluster: string): string {
 
 export const openbaoSubDomain = "bao";
 
+export function pkiMountPath(cluster: string): string {
+  return `pki-${cluster}`;
+}
+
+export function pkiRoleName(cluster: string): string {
+  return `${cluster}-certs`;
+}
+
+export function pkiSignPath(cluster: string): string {
+  return `${pkiMountPath(cluster)}/sign/${pkiRoleName(cluster)}`;
+}
+
 export const openbaoClientNamespace = "openbao-token";
 
 export const openbaoClientSecretName = "openbao-token";
