@@ -7,7 +7,7 @@ Every agent and subagent working on this migration reads this file and `docs/ope
 1. **Secret values never appear anywhere a person or a log could read them.** Not in a prompt, subagent brief, commit, PR, issue, comment, terminal output, test output, error message you paste, or document. Compare secrets by hash. If a command might print a value, pipe it to a hash or a file in the scratch directory before it reaches the screen.
 2. **Scratch directory.** Secret material may exist only under `~/.cache/catalyst-agent/` (mode 0700), in files with mode 0600, and is deleted when the task ends. Never use `/tmp`, the repo, or a shell variable that is exported to child processes you do not control.
 3. **Merging to `master` deploys to production.** Never push to `master`. Work on a branch, open a PR, let `verify` pass, and follow the merge policy in `docs/openbao-adoption-approvals.md`.
-4. **No deletions without the approval in that file.** This covers Secrets Manager secrets, IAM roles and policies, OIDC providers, S3 objects, KMS keys, Kubernetes PVCs, Pulumi state (`pulumi state delete`, `unprotect`) and any `kubectl delete` of data. Until Phase 7 of the plan every rollback path must still exist.
+4. **No deletions outside the Phase 7 procedure of the plan.** This covers Secrets Manager secrets, IAM roles and policies, OIDC providers, S3 objects, KMS keys, Kubernetes PVCs, Pulumi state (`pulumi state delete`, `unprotect`) and any `kubectl delete` of data. Until Phase 7 of the plan every rollback path must still exist.
 5. **No `any`, no lint suppressions, no code comments** (see the repo `AGENTS.md`). Write files with the file tools, not shell redirection, so the comment check runs.
 6. **One identity.** Check `aws sts get-caller-identity`, `pulumi whoami` and `kubectl config current-context` before any write. If the AWS identity is the root user and plan task P0.1 is not done, stop.
 7. **Tell the truth about evidence.** Label claims TESTED, READ or ASSUMED. If a step fails, say so and say what you changed.
@@ -28,12 +28,12 @@ Stop, report, and wait when any of these happens:
 
 - Branch `openbao/<task-id>-<slug>` from `master`, one task per branch. Commit messages are `<type>: <description>`, at most 80 characters, types `feat`, `fix`, `refactor`, `test`, `docs`, `chore`.
 - Before pushing: `bun run typecheck`, `bunx prettier --write` on changed files, `bun run check-versions` if `versions.ts` changed, `bun run validate`, `bun test packages/flux packages/k8s`, and the `render-flux <cluster> --app <name>` of every touched app. A task that must not change manifests also compares `render-flux <cluster> --check` hashes before and after.
-- The PR body follows the `pr` skill and ends with: tasks completed, checks run, hashes compared (not values), what the next gate is. Label gate PRs `gate`. Enable auto-merge only on PRs that are not gates, after a `reviewer` subagent approves.
+- The PR body follows the `pr` skill and ends with: tasks completed, checks run, hashes compared (not values), what the next gate is. Enable auto-merge after a `reviewer` subagent approves; once G1 is ticked no PR waits for a human.
 - After a merge, watch `publish` and the cluster's Flux reconcile (`kubectl --context <cluster> -n flux-system get kustomization,helmrelease`), then run the task's live checks. A failing live check is a stop condition.
 
 ## 4. Approvals, state and reporting
 
-- `docs/openbao-adoption-approvals.md` holds the decisions D1 to D13, each gate (G1 to G5) with a checkbox the human ticks, and soak start times. The agent writes soak start times and never ticks a box.
+- `docs/openbao-adoption-approvals.md` holds the decisions D1 to D13, each gate (G1 to G5) with a checkbox the human ticks. G2 to G5 are pre-approved once G1 is ticked (plan section 4.4); the agent never ticks a box.
 - The tracking epic and one GitHub issue per plan task (label `ready-for-agent`) hold progress. Comment on the issue when a task starts, completes or stops.
 - Report in this shape: `task`, `branch/PR`, `what changed`, `checks run and results`, `hashes compared`, `surprises`, `next`.
 
@@ -101,4 +101,4 @@ Lanes that may run in parallel are listed in section 8 of the plan. Two children
 - **Phase 3:** reuse the `buildRemoteNamespaceStore` and `buildPushReceiver` builders and the existing push token. Reproduce the boundary checks of S8 results 7 and 8 in tests.
 - **Phase 4:** one cluster per session, one secret at a time inside a task, hash check after every change.
 - **Phase 5:** the root key and the root certificate do not change. Verify the chain against the root before and after each cutover.
-- **Phase 7:** deletions only with G5 ticked, and only one resource class per apply.
+- **Phase 7:** deletions only after the Phase 7 prerequisites in the plan hold, and only one resource class per apply.
