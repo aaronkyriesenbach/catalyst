@@ -2,7 +2,7 @@
 
 Pulumi project (stack `prod` on Pulumi Cloud, the default secrets provider like `platform-secrets`) that owns the configuration inside the platform's OpenBao at `https://bao.int.lab53.net`. It holds no secret: its config has no secret value and nothing it creates is a credential. The provider is `@pulumi/vault`; every credential reaches it through `VAULT_TOKEN`, never through stack config or state.
 
-The OpenBao app itself (chart, seal, TLS, audit device) is Flux's, in `clusters/platform/apps/openbao.ts`. The audit device is not here: OpenBao 2.7.4 refuses to enable one through the API, so it is declared in the chart's server configuration. PKI mounts and roles are not here either (plan Phase 5). The rig this project was proven in is `tools/experiments/spikes/s8-openbao/` (`pulumi/` there); results in `docs/platform-spikes/s8-openbao.md` section 9.
+The OpenBao app itself (chart, seal, TLS, audit device) is Flux's, in `clusters/platform/apps/openbao.ts`. The audit device is not here: OpenBao 2.7.4 refuses to enable one through the API, so it is declared in the chart's server configuration. The PKI mounts, intermediates and roles are not here either: they are in `infra/pki` (`lab-pki`, plan Phase 5). The rig this project was proven in is `tools/experiments/spikes/s8-openbao/` (`pulumi/` there); results in `docs/platform-spikes/s8-openbao.md` section 9.
 
 ## What it owns
 
@@ -18,15 +18,15 @@ The OpenBao app itself (chart, seal, TLS, audit device) is Flux's, in `clusters/
 
 The mount, both auth backends, both token roles and the Kubernetes and AppRole roles have `protect: true`, so `pulumi destroy` or removing one from code is refused until it is unprotected, which the standing orders allow only in the Phase 7 procedure.
 
-| Policy                                       | Grants                                                                                                                                                                           | Used by                                                |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `downstream-internal`, `downstream-external` | Read `secret/<cluster>/*`, `secret/oidc/<cluster>/*`, `secret/shared/rustnzb/api-key`, the canary, `lookup-self` and `sys/mounts/secret` (both ESO providers validate with them) | Token roles `downstream-<cluster>` (the pushed tokens) |
-| `refresher`                                  | `update` on `auth/token/create/downstream-*` and `auth/token/revoke-self` (the refresher revokes its own token; no default policy grants it)                                     | Kubernetes role `refresher`                            |
-| `platform-read`                              | Read `secret/platform/*`, `lookup-self`, `sys/mounts/secret`                                                                                                                     | Kubernetes role `eso-platform`                         |
-| `oidc-pusher`                                | Create, read and update `secret/oidc/*`                                                                                                                                          | Kubernetes role `eso-platform`                         |
-| `canary`                                     | Read `secret/canary`                                                                                                                                                             | Kubernetes role `eso-platform`                         |
-| `snapshot`                                   | Read `sys/storage/raft/snapshot`, `update` on `auth/token/revoke-self`                                                                                                           | Kubernetes role `snapshotter`                          |
-| `pulumi-writer`                              | CRUD on `secret/data/*` and `secret/metadata/*`, `lookup-self`                                                                                                                   | AppRole `pulumi`                                       |
+| Policy                                       | Grants                                                                                                                                                                                                                                                                       | Used by                                                |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `downstream-internal`, `downstream-external` | Read `secret/<cluster>/*`, `secret/oidc/<cluster>/*`, `update` on `pki-<cluster>/sign/<cluster>-certs` and `pki-<cluster>/issue/<cluster>-certs`, `secret/shared/rustnzb/api-key`, the canary, `lookup-self` and `sys/mounts/secret` (both ESO providers validate with them) | Token roles `downstream-<cluster>` (the pushed tokens) |
+| `refresher`                                  | `update` on `auth/token/create/downstream-*` and `auth/token/revoke-self` (the refresher revokes its own token; no default policy grants it)                                                                                                                                 | Kubernetes role `refresher`                            |
+| `platform-read`                              | Read `secret/platform/*`, `lookup-self`, `sys/mounts/secret`                                                                                                                                                                                                                 | Kubernetes role `eso-platform`                         |
+| `oidc-pusher`                                | Create, read and update `secret/oidc/*`                                                                                                                                                                                                                                      | Kubernetes role `eso-platform`                         |
+| `canary`                                     | Read `secret/canary`                                                                                                                                                                                                                                                         | Kubernetes role `eso-platform`                         |
+| `snapshot`                                   | Read `sys/storage/raft/snapshot`, `update` on `auth/token/revoke-self`                                                                                                                                                                                                       | Kubernetes role `snapshotter`                          |
+| `pulumi-writer`                              | CRUD on `secret/data/*` and `secret/metadata/*`, `lookup-self`                                                                                                                                                                                                               | AppRole `pulumi`                                       |
 
 | Kubernetes auth role | Bound ServiceAccount                | Policies                                 | Token TTL |
 | -------------------- | ----------------------------------- | ---------------------------------------- | --------- |
@@ -36,7 +36,7 @@ The mount, both auth backends, both token roles and the Kubernetes and AppRole r
 
 All three roles set `token_no_default_policy`, so each policy lists what its caller needs: `eso-platform` has `lookup-self` through `platform-read`; the refresher and snapshotter need only their own work plus `revoke-self`.
 
-The downstream policies carry no PKI path yet; Phase 5 adds `pki-<cluster>/sign/<cluster>`. A policy edit is a file edit: the project reads `policies/*.hcl` and `pulumi preview` shows one update per changed file.
+The downstream policies also grant `update` on `pki-<cluster>/sign/<cluster>-certs` and `pki-<cluster>/issue/<cluster>-certs` (the mounts and roles are created by `lab-pki`, `infra/pki/README.md`), and nothing else on the mount. A policy edit is a file edit: the project reads `policies/*.hcl` and `pulumi preview` shows one update per changed file.
 
 ## Config
 
@@ -73,7 +73,7 @@ Then run `bun run openbao-init --revoke-root`: it proves the new secret ID by lo
 
 ## Running it
 
-`pulumi.sh` sets `VAULT_ADDR` (`OPENBAO_ADDR`, default `https://bao.int.lab53.net`, https only) and `VAULT_TOKEN`, then runs `pulumi` in this directory:
+`pulumi.sh` delegates to `tools/openbao-pulumi.sh` (shared with `infra/pki`), which sets `VAULT_ADDR` (`OPENBAO_ADDR`, default `https://bao.int.lab53.net`, https only) and `VAULT_TOKEN`, then runs `pulumi` in this directory:
 
 - With `OPENBAO_ROOT_TOKEN` set, it uses that token (the first apply, or an administrative token from `--generate-root`).
 - Otherwise it logs in with the AppRole, reading `~/.config/catalyst-agent/openbao-approle-role-id` and `~/.config/catalyst-agent/openbao-approle-secret-id` (`CATALYST_AGENT_CONFIG` overrides the directory). The two values go to `jq` and `curl` through files and a pipe, never through arguments. A missing file, a refused login or an empty token aborts the script before Pulumi starts.

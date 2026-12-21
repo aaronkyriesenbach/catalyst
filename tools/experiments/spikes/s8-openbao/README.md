@@ -56,3 +56,7 @@ Rig-only parts, not for production:
 `pulumi/` declares: the KV v2 mount; every `policies/*.hcl` file as a policy; the token roles `downstream-internal` and `downstream-external` (orphan, not renewable, no default policy, `token_explicit_max_ttl`, `allowed_policies`); the Kubernetes auth backend with its config and the roles `refresher` and `eso-platform`; the AppRole backend with the role `pulumi` (`secret_id_bound_cidrs` and `token_bound_cidrs` from config, 1 hour token); the mounts `pki-internal` and `pki-external`, each with an intermediate CSR generated inside OpenBao, signed by a root from the tls provider, installed with `SecretBackendIntermediateSetSigned`, the URLs, cluster path, CRL and OCSP settings and a fully specified role. The state is a local `file://` backend under `$WORK` and the passphrase is empty. Provider `@pulumi/vault` 7.14.1 (added to the root `package.json`).
 
 The audit device is not a Pulumi resource: OpenBao 2.7.4 refuses to enable audit devices through the API (`cannot enable audit device via API; use declarative, config-based audit device management`), so it is declared in the `audit` block of the chart values.
+
+## PKI rig
+
+`pki-rig/` is a smaller rig for task P5.1: one kind cluster with the chart, TLS and a Pulumi stack that applies `infra/pki/openbao.ts`, then `check.sh` asserts the chain, issuance, CRL, OCSP and the downstream policy boundary. See `infra/pki/README.md`.

@@ -25,3 +25,11 @@ path "secret/data/shared/rustnzb/api-key" {
 path "secret/data/oidc/internal/*" {
   capabilities = ["read"]
 }
+
+path "pki-internal/sign/internal-certs" {
+  capabilities = ["update"]
+}
+
+path "pki-internal/issue/internal-certs" {
+  capabilities = ["update"]
+}
