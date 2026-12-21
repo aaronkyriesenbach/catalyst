@@ -2,6 +2,8 @@ import { gatus, HEARTBEAT_INTERVAL } from "@catalyst/shared-apps/gatus";
 import {
   openbaoSnapshotHeartbeatInterval,
   openbaoSnapshotHeartbeatName,
+  openbaoTokenRefresherHeartbeatInterval,
+  openbaoTokenRefresherHeartbeatName,
 } from "@catalyst/shared-apps/openbao/common";
 import { StatusGroup } from "@catalyst/platform/status";
 import {
@@ -18,6 +20,7 @@ import {
   openbaoPort,
   openbaoServerLabels,
   openbaoSnapshotPods,
+  openbaoTokenRefresherPods,
   resticEgress,
   volsyncMoverAllow,
 } from "../network";
@@ -46,6 +49,7 @@ const network: NetworkSetting = {
         { peer: cloudflaredPods, ports: tcp(8080) },
         { peer: certDeployerPods, ports: tcp(8080) },
         { peer: openbaoSnapshotPods, ports: tcp(8080) },
+        { peer: openbaoTokenRefresherPods, ports: tcp(8080) },
       ],
       egress: [
         checkedService("apprise", { app: "apprise" }, 8000),
@@ -105,6 +109,11 @@ export default {
       {
         name: openbaoSnapshotHeartbeatName,
         interval: openbaoSnapshotHeartbeatInterval,
+        group: StatusGroup.Platform,
+      },
+      {
+        name: openbaoTokenRefresherHeartbeatName,
+        interval: openbaoTokenRefresherHeartbeatInterval,
         group: StatusGroup.Platform,
       },
     ],

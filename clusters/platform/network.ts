@@ -6,7 +6,10 @@ import {
   tcp,
   type NetworkRule,
 } from "@catalyst/k8s/network-policy";
-import { openbaoSnapshotLabels } from "@catalyst/shared-apps/openbao/common";
+import {
+  openbaoSnapshotLabels,
+  openbaoTokenRefresherLabels,
+} from "@catalyst/shared-apps/openbao/common";
 import { site } from "@catalyst/site";
 
 export {
@@ -51,6 +54,11 @@ export const openbaoServerPods = pods("openbao", openbaoServerLabels);
 export const openbaoNamespacePods = pods("openbao");
 
 export const openbaoSnapshotPods = pods("openbao", openbaoSnapshotLabels);
+
+export const openbaoTokenRefresherPods = pods(
+  "openbao",
+  openbaoTokenRefresherLabels,
+);
 
 export const esoControllerPods = pods("external-secrets", {
   "app.kubernetes.io/name": "external-secrets",
