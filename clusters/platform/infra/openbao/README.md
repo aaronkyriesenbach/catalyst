@@ -100,6 +100,12 @@ OPENBAO_ROOT_TOKEN="$(cat ~/.cache/catalyst-agent/openbao-root-token)" ./pulumi.
 
 No value is printed and none goes through argv on the workstation. The recovery key and the root token are written with `file://` and stdin. For `--generate-root` the recovery key reaches `bao` on stdin (`kubectl exec -i`, key argument `-`), and the OTP and encoded token reach the decode step on stdin through a fixed `sh -c` script that reads the OTP into a variable. That last step still puts the OTP in the argument list of the `bao` process inside the container (`bao` has `-otp` only as a flag); the container belongs to the same system that holds the recovery key, and the OTP is useless without the encoded token and a finished attempt. The nonce is in argv: it is a session identifier that cannot be used without the key.
 
+## Break-glass listener
+
+Since OpenBao 2.5.3 a listener sets `disable_unauthed_generate_root_endpoints = true` by default, so `bao operator generate-root` returns 403 on the main listener (`:8200`), which keeps that default. The server configuration (`packages/shared-apps/openbao/values.yaml`) therefore declares a second `tcp` listener on `127.0.0.1:8210` (cluster address `127.0.0.1:8211`, leaving raft's `8201` alone) with the same certificate and key and `disable_unauthed_generate_root_endpoints = false`. Rekey stays disabled. The pod's `BAO_API_ADDR` and `BAO_CLUSTER_ADDR` (set by the chart) still point at `8200` and `8201`, so raft and service registration advertise the main listener.
+
+The listener is loopback only: it is reachable from inside the pod, that is through `kubectl exec`, and not through the Service, the Gateway or any pod IP. The chart's Services expose only `8200` and `8201`, and the network policy allows no `8210` (checked in the rendered chart and the rendered Flux app). `--generate-root` is the only part of `openbao-init` that uses it: it runs `bao operator generate-root` with `BAO_ADDR=https://127.0.0.1:8210` through `env` and keeps `BAO_CACERT`; status, init and the HTTPS calls from the workstation stay on `8200`.
+
 ## First apply
 
 OpenBao must be deployed (P2.3 and P2.4 merged and resumed) and unsealed.

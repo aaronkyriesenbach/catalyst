@@ -8,6 +8,7 @@ import {
   type Fetcher,
   type Paths,
   type SecretFiles,
+  breakGlassAddress,
   generateRoot,
   initialise,
   interpretDecodedToken,
@@ -686,6 +687,55 @@ describe("generateRoot", () => {
     expect(stdins).toContain(`${RECOVERY_KEY}\n`);
     expect(stdins).toContain(`${OTP}\n${ENCODED}\n`);
     expect(commands.some((command) => command.includes("-cancel"))).toBe(false);
+  });
+
+  test("only generate-root talks to the loopback break-glass listener", async () => {
+    const { deps, commands } = rig(generateRootResponder, lookupOk);
+    await generateRoot(deps);
+
+    const loopback = `BAO_ADDR=${breakGlassAddress}`;
+    expect(breakGlassAddress).toBe("https://127.0.0.1:8210");
+
+    const kubectl = commands.filter((command) => command[0] === "kubectl");
+    const generate = kubectl.filter((command) =>
+      command.some(
+        (part) =>
+          part === "-status" ||
+          part === "-init" ||
+          part === "sh" ||
+          part.startsWith("-nonce="),
+      ),
+    );
+    expect(generate).toHaveLength(4);
+
+    for (const command of generate) {
+      expect(command).toContain(loopback);
+      expect(command.indexOf("env")).toBe(command.indexOf("--") + 1);
+    }
+
+    const others = kubectl.filter((command) => !generate.includes(command));
+    expect(others.length).toBeGreaterThan(0);
+
+    for (const command of others) {
+      expect(command.join(" ")).not.toContain("BAO_ADDR");
+    }
+  });
+
+  test("the cancel after a failure also uses the loopback listener", async () => {
+    const { deps, commands } = rig((command, args, stdin) =>
+      args.some((arg) => arg.startsWith("-nonce="))
+        ? fail("rejected")
+        : generateRootResponder(command, args, stdin),
+    );
+    await expect(generateRoot(deps)).rejects.toThrow("failed");
+    const cancel = commands.find((command) => command.includes("-cancel"));
+    expect(cancel).toContain(`BAO_ADDR=${breakGlassAddress}`);
+  });
+
+  test("init and status stay on the default address", async () => {
+    const { deps, commands } = rig(freshInstall);
+    await initialise(deps);
+    expect(commands.flat().join(" ")).not.toContain("BAO_ADDR");
   });
 
   test("refuses when OpenBao is sealed or the token file exists", async () => {
