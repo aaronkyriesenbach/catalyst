@@ -1,5 +1,10 @@
 import { gatus, HEARTBEAT_INTERVAL } from "@catalyst/shared-apps/gatus";
 import {
+  openbaoSnapshotHeartbeatInterval,
+  openbaoSnapshotHeartbeatName,
+} from "@catalyst/shared-apps/openbao/common";
+import { StatusGroup } from "@catalyst/platform/status";
+import {
   gateway,
   pods,
   tcp,
@@ -12,6 +17,7 @@ import {
   externalDnsLabels,
   openbaoPort,
   openbaoServerLabels,
+  openbaoSnapshotPods,
   resticEgress,
   volsyncMoverAllow,
 } from "../network";
@@ -39,6 +45,7 @@ const network: NetworkSetting = {
         { peer: gateway(), ports: tcp(8080) },
         { peer: cloudflaredPods, ports: tcp(8080) },
         { peer: certDeployerPods, ports: tcp(8080) },
+        { peer: openbaoSnapshotPods, ports: tcp(8080) },
       ],
       egress: [
         checkedService("apprise", { app: "apprise" }, 8000),
@@ -90,11 +97,18 @@ const network: NetworkSetting = {
 
 export default {
   ...gatus({
-    heartbeats: ["unifi", "truenas", "proxmox"].map((name) => ({
-      name: `${name}-cert-deploy`,
-      interval: HEARTBEAT_INTERVAL,
-    })),
-    heartbeatConsumerNamespaces: ["external-cert-deployer"],
+    heartbeats: [
+      ...["unifi", "truenas", "proxmox"].map((name) => ({
+        name: `${name}-cert-deploy`,
+        interval: HEARTBEAT_INTERVAL,
+      })),
+      {
+        name: openbaoSnapshotHeartbeatName,
+        interval: openbaoSnapshotHeartbeatInterval,
+        group: StatusGroup.Platform,
+      },
+    ],
+    heartbeatConsumerNamespaces: ["external-cert-deployer", "openbao"],
     notify: true,
     monitoredClusters: ["internal", "external"],
     selfRouteChecks: true,

@@ -5,12 +5,14 @@ import {
   tcp,
   type NetworkSetting,
 } from "@catalyst/k8s/network-policy";
+import { openbaoSnapshotLabels } from "@catalyst/shared-apps/openbao/common";
 import {
   esoControllerPods,
   gatusPods,
   openbaoNamespacePods,
   openbaoPort,
   openbaoServerLabels,
+  openbaoServerPods,
   volsyncMoverAllow,
 } from "../network";
 
@@ -26,6 +28,14 @@ const network: NetworkSetting = {
         { peer: openbaoNamespacePods, ports: tcp(openbaoPort) },
       ],
       egress: [apiServerEgress()],
+    },
+    {
+      name: "snapshot",
+      pods: openbaoSnapshotLabels,
+      egress: [
+        { peer: openbaoServerPods, ports: tcp(openbaoPort) },
+        { peer: gatusPods, ports: tcp(8080) },
+      ],
     },
     volsyncMoverAllow,
   ],
@@ -43,6 +53,8 @@ export default {
     "gateways",
     "trust-manager",
     "reloader",
+    "restic-server",
+    "gatus",
   ],
   network,
 };
