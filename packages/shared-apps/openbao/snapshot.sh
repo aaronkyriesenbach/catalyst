@@ -49,7 +49,7 @@ BAO_TOKEN="$token" bao operator raft snapshot save "$partial"
 mv "$partial" "$final"
 echo "saved $(basename "$final") ($(stat -c %s "$final") bytes)"
 
-BAO_TOKEN="$token" bao token revoke-self || echo "token revoke failed" >&2
+BAO_TOKEN="$token" bao token revoke -self || echo "token revoke failed" >&2
 
 printf '%s\n' "$(basename "$final")" >"${snapshot_dir}/latest.tmp"
 mv "${snapshot_dir}/latest.tmp" "${snapshot_dir}/latest"
