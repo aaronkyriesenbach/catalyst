@@ -293,6 +293,13 @@ export type ChainReport = {
   readonly problems: string[];
 };
 
+function subjectOf(certificate: X509Certificate): string {
+  const subject: string | undefined = certificate.subject;
+  return subject === undefined || subject === ""
+    ? "(empty subject)"
+    : subject.replaceAll("\n", ",");
+}
+
 export function checkChain(
   chain: readonly X509Certificate[],
   root: X509Certificate,
@@ -311,12 +318,10 @@ export function checkChain(
       continue;
     }
     const linked = child.checkIssued(parent) && child.verify(parent.publicKey);
-    links.push(
-      `${child.subject.replaceAll("\n", ",")} <- ${parent.subject.replaceAll("\n", ",")}`,
-    );
+    links.push(`${subjectOf(child)} <- ${subjectOf(parent)}`);
     if (!linked) {
       problems.push(
-        `${child.subject.replaceAll("\n", ",")} is not signed by ${parent.subject.replaceAll("\n", ",")}`,
+        `${subjectOf(child)} is not signed by ${subjectOf(parent)}`,
       );
     }
   }
@@ -605,8 +610,8 @@ export async function verifyPkiChain(options: Options): Promise<Check[]> {
   );
   record(
     "issuer is the cluster intermediate",
-    issuer.subject.includes(`lab53 ${options.cluster} intermediate ca`),
-    issuer.subject.replaceAll("\n", ","),
+    subjectOf(issuer).includes(`lab53 ${options.cluster} intermediate ca`),
+    subjectOf(issuer),
   );
 
   const crl = crlUrls(leaf);
