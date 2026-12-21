@@ -119,7 +119,7 @@ export const images = {
   },
   stalwart: {
     name: "ghcr.io/stalwartlabs/stalwart",
-    tag: "v1.3.1",
+    tag: "v1.3.2",
     mirrored: true,
   },
   stalwartCli: {
