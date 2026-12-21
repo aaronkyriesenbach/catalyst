@@ -145,6 +145,8 @@ export type OidcSecretDelivery =
 
 export type AwsStoreKind = "secrets-manager" | "parameter-store";
 
+export type SecretStoreKind = AwsStoreKind | "openbao";
+
 export type NetworkPolicySettings = {
   readonly exemptNamespaces: readonly string[];
 };
@@ -158,6 +160,7 @@ export type Cluster = {
   networkPolicy?: NetworkPolicySettings;
   oidcSecrets?: OidcSecretDelivery;
   bootstrapSecretStore?: AwsStoreKind;
+  kvSecretStore?: "openbao";
   network: {
     podCidr: string;
     serviceCidr: string;

@@ -1,3 +1,4 @@
+import { KV_MOUNT } from "@catalyst/core/kv-paths";
 import { isRecord } from "@catalyst/core/yaml";
 import { parseManifests, type Manifest } from "@catalyst/flux/manifests";
 import {
@@ -8,7 +9,7 @@ import {
 
 export type StoreKind = "aws" | "parameter-store" | "openbao";
 
-export const KV_MOUNT = "secret";
+export { KV_MOUNT };
 
 export type Destination =
   | { readonly kind: "kv"; readonly path: string }
@@ -210,6 +211,43 @@ interface FoundExternalSecret {
   readonly name: string;
   readonly namespace: string;
   readonly spec: unknown;
+}
+
+export interface TargetSecret {
+  readonly namespace: string;
+  readonly name: string;
+}
+
+export function collectTargetSecrets(
+  files: ReadonlyMap<string, string>,
+): TargetSecret[] {
+  const targets = new Map<string, TargetSecret>();
+
+  for (const [path, text] of files) {
+    if (!path.startsWith("apps/") || !path.endsWith(".yaml")) {
+      continue;
+    }
+
+    for (const manifest of parseManifests(path, [text])) {
+      for (const externalSecret of externalSecretsIn(manifest)) {
+        const spec = externalSecret.spec;
+        const target = isRecord(spec) ? spec.target : undefined;
+        const name =
+          isRecord(target) && typeof target.name === "string"
+            ? target.name
+            : externalSecret.name;
+
+        targets.set(`${externalSecret.namespace}/${name}`, {
+          namespace: externalSecret.namespace,
+          name,
+        });
+      }
+    }
+  }
+
+  return [...targets.values()].sort((a, b) =>
+    `${a.namespace}/${a.name}`.localeCompare(`${b.namespace}/${b.name}`),
+  );
 }
 
 function externalSecretsIn(manifest: Manifest): FoundExternalSecret[] {

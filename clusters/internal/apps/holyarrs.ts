@@ -9,7 +9,7 @@ import type { WorkloadApp } from "@catalyst/core/types";
 import { oidcCredentialsSecretName } from "@catalyst/platform/auth";
 import { appHostname } from "@catalyst/platform/hostnames";
 import { readFile } from "@catalyst/core/files";
-import { buildAwsExternalSecret, awsRemoteKey } from "@catalyst/k8s/secrets";
+import { buildSecretExternalSecret } from "@catalyst/k8s/secrets";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { httpCheck, readiness, startup } from "@catalyst/k8s/probes";
 import { image } from "@catalyst/versions/images";
@@ -69,17 +69,17 @@ const holyarrsConfig = buildFileConfigMap(configName, {
 
 const extraResources = [
   holyarrsConfig,
-  buildAwsExternalSecret(rustnzbSecret, [
+  buildSecretExternalSecret(rustnzbSecret, [
     {
-      remoteKey: awsRemoteKey(rustnzbNamespace, rustnzbApiKeyRemoteName),
+      secret: { namespace: rustnzbNamespace, name: rustnzbApiKeyRemoteName },
       property: rustnzbApiKeySecret.key,
       secretKey: "api-key",
     },
   ]),
   ...indexers.map(({ secret }) =>
-    buildAwsExternalSecret(secret, [
+    buildSecretExternalSecret(secret, [
       {
-        remoteKey: awsRemoteKey(name, secret),
+        secret: { namespace: name, name: secret },
         property: "api-key",
         secretKey: "api-key",
       },

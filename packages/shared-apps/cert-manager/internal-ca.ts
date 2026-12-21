@@ -1,7 +1,7 @@
 import { ClusterIssuer } from "@kubernetes-models/cert-manager/cert-manager.io/v1";
 import { ExternalSecret } from "@kubernetes-models/external-secrets/external-secrets.io/v1";
 import { cluster } from "@catalyst/core/cluster";
-import { awsStoreRef, secretSource } from "@catalyst/k8s/secrets";
+import { secretStoreRef, secretSource } from "@catalyst/k8s/secrets";
 import { appHostname } from "@catalyst/platform/hostnames";
 import {
   openbaoClientSecretName,
@@ -37,7 +37,7 @@ export function internalCaResources(issuer: InternalCaIssuer) {
     metadata: { name: internalCaSecretName },
     spec: {
       refreshInterval: "1h",
-      secretStoreRef: awsStoreRef(source.store),
+      secretStoreRef: secretStoreRef(source.store),
       target: {
         name: internalCaSecretName,
         template: { type: "kubernetes.io/tls" },

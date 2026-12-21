@@ -18,6 +18,12 @@ export const bootstrapSecretIds = {
   openbaoUnsealKey: { namespace: "openbao", name: "unseal-key" },
 } as const satisfies Record<string, BootstrapSecretId>;
 
+export function isPkiSecret(namespace: string, name: string): boolean {
+  const { internalCa } = bootstrapSecretIds;
+
+  return internalCa.namespace === namespace && internalCa.name === name;
+}
+
 export function isBootstrapSecret(namespace: string, name: string): boolean {
   return Object.values<BootstrapSecretId>(bootstrapSecretIds).some(
     (id) => id.namespace === namespace && id.name === name,

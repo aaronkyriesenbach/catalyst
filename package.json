@@ -19,6 +19,8 @@
     "openbao-init": "bun run tools/openbao-init.ts",
     "verify-pki-chain": "bun run tools/verify-pki-chain.ts",
     "check-secret-inventory": "bun run tools/check-secret-inventory.ts",
+    "compare-kv-secrets": "bun run tools/compare-kv-secrets.ts",
+    "snapshot-k8s-secrets": "bun run tools/snapshot-k8s-secrets.ts",
     "validate": "bun run tools/validate.ts",
     "omni-template": "bun run tools/omni-template.ts",
     "test-omni": "bun test packages/omni"

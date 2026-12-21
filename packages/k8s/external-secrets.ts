@@ -4,6 +4,7 @@ import {
 } from "@kubernetes-models/external-secrets/external-secrets.io/v1";
 import type { IPushSecretStoreRef } from "@kubernetes-models/external-secrets/external-secrets.io/v1alpha1";
 import { ClusterGenerator } from "@kubernetes-models/external-secrets/generators.external-secrets.io/v1alpha1";
+import { KV_MOUNT } from "@catalyst/core/kv-paths";
 
 const clusterGeneratorName = "generated-password";
 
@@ -102,7 +103,7 @@ export function buildAwsParameterStore(
 }
 
 export const OPENBAO_STORE_NAME = "openbao";
-const OPENBAO_KV_MOUNT = "secret";
+
 const OPENBAO_KUBERNETES_AUTH_MOUNT = "kubernetes";
 
 export type OpenbaoKubernetesAuthStoreOptions = {
@@ -120,7 +121,7 @@ export function buildOpenbaoKubernetesAuthStore(
       provider: {
         vault: {
           server: options.server,
-          path: OPENBAO_KV_MOUNT,
+          path: KV_MOUNT,
           version: "v2",
           caProvider: { type: "ConfigMap", ...options.caConfigMap },
           auth: {
@@ -154,7 +155,7 @@ export function buildOpenbaoTokenStore(
       provider: {
         vault: {
           server: options.server,
-          path: OPENBAO_KV_MOUNT,
+          path: KV_MOUNT,
           version: "v2",
           caProvider: { type: "ConfigMap", ...options.caConfigMap },
           auth: { tokenSecretRef: options.tokenSecret },
