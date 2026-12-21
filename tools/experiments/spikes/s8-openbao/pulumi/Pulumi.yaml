@@ -1,0 +1,6 @@
+name: s8-openbao-config
+description: OpenBao configuration for the S8 rig
+runtime: bun
+config:
+  vault:skipChildToken:
+    value: "true"

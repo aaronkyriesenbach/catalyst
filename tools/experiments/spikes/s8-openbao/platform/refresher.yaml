@@ -60,7 +60,9 @@ spec:
                   drop: ["ALL"]
               env:
                 - name: BAO_ADDR
-                  value: http://bao.openbao.svc:8200
+                  value: https://openbao.openbao.svc:8200
+                - name: BAO_CACERT
+                  value: /ca/ca.crt
                 - name: CLUSTERS
                   value: "internal external"
                 - name: TOKEN_TTL
@@ -68,7 +70,12 @@ spec:
               volumeMounts:
                 - name: script
                   mountPath: /scripts
+                - name: ca
+                  mountPath: /ca
           volumes:
             - name: script
               configMap:
                 name: refresher-script
+            - name: ca
+              configMap:
+                name: bao-ca

@@ -82,3 +82,36 @@ Follow-up work, in order: a Pulumi project that owns the OpenBao configuration; 
 ## 8. OIDC rework
 
 Result 14 shows the platform can push authentik's OIDC client secrets into OpenBao KV and downstream clusters can read them with the same token they use for everything else. That would replace the `oidc-secrets` namespace, the `k8s-oidc-secrets` store, and the per-app pushed Secrets with one store per cluster. The follow-up prompt is `~/downloads/openbao-oidc-rework-prompt.md`.
+
+## 9. P0.4 results (rig extended, 2026-12-21)
+
+Task P0.4 of `docs/openbao-adoption-plan.md` rebuilt the rig around the production configuration. `setup.sh` rebuilds it in about 4 minutes and `check.sh` passes 34 of 34 assertions (the original 11 plus 23 new ones). All labels are TESTED in the rig unless stated.
+
+**Proved**
+
+- The official chart `openbao/openbao` 0.30.9 (app v2.7.4) deploys OpenBao as one replica with raft on a PVC, a static seal, a TLS listener and no UI. The values file for production is `tools/experiments/spikes/s8-openbao/platform/chart-values.yaml`; rig-only parts are in `platform/rig-nodeport.yaml`, `platform/tls.yaml` (node IP SAN) and `env.sh`.
+- The static seal key as a 64-character hex string in an environment variable works: `current_key = "env://BAO_UNSEAL_KEY"` with the variable filled from a Kubernetes Secret. Init, auto-unseal after a pod restart, a pod that stays sealed with a different hex key (`message authentication failed` in the log) and unsealing again after the key is restored all behave as with the raw file of S8.
+- TLS: cert-manager issues the listener certificate from a CA issuer; a client without the CA is refused, plain HTTP is rejected, and the downstream ESO stores, cert-manager issuers, the platform ESO store and the refresher all work with a `caBundle`.
+- Pulumi project `s8-openbao-config` (`@pulumi/vault` 7.14.1, `@pulumi/tls`) owns the KV mount, every policy file, the token roles, Kubernetes auth (local reviewer, roles `refresher` and `eso-platform`), AppRole, both PKI mounts with intermediates generated inside OpenBao and signed by a tls-provider root, and the full PKI roles, URLs, cluster and CRL settings. After `pulumi up`, `pulumi preview` shows no changes, and changing one policy file shows exactly one update.
+- The AppRole `pulumi` logs in with a 1 hour token carrying only `pulumi-writer`. That token writes and reads KV under `secret/`, and is refused on `sys/mounts`, policy writes, `auth/` role reads, `auth/token/create` and the PKI mounts. A login from outside the bound CIDR is refused. A separate Pulumi program using only that token created and destroyed a `vault.kv.SecretV2`.
+
+**Differed from the plan**
+
+1. The audit device cannot be enabled through the API in OpenBao 2.7.4 (`cannot enable audit device via API; use declarative, config-based audit device management instead`). The plan put it in the Pulumi project; it is an `audit` block in the chart's server configuration (`file_path = stdout`), and enabling it needs a pod restart.
+2. The `pulumi-writer` policy needs `auth/token/lookup-self` (read): the Vault provider looks the token up and fails with 403 otherwise.
+3. A workstation login through the NodePort reaches OpenBao from the kind node's bridge address (`10.244.0.1`, SNAT), not from the workstation's address, so the rig binds the role to the pod CIDR (`pulumi.sh` reads it from the node). A login from inside the pod comes from `127.0.0.1` and is refused. What address OpenBao sees behind the real Gateway is ASSUMED, not tested; verify before binding the production role.
+4. The refusal for a wrong CIDR reads `source address ... unauthorized by CIDR restrictions`, not `permission denied`.
+5. The Vault provider rewrites PKI role TTLs to seconds; passing `720h` gave a permanent diff, so the project passes seconds as a string.
+6. `tls.LocallySignedCert` accepts `maxPathLength` and `setSubjectKeyId` but cannot set an authority key identifier; the real `lab-pki` root is the same provider, so this is the same behaviour as production signing.
+7. The chart names resources after the release: with release `openbao` the pod is `openbao-0`, the Services are `openbao`, `openbao-active`, `openbao-standby` and `openbao-internal`, the ServiceAccount is `openbao`. The rig used `bao-0` before.
+8. The chart's readiness probe default fails on an uninitialised server, which blocks a Helm `--wait` before `operator init`. The values use `uninitcode=204`; a sealed server is deliberately not ready.
+9. The chart's `auth-delegator` binding is on its own ServiceAccount, so the Kubernetes auth config needs no reviewer token.
+10. `@pulumi/vault` was added to the root `package.json` here (plan task P2.1 lists it later).
+
+**Not proved**
+
+- OpenBao reloading a renewed cert-manager certificate (SIGHUP or restart) was not tested; production needs a reload path.
+- The `BackendTLSPolicy` and Gateway path (the rig uses a NodePort), Cilium policy, iSCSI and Talos are untouched.
+- The AppRole bound to real node or workstation addresses, the renewal of the AppRole secret ID, and revoking the initial root token (the rig keeps it).
+- The chart's `snapshotAgent` and `gateway` options (the chart has them) were not used or evaluated.
+- Whether the chart renders correctly through Flux's helm-controller and the repo's `mirrorParameters`.

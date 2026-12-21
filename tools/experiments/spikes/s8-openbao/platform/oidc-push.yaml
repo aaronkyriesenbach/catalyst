@@ -15,7 +15,8 @@ metadata:
 spec:
   provider:
     openBao:
-      server: http://bao.openbao.svc:8200
+      server: https://openbao.openbao.svc:8200
+      caBundle: __BAO_CA__
       path: secret
       version: v2
       auth:

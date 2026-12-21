@@ -6,7 +6,8 @@ metadata:
 spec:
   provider:
     vault:
-      server: http://__PLATFORM_IP__:30820
+      server: https://__PLATFORM_IP__:30820
+      caBundle: __BAO_CA__
       path: secret
       version: v2
       auth:
@@ -22,7 +23,8 @@ metadata:
 spec:
   provider:
     openBao:
-      server: http://__PLATFORM_IP__:30820
+      server: https://__PLATFORM_IP__:30820
+      caBundle: __BAO_CA__
       path: secret
       version: v2
       auth:
@@ -96,7 +98,8 @@ metadata:
   name: bao-internal
 spec:
   vault:
-    server: http://__PLATFORM_IP__:30820
+    server: https://__PLATFORM_IP__:30820
+    caBundle: __BAO_CA__
     path: pki-internal/sign/internal
     auth:
       tokenSecretRef:
@@ -109,7 +112,8 @@ metadata:
   name: bao-external
 spec:
   vault:
-    server: http://__PLATFORM_IP__:30820
+    server: https://__PLATFORM_IP__:30820
+    caBundle: __BAO_CA__
     path: pki-external/sign/external
     auth:
       tokenSecretRef:
