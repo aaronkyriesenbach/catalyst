@@ -9,7 +9,7 @@ Every agent and subagent working on this migration reads this file and `docs/ope
 3. **Merging to `master` deploys to production.** Never push to `master`. Work on a branch, open a PR, let `verify` pass, and follow the merge policy in `docs/openbao-adoption-approvals.md`.
 4. **No deletions outside the Phase 7 procedure of the plan.** This covers Secrets Manager secrets, IAM roles and policies, OIDC providers, S3 objects, KMS keys, Kubernetes PVCs, Pulumi state (`pulumi state delete`, `unprotect`) and any `kubectl delete` of data. Until Phase 7 of the plan every rollback path must still exist.
 5. **No `any`, no lint suppressions, no code comments** (see the repo `AGENTS.md`). Write files with the file tools, not shell redirection, so the comment check runs.
-6. **One identity.** Check `aws sts get-caller-identity`, `pulumi whoami` and `kubectl config current-context` before any write. Every shell that uses AWS starts with `. ~/.config/catalyst-agent/env` so the identity is `user/catalyst-agent`. If it is the root user, stop: that is the cached `aws login` session, which must not be used.
+6. **One identity.** Check `aws sts get-caller-identity`, `pulumi whoami` and `kubectl config current-context` before any write. Every shell that uses AWS starts with `. ~/.config/catalyst-agent/env` so the identity is `user/catalyst-agent`. If it is the root user, stop: that is the cached `aws login` session, which must not be used. The account has no root access keys; two boundary applies used that session, and `aws logout` is optional for the operator.
 7. **Tell the truth about evidence.** Label claims TESTED, READ or ASSUMED. If a step fails, say so and say what you changed.
 
 ## 2. Stop conditions
@@ -54,18 +54,11 @@ secret_hashes() {
 
 Save the result before a change (`secret_hashes platform truenas-csi truenas-api-credentials > ~/.cache/catalyst-agent/before.txt`), repeat after, and `diff` the two files. The hashes are not secret; the values are.
 
-Write a value into OpenBao from Pulumi config without printing it (the `bao` CLI is not installed; use the pod):
+OpenBao values are written by Pulumi (`vault.kv.SecretV2`, `ownedKvSecretWriter`) through `tools/openbao-pulumi.sh`, which logs in with the AppRole files in `~/.config/catalyst-agent/` (mode 0600) and never prints a token. Do not put an OpenBao token in a shell variable, argv or environment of a workstation command. The `bao` CLI is not installed; the pod is `openbao-0` (release `openbao`), and `tools/openbao-init.ts` runs the only `kubectl exec` flows that are needed. A PKI role `write` replaces every field, so always send the full role.
 
-```sh
-pulumi config get <key> -s prod |
-  kubectl --context platform -n openbao exec -i bao-0 -- \
-    env BAO_TOKEN="$(cat ~/.cache/catalyst-agent/bao-token)" \
-    bao kv put secret/<path> value=-
-```
+The AppRole token is a KV writer: it cannot change policies, mounts or auth roles. For those, use the admin procedure: `bun run openbao-init --generate-root`, apply with `OPENBAO_ROOT_TOKEN`, then `bun run openbao-init --revoke-root` (it must run before the task ends). Never leave a root token or its file behind.
 
-Prefer the Pulumi `vault.kv.SecretV2` resource for anything permanent; this form is for one-off checks.
-
-Run OpenBao commands: `kubectl --context platform -n openbao exec -i bao-0 -- env BAO_TOKEN=... bao <command>`. A PKI role `write` replaces every field, so always send the full role.
+Tools: `bun run check-secret-inventory [--cluster <name>] [--live]` (run at the start and end of every Phase 4 task), `bun run compare-kv-secrets` (Secrets Manager against OpenBao KV by hash) and `bun run snapshot-k8s-secrets --cluster <name> --label <label>` or `--compare <file>` (hashes of the target Secrets before and after a store switch); the last two are in the Phase 4 PRs (#455) and may not be on master yet. Run `bun run render-flux <cluster> --check` and `bun run validate` before any change to external-secrets, cert-manager or trust-manager: they fail on a Flux `dependsOn` cycle.
 
 ## 6. Subagent briefs
 
@@ -96,9 +89,9 @@ Lanes that may run in parallel are listed in section 8 of the plan. Two children
 
 ## 7. Phase pointers
 
-- **Phase 0 and 1:** the AWS principal comes first. The Parameter Store canary (P1.4) decides whether the `aws/ssm` default key and JSON `property` extraction behave as assumed.
-- **Phase 2:** the unseal key is a hex string passed as an environment variable; verify in the rig (P0.4) before production. `tools/openbao-init.ts` must never echo init output.
-- **Phase 3:** reuse the `buildRemoteNamespaceStore` and `buildPushReceiver` builders and the existing push token. Reproduce the boundary checks of S8 results 7 and 8 in tests.
-- **Phase 4:** one cluster per session, one secret at a time inside a task, hash check after every change.
-- **Phase 5:** the root key and the root certificate do not change. Verify the chain against the root before and after each cutover.
+- **Phase 0 and 1 (done):** the AWS principal comes first. The Parameter Store grant is platform-only (`GetParameter` and `GetParameters`, explicit Deny on the recovery key, no `GetParametersByPath`); the downstream ESO roles have no Parameter Store access. There are three Flux clusters (platform, internal, external) and the non-Flux omni cluster.
+- **Phase 2 (done):** the unseal key is a hex string passed as an environment variable. `tools/openbao-init.ts` must never echo init output. The audit device is chart config. Break-glass is `bun run openbao-init --generate-root` (loopback listener `127.0.0.1:8210`, legacy `sys/generate-root` API; `bao operator generate-root` 403s in 2.7.4); rehearse it on every OpenBao upgrade. Do not bind AppRole or tokens to addresses: OpenBao sees the Gateway proxy address.
+- **Phase 3 (done):** the refresher runs in namespace `openbao`, tokens live in `openbao-tokens` on the platform and are pushed with `buildRemoteNamespaceStore` and the existing `push-<cluster>-token` bearer; downstream stores use the ESO `vault` provider and the CA `public-roots-bundle`. Any change to the external-secrets, cert-manager or trust-manager chain needs a `dependsOn` cycle check (the renderer does it); #440 deadlocked the platform without one.
+- **Phase 4:** one cluster per session. Procedure: dual-write to KV, `compare-kv-secrets`, `snapshot-k8s-secrets --label pre`, merge the store switch, `snapshot-k8s-secrets --compare`, revert on any mismatch; `check-secret-inventory` before and after. Foundation apps (apprise, zot) stay on Secrets Manager.
+- **Phase 5:** the root key and the root certificate do not change. P5.0 and P5.1 are done (the Bundle reads the committed root certificate; the mounts were applied with the admin procedure); P5.2 is PR #454. Verify the chain against the root before and after each cutover.
 - **Phase 7:** deletions only after the Phase 7 prerequisites in the plan hold, and only one resource class per apply.
