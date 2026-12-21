@@ -1423,6 +1423,7 @@ settings:
     remove_delete_files: true
     remove_turn_down: false
     remove_search_again: true
+    failed_nothing_passes: wait
     downloads_sync: "on"
     downloads_sab_outside: true
     downloads_auto_add: false
