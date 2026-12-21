@@ -13,12 +13,14 @@ import {
 import { appHostname } from "@catalyst/platform/hostnames";
 import { platformPusherIdentity } from "./authentik/common";
 import { certManagerNamespace } from "./cert-manager/common";
+import { downstreamHeartbeatSecretName } from "./gatus/common";
 import {
   openbaoClientNamespace,
   openbaoClientSecretName,
   openbaoSubDomain,
   openbaoTokenSecretKey,
 } from "./openbao/common";
+import { buildOpenbaoTokenCheck } from "./openbao/token-check";
 
 const name = "openbao-client";
 const canaryName = "openbao-canary";
@@ -36,16 +38,20 @@ export function openbaoClient(options: OpenbaoClientOptions): StaticApp {
     namespace: openbaoClientNamespace,
     status: {
       exempt:
-        "Runs no pods; the ClusterSecretStore and ExternalSecret Ready conditions are the check, and the platform's token refresher has its own",
+        "The platform's Gatus has the check: the openbao-token-check CronJob pushes the heartbeat OpenBao token <cluster>",
     },
-    network: { exempt: "No pods run in this namespace" },
     derive: ({ catalog, cluster: target }) => ({
       resources: [
         ...buildPushReceiver(
           openbaoClientNamespace,
-          [openbaoClientSecretName],
+          [openbaoClientSecretName, downstreamHeartbeatSecretName],
           platformPusherIdentity(catalog, target.name).username,
         ),
+        ...buildOpenbaoTokenCheck({
+          cluster: target.name,
+          server: `https://${appHostname("openbao", { subDomain: openbaoSubDomain })}`,
+          caBundleConfigMap: options.caBundleConfigMap,
+        }),
         buildOpenbaoTokenStore({
           server: `https://${appHostname("openbao", { subDomain: openbaoSubDomain })}`,
           caConfigMap: {

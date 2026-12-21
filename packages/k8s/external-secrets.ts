@@ -101,7 +101,7 @@ export function buildAwsParameterStore(
   return buildAwsStore(AWS_PS_STORE_NAME, "ParameterStore", auth);
 }
 
-const OPENBAO_STORE_NAME = "openbao";
+export const OPENBAO_STORE_NAME = "openbao";
 const OPENBAO_KV_MOUNT = "secret";
 const OPENBAO_KUBERNETES_AUTH_MOUNT = "kubernetes";
 

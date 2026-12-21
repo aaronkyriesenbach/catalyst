@@ -113,6 +113,8 @@ Peers: the Gateway is the `ingress` entity and arrives on the pod port, not the 
 
 Downstream clusters (`openbao-client`, plan P3.3): the external-secrets controller (`openbao` ClusterSecretStore, KV reads) and the cert-manager controller (the later vault issuer) each have egress to the platform Gateway VIP `10.53.30.50/32` on TCP 443 (`platformGatewayEgress`, `clusters/<name>/apps/external-secrets.ts` and `cert-manager.ts`) to reach `bao.int.lab53.net`. The platform side needs no new rule: the request comes from outside the cluster, so the OpenBao server's `gateway()` ingress on 8200 (`apps/openbao.ts`) covers it, and the UniFi zone rules already allow the downstream zones to `10.53.30.50:443`. The platform controller's pushes of the token Secrets use the existing egress to the internal and external API VIPs (`internalApiEgress`, `externalApiEgress`).
 
+Downstream token check (plan P3.4): the pod `app: openbao-token-check` in `openbao-token` on the internal and external clusters (CronJob `openbao-token-check`, every 10 minutes) has egress to the API server (6443, to read the `openbao` ClusterSecretStore) and to the platform Gateway VIP on TCP 443 (`platformGatewayEgress`), for `bao.int.lab53.net` (`auth/token/lookup-self`) and `status.int.lab53.net` (the Gatus heartbeat; an internal-only HTTPRoute `gatus-downstream` on the platform's internal Gateway, because `status.lab53.net` resolves to Cloudflare). The platform side needs no new rule: Gatus already allows `gateway()` ingress on 8080 and OpenBao's server allows it on 8200.
+
 Exempt apps (no pods): `limit-ranges`, `gateways` (the Envoy proxies run in `kube-system`), `network-policy`.
 
 ## 3. Cluster-wide default-deny

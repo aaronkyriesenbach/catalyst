@@ -6,6 +6,8 @@ export type Heartbeat = {
   name: string;
   interval: string;
   group?: StatusGroup;
+  tokenEnv?: string;
+  description?: string;
 };
 
 const hiddenDetails = {
@@ -52,9 +54,17 @@ function buildExternalEndpoint(heartbeat: Heartbeat) {
   return {
     name: heartbeat.name,
     group: heartbeat.group ?? StatusGroup.Certificates,
-    token: `\${${heartbeatTokenEnv}}`,
+    token: `\${${heartbeat.tokenEnv ?? heartbeatTokenEnv}}`,
     heartbeat: { interval: heartbeat.interval },
-    alerts: [{ ...customAlert, "failure-threshold": 1 }],
+    alerts: [
+      {
+        ...customAlert,
+        "failure-threshold": 1,
+        ...(heartbeat.description !== undefined && {
+          description: heartbeat.description,
+        }),
+      },
+    ],
   };
 }
 

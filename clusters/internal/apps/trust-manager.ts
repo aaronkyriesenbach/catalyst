@@ -20,7 +20,12 @@ const network: NetworkSetting = {
 
 export default {
   ...trustManager({
-    targetNamespaces: ["calino", "external-secrets", "cert-manager"],
+    targetNamespaces: [
+      "calino",
+      "external-secrets",
+      "cert-manager",
+      "openbao-token",
+    ],
     publicRootsBundle: publicRootsConfigMap,
   }),
   network,

@@ -1,3 +1,4 @@
+import { appHostname } from "@catalyst/platform/hostnames";
 import { StatusGroup } from "@catalyst/platform/status";
 
 export const gatusName = "gatus";
@@ -7,6 +8,11 @@ export const gatusUrl = `http://${gatusName}.${gatusName}.svc:${gatusPort}`;
 export const heartbeatSecretName = `${gatusName}-heartbeat`;
 export const heartbeatSecretKey = "token";
 export const heartbeatTokenEnv = "GATUS_HEARTBEAT_TOKEN";
+
+export const downstreamHeartbeatSecretName = `${heartbeatSecretName}-downstream`;
+export const downstreamHeartbeatTokenEnv = "GATUS_DOWNSTREAM_HEARTBEAT_TOKEN";
+export const downstreamRouteName = `${gatusName}-downstream`;
+export const downstreamUrl = `https://${appHostname(gatusName, { subDomain: "status" })}`;
 
 export const notifierKey = gatusName;
 

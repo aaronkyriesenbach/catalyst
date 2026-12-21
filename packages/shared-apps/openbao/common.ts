@@ -8,6 +8,9 @@ export const openbaoSnapshotHeartbeatName = "OpenBao snapshot";
 
 export const openbaoSnapshotHeartbeatInterval = "26h";
 
+export const openbaoSnapshotHeartbeatDescription =
+  "No OpenBao raft snapshot reached the NAS for 26h. Check the openbao-snapshot CronJob and its latest Job logs in the openbao namespace; see docs/openbao-runbook.md, Snapshots and restore.";
+
 export const openbaoTokenRefresherName = "openbao-refresher";
 
 export const openbaoTokenRefresherLabels = {
@@ -18,12 +21,31 @@ export const openbaoTokenRefresherHeartbeatName = "OpenBao token refresher";
 
 export const openbaoTokenRefresherHeartbeatInterval = "45m";
 
+export const openbaoTokenRefresherHeartbeatDescription =
+  "The platform has not refreshed the downstream OpenBao tokens for 45m. Check the openbao-refresher CronJob and its latest Job logs in the openbao namespace; see docs/openbao-runbook.md, Token refresher failure.";
+
 export const openbaoTokenNamespace = "openbao-tokens";
 
 export const openbaoTokenSecretKey = "token";
 
 export function openbaoTokenSecretName(cluster: string): string {
   return `openbao-token-${cluster}`;
+}
+
+export const openbaoTokenCheckName = "openbao-token-check";
+
+export const openbaoTokenCheckLabels = { app: openbaoTokenCheckName } as const;
+
+export const openbaoTokenCheckHeartbeatInterval = "30m";
+
+export const openbaoTokenCheckMinTtlSeconds = 600;
+
+export function openbaoTokenCheckHeartbeatName(cluster: string): string {
+  return `OpenBao token ${cluster}`;
+}
+
+export function openbaoTokenCheckHeartbeatDescription(cluster: string): string {
+  return `The ${cluster} cluster has no fresh, accepted OpenBao token, its openbao ClusterSecretStore is not Valid, or its check job cannot report. The heartbeat error says which. See docs/openbao-runbook.md, Token distribution failure.`;
 }
 
 export const openbaoSubDomain = "bao";

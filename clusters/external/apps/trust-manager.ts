@@ -20,7 +20,12 @@ const network: NetworkSetting = {
 
 export default {
   ...trustManager({
-    targetNamespaces: ["forscore", "external-secrets", "cert-manager"],
+    targetNamespaces: [
+      "forscore",
+      "external-secrets",
+      "cert-manager",
+      "openbao-token",
+    ],
     publicRootsBundle: publicRootsConfigMap,
   }),
   network,
