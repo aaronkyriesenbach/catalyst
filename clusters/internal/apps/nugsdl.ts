@@ -7,7 +7,7 @@ import {
 import type { WorkloadApp } from "@catalyst/core/types";
 import { oidcCredentialsSecretName } from "@catalyst/platform/auth";
 import { appUrl } from "@catalyst/platform/hostnames";
-import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
+import { buildSecretExternalSecret } from "@catalyst/k8s/secrets";
 import { httpCheck, readiness, startup } from "@catalyst/k8s/probes";
 import { image } from "@catalyst/versions/images";
 import {
@@ -79,14 +79,14 @@ const base: WorkloadApp = {
   webPort: port,
   subDomain,
   extraResources: [
-    buildAwsExternalSecret(nugsCredentials, [
+    buildSecretExternalSecret(nugsCredentials, [
       {
-        remoteKey: awsRemoteKey(name, nugsCredentials),
+        secret: { namespace: name, name: nugsCredentials },
         property: "email",
         secretKey: "email",
       },
       {
-        remoteKey: awsRemoteKey(name, nugsCredentials),
+        secret: { namespace: name, name: nugsCredentials },
         property: "password",
         secretKey: "password",
       },

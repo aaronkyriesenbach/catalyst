@@ -7,6 +7,7 @@ import {
   AWS_STORE,
   awsRemoteKey,
   buildAwsExternalSecret,
+  buildSecretExternalSecret,
   parameterStoreRemoteKey,
   secretSource,
 } from "./secrets";
@@ -24,6 +25,7 @@ type ExternalSecretManifest = {
 
 const platform = await loadCluster("platform");
 const internal = await loadCluster("internal");
+const external = await loadCluster("external");
 
 function plain(resource: object): ExternalSecretManifest {
   return JSON.parse(JSON.stringify(resource)) as ExternalSecretManifest;
@@ -55,11 +57,11 @@ describe("secretSource", () => {
   });
 
   test("keeps a bootstrap secret in Secrets Manager without the setting", () => {
-    runInCluster(internal, () => {
-      expect(internal.bootstrapSecretStore).toBeUndefined();
+    runInCluster(external, () => {
+      expect(external.bootstrapSecretStore).toBeUndefined();
       expect(secretSource(truenas.namespace, truenas.name)).toEqual({
         store: "secrets-manager",
-        remoteKey: "lab53/internal/truenas-csi/truenas-api-credentials",
+        remoteKey: "lab53/external/truenas-csi/truenas-api-credentials",
       });
     });
   });
@@ -80,6 +82,73 @@ describe("secretSource", () => {
           "parameter-store",
         );
       }
+    });
+  });
+});
+
+describe("kvSecretStore", () => {
+  test("puts an internal secret in OpenBao under the cluster path", () => {
+    runInCluster(internal, () => {
+      expect(internal.kvSecretStore).toBe("openbao");
+      expect(secretSource("holyarrs", "nzbgeek-credentials")).toEqual({
+        store: "openbao",
+        remoteKey: "internal/holyarrs/nzbgeek-credentials",
+      });
+    });
+  });
+
+  test("maps the rustnzb API key to the shared path", () => {
+    runInCluster(internal, () => {
+      expect(secretSource("rustnzb", "api-key").remoteKey).toBe(
+        "shared/rustnzb/api-key",
+      );
+    });
+  });
+
+  test("keeps the internal CA in Secrets Manager", () => {
+    const ca = bootstrapSecretIds.internalCa;
+
+    runInCluster(internal, () => {
+      expect(secretSource(ca.namespace, ca.name)).toEqual({
+        store: "secrets-manager",
+        remoteKey: "lab53/internal/cert-manager/internal-ca",
+      });
+    });
+  });
+
+  test("leaves a cluster without the setting on AWS", () => {
+    runInCluster(platform, () => {
+      expect(secretSource("apprise", "ses-credentials").store).toBe(
+        "secrets-manager",
+      );
+    });
+  });
+
+  test("builds an ExternalSecret on the openbao store", () => {
+    runInCluster(internal, () => {
+      const secret = plain(
+        buildSecretExternalSecret("creds", [
+          {
+            secret: { namespace: "nugsdl", name: "nugs-credentials" },
+            property: "email",
+            secretKey: "email",
+          },
+        ]),
+      );
+
+      expect(secret.spec.secretStoreRef).toEqual({
+        name: "openbao",
+        kind: "ClusterSecretStore",
+      });
+      expect(secret.spec.data).toEqual([
+        {
+          secretKey: "email",
+          remoteRef: {
+            key: "internal/nugsdl/nugs-credentials",
+            property: "email",
+          },
+        },
+      ]);
     });
   });
 });

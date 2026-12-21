@@ -1,9 +1,8 @@
 import { httpCheck, readiness, startup } from "@catalyst/k8s/probes";
 import type { WorkloadApp } from "@catalyst/core/types";
 import {
-  awsRemoteKey,
-  buildAwsExternalSecret,
   buildGeneratedSecret,
+  buildSecretExternalSecret,
 } from "@catalyst/k8s/secrets";
 import { buildNasPersistentVolumePair } from "@catalyst/k8s/storage";
 import {
@@ -184,21 +183,21 @@ const base: WorkloadApp = {
         },
       },
     ),
-    buildAwsExternalSecret(apiKeySecret, [
+    buildSecretExternalSecret(apiKeySecret, [
       {
-        remoteKey: awsRemoteKey(rustnzbNamespace, rustnzbApiKeyRemoteName),
+        secret: { namespace: rustnzbNamespace, name: rustnzbApiKeyRemoteName },
         property: rustnzbApiKeySecret.key,
         secretKey: rustnzbApiKeySecret.key,
       },
     ]),
-    buildAwsExternalSecret(
+    buildSecretExternalSecret(
       configSecret,
       usenetProviders.flatMap((provider) =>
         providerProperties.map((property) => ({
-          remoteKey: awsRemoteKey(
-            rustnzbNamespace,
-            providerSecretName(provider),
-          ),
+          secret: {
+            namespace: rustnzbNamespace,
+            name: providerSecretName(provider),
+          },
           property,
           secretKey: `${provider.name}_${property}`,
         })),

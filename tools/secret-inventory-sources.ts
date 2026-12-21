@@ -6,14 +6,13 @@ import {
   bootstrapSecretIds,
   isBootstrapSecret,
 } from "@catalyst/k8s/bootstrap-secrets";
+import { KV_MOUNT, kvSecretName } from "@catalyst/core/kv-paths";
 import { isRecord } from "@catalyst/core/yaml";
 import { omniSsoSecret } from "@catalyst/platform/omni-sso";
 import * as externalInventory from "../clusters/external/infra/secrets/inventory";
 import * as internalInventory from "../clusters/internal/infra/secrets/inventory";
 import * as platformInventory from "../clusters/platform/infra/secrets/inventory";
 import {
-  KV_MOUNT,
-  defaultKvPath,
   remoteKeyId,
   secretId,
   type Destination,
@@ -32,10 +31,6 @@ interface ProjectInventory {
 }
 
 const pkiIntermediateClusters = ["platform", "internal", "external"] as const;
-
-const sharedKvPaths: ReadonlyMap<string, string> = new Map([
-  ["internal/rustnzb/api-key", `${KV_MOUNT}/shared/rustnzb/api-key`],
-]);
 
 const mergedSecrets: ReadonlyMap<string, string> = new Map([
   ["external/bookorbit/rustnzb-api-key", "internal/rustnzb/api-key"],
@@ -150,7 +145,10 @@ function destinationOf(
     return { kind: "parameter-store" };
   }
 
-  return { kind: "kv", path: sharedKvPaths.get(id) ?? defaultKvPath(id) };
+  return {
+    kind: "kv",
+    path: `${KV_MOUNT}/${kvSecretName(cluster, name.namespace, name.name)}`,
+  };
 }
 
 function makeEntry(

@@ -11,14 +11,16 @@ import {
 } from "@kubernetes-models/external-secrets/generators.external-secrets.io/v1alpha1";
 import type { IPushSecretStoreRef } from "@kubernetes-models/external-secrets/external-secrets.io/v1alpha1";
 import { cluster } from "@catalyst/core/cluster";
-import type { AwsStoreKind } from "@catalyst/core/types";
+import { kvSecretName } from "@catalyst/core/kv-paths";
+import type { SecretStoreKind } from "@catalyst/core/types";
 import { site } from "@catalyst/site";
 import {
   awsParameterStoreRef,
   awsSecretStoreRef,
   clusterGeneratorRef,
+  openbaoStoreRef,
 } from "./external-secrets";
-import { isBootstrapSecret } from "./bootstrap-secrets";
+import { isBootstrapSecret, isPkiSecret } from "./bootstrap-secrets";
 
 export type PasswordEncoding =
   "raw" | "base64" | "base64url" | "base32" | "hex";
@@ -65,13 +67,29 @@ export const AWS_STORE = clusterStoreRef(awsSecretStoreRef);
 
 export const AWS_PS_STORE = clusterStoreRef(awsParameterStoreRef);
 
-export function awsStoreRef(store: AwsStoreKind): ISecretStoreRef {
-  return store === "parameter-store" ? AWS_PS_STORE : AWS_STORE;
+export const OPENBAO_STORE = clusterStoreRef(openbaoStoreRef);
+
+export function secretStoreRef(store: SecretStoreKind): ISecretStoreRef {
+  switch (store) {
+    case "parameter-store":
+      return AWS_PS_STORE;
+    case "openbao":
+      return OPENBAO_STORE;
+    case "secrets-manager":
+      return AWS_STORE;
+  }
 }
 
-export type SecretSource = { store: AwsStoreKind; remoteKey: string };
+export type SecretSource = { store: SecretStoreKind; remoteKey: string };
 
 export function secretSource(namespace: string, name: string): SecretSource {
+  if (cluster.kvSecretStore === "openbao" && !isPkiSecret(namespace, name)) {
+    return {
+      store: "openbao",
+      remoteKey: kvSecretName(cluster.name, namespace, name),
+    };
+  }
+
   const store =
     (isBootstrapSecret(namespace, name)
       ? cluster.bootstrapSecretStore
@@ -102,14 +120,14 @@ export function buildAwsExternalSecret(
   options?: {
     namespace?: string;
     template?: IExternalSecretTemplate;
-    store?: AwsStoreKind;
+    store?: SecretStoreKind;
   },
 ): ExternalSecret {
   return new ExternalSecret({
     metadata: { name, namespace: options?.namespace },
     spec: {
       refreshInterval: entries[0]?.refreshInterval ?? "1h",
-      secretStoreRef: awsStoreRef(options?.store ?? "secrets-manager"),
+      secretStoreRef: secretStoreRef(options?.store ?? "secrets-manager"),
       target: {
         name,
         ...(options?.template && { template: options.template }),
@@ -123,6 +141,46 @@ export function buildAwsExternalSecret(
       })),
     },
   });
+}
+
+type SecretExternalSecretEntry = {
+  secret: { namespace: string; name: string };
+  property?: string;
+  secretKey?: string;
+  refreshInterval?: string;
+};
+
+export function buildSecretExternalSecret(
+  name: string,
+  entries: SecretExternalSecretEntry[],
+  options?: { namespace?: string; template?: IExternalSecretTemplate },
+): ExternalSecret {
+  const sources = entries.map((entry) => ({
+    entry,
+    source: secretSource(entry.secret.namespace, entry.secret.name),
+  }));
+  const [first] = sources;
+
+  if (first === undefined) {
+    throw new Error(`ExternalSecret ${name} has no entries`);
+  }
+
+  if (sources.some(({ source }) => source.store !== first.source.store)) {
+    throw new Error(`ExternalSecret ${name} mixes secret stores`);
+  }
+
+  return buildAwsExternalSecret(
+    name,
+    sources.map(({ entry, source }) => ({
+      remoteKey: source.remoteKey,
+      secretKey: entry.secretKey ?? entry.secret.name,
+      ...(entry.property !== undefined && { property: entry.property }),
+      ...(entry.refreshInterval !== undefined && {
+        refreshInterval: entry.refreshInterval,
+      }),
+    })),
+    { ...options, store: first.source.store },
+  );
 }
 
 function resourceName(...parts: string[]): string {
