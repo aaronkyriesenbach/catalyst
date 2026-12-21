@@ -11,7 +11,11 @@ import {
 } from "@kubernetes-models/external-secrets/generators.external-secrets.io/v1alpha1";
 import { cluster } from "@catalyst/core/cluster";
 import { site } from "@catalyst/site";
-import { awsSecretStoreRef, clusterGeneratorRef } from "./external-secrets";
+import {
+  awsParameterStoreRef,
+  awsSecretStoreRef,
+  clusterGeneratorRef,
+} from "./external-secrets";
 
 export type PasswordEncoding =
   "raw" | "base64" | "base64url" | "base32" | "hex";
@@ -43,10 +47,24 @@ export function awsRemoteKey(namespace: string, name: string): string {
   return `${site.awsSecretsPrefix}/${cluster.name}/${namespace}/${name}`;
 }
 
+export function parameterStoreRemoteKey(
+  namespace: string,
+  name: string,
+): string {
+  return `/${awsRemoteKey(namespace, name)}`;
+}
+
 export const AWS_STORE: ISecretStoreRef = {
   name: awsSecretStoreRef.name,
   kind: "ClusterSecretStore",
 };
+
+export const AWS_PS_STORE: ISecretStoreRef = {
+  name: awsParameterStoreRef.name,
+  kind: "ClusterSecretStore",
+};
+
+export type AwsStoreKind = "secrets-manager" | "parameter-store";
 
 type AwsExternalSecretEntry = {
   /** The remote key in AWS Secrets Manager (e.g. "lab53/platform/chat/openrouter-api-key"). */
@@ -69,13 +87,18 @@ type AwsExternalSecretEntry = {
 export function buildAwsExternalSecret(
   name: string,
   entries: AwsExternalSecretEntry[],
-  options?: { namespace?: string; template?: IExternalSecretTemplate },
+  options?: {
+    namespace?: string;
+    template?: IExternalSecretTemplate;
+    store?: AwsStoreKind;
+  },
 ): ExternalSecret {
   return new ExternalSecret({
     metadata: { name, namespace: options?.namespace },
     spec: {
       refreshInterval: entries[0]?.refreshInterval ?? "1h",
-      secretStoreRef: AWS_STORE,
+      secretStoreRef:
+        options?.store === "parameter-store" ? AWS_PS_STORE : AWS_STORE,
       target: {
         name,
         ...(options?.template && { template: options.template }),
