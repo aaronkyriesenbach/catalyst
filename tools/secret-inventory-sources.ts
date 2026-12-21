@@ -80,6 +80,14 @@ export const allowedExtraKeys: ReadonlyMap<string, string> = new Map([
     remoteKeyId("openbao", "platform/canary/hello"),
     "the openbao-canary KV entry written by the openbao-config project (P2.8); it is not a Secrets Manager secret",
   ],
+  [
+    remoteKeyId("openbao", "internal/canary/hello"),
+    "the internal cluster's openbao-canary KV entry written by the openbao-config project (P3.3); it is not a Secrets Manager secret",
+  ],
+  [
+    remoteKeyId("openbao", "external/canary/hello"),
+    "the external cluster's openbao-canary KV entry written by the openbao-config project (P3.3); it is not a Secrets Manager secret",
+  ],
 ]);
 
 function isSecretName(value: unknown): value is SecretName {
