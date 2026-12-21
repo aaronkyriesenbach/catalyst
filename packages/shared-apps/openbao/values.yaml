@@ -57,6 +57,14 @@ server:
           tls_key_file = "/openbao/tls/tls.key"
           tls_min_version = "tls12"
         }
+        listener "tcp" {
+          address = "127.0.0.1:8210"
+          cluster_address = "127.0.0.1:8211"
+          tls_cert_file = "/openbao/tls/tls.crt"
+          tls_key_file = "/openbao/tls/tls.key"
+          tls_min_version = "tls12"
+          disable_unauthed_generate_root_endpoints = false
+        }
         storage "raft" {
           path = "/openbao/data"
         }

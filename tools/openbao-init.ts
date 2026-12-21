@@ -35,6 +35,7 @@ export const kubeContext = "platform";
 export const namespace = "openbao";
 export const podName = "openbao-0";
 export const defaultAddress = "https://bao.int.lab53.net";
+export const breakGlassAddress = "https://127.0.0.1:8210";
 export const recoveryKeyParameter = awsParameterKey(
   parameterStoreCluster,
   "openbao",
@@ -318,6 +319,16 @@ function podCommand(
     "--",
     ...command,
   ];
+}
+
+function generateRootCommand(
+  command: readonly string[],
+  interactive = false,
+): readonly string[] {
+  return podCommand(
+    ["env", `BAO_ADDR=${breakGlassAddress}`, ...command],
+    interactive,
+  );
 }
 
 async function readStatus(deps: Dependencies): Promise<SealStatus> {
@@ -639,7 +650,7 @@ export async function generateRoot(deps: Dependencies): Promise<void> {
     const attempt = await runChecked(
       deps,
       "generate-root -status",
-      podCommand([
+      generateRootCommand([
         "bao",
         "operator",
         "generate-root",
@@ -659,7 +670,7 @@ export async function generateRoot(deps: Dependencies): Promise<void> {
       await runChecked(
         deps,
         "generate-root -init",
-        podCommand([
+        generateRootCommand([
           "bao",
           "operator",
           "generate-root",
@@ -676,7 +687,7 @@ export async function generateRoot(deps: Dependencies): Promise<void> {
       await runChecked(
         deps,
         "generate-root key submission",
-        podCommand(
+        generateRootCommand(
           [
             "bao",
             "operator",
@@ -698,7 +709,7 @@ export async function generateRoot(deps: Dependencies): Promise<void> {
       await runChecked(
         deps,
         "generate-root decode",
-        podCommand(["sh", "-c", DECODE_SCRIPT], true),
+        generateRootCommand(["sh", "-c", DECODE_SCRIPT], true),
         `${start.otp}\n${encoded}\n`,
       ),
     );
@@ -725,7 +736,7 @@ export async function generateRoot(deps: Dependencies): Promise<void> {
     if (attemptOpen) {
       await deps.run(
         "kubectl",
-        podCommand(["bao", "operator", "generate-root", "-cancel"]),
+        generateRootCommand(["bao", "operator", "generate-root", "-cancel"]),
       );
     }
 
