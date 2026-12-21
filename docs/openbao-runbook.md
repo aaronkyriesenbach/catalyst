@@ -14,7 +14,7 @@ Gatus checks in group Platform alert through Gatus's `custom` provider to Appris
 
 A heartbeat that arrives with `success=false` alerts at once and carries the reason in the error (`token lookup refused: 403`, `token has Ns left, wanted more than 600s`, `ClusterSecretStore openbao is not Ready`, `no token in openbao-token/openbao-token`). A heartbeat that does not arrive alerts when the window ends: the job cannot run, reach OpenBao or reach Gatus.
 
-Tokens live 1 hour, the refresher writes every 20 minutes and the PushSecret copies every 10 minutes, so a healthy cluster's token has at least about 30 minutes left. The check wants more than 10 minutes, so it fails after roughly 50 minutes without a fresh token, well inside the token's life.
+Tokens live 1 hour, the refresher writes every 20 minutes and the PushSecret copies every 10 minutes, so a healthy cluster's token has at least about 30 minutes left. The check wants more than 10 minutes, so it fails after roughly 50 minutes without a fresh token, well inside the token's life. The tokens are non-renewable. The `downstream-<cluster>` roles set `tokenExplicitMaxTtl` in Pulumi, but live tokens report `explicit_max_ttl=0` (probably the wrong field for a token auth role), so the 1 hour TTL is the cap; fixing or documenting this is a follow-up.
 
 ## Token distribution failure (`OpenBao token <cluster>`)
 
@@ -48,9 +48,13 @@ The refresher logs in with the Kubernetes role `refresher`, creates one token pe
 
 `bun run openbao-init` (`tools/openbao-init.ts`, described in `clusters/platform/infra/openbao/README.md`, section The init tool) initialises an uninitialised server (recovery key to Parameter Store `/lab53/platform/openbao/recovery-key`, root token to a 0600 file under `~/.cache/catalyst-agent/`), and `--status` prints initialised, sealed and seal type.
 
+Why a special listener: OpenBao 2.5.3 and later disable unauthenticated generate-root on the main listener (`bao operator generate-root -status` returns 403 there). The loopback-only listener `127.0.0.1:8210` re-enables it and no Service or network policy exposes it. In 2.7.4 `bao operator generate-root` still returns 403 even on that listener, because the CLI calls `sys/generate-root-token`; only the legacy `sys/generate-root/attempt` and `sys/generate-root/update` endpoints work, so the tool uses them through generic `bao read` and `bao write` commands.
+
+When you need it: the AppRole token that Pulumi uses is a KV writer and cannot change policies, mounts or auth roles, so every admin change (a policy update in `openbao-config`, a mount in `lab-pki`) needs `bun run openbao-init --generate-root`, the apply with `OPENBAO_ROOT_TOKEN`, then `bun run openbao-init --revoke-root`. The AppRole `pulumi` has no address binding (OpenBao sees the Gateway proxy address) and its `secret_id` lasts 90 days.
+
 Break-glass: `bun run openbao-init --generate-root` reads the recovery key from Parameter Store and runs the legacy `sys/generate-root` API on the pod's loopback listener `127.0.0.1:8210` (the listener sets `disable_unauthed_generate_root_endpoints = false`; the newer status endpoint stays disabled, so `bao operator generate-root -decode` fails with 403 and the tool decodes on the workstation). It writes a temporary root token to `~/.cache/catalyst-agent/openbao-root-token` (0600). Do the work, then `bun run openbao-init --revoke-root` (it logs in with the AppRole first, so the AppRole must work; apply `openbao-config` first if the break-glass was needed to repair it).
 
-Rehearse `--generate-root` and `--revoke-root` on every OpenBao upgrade: the legacy API is the part most likely to change. The drill in `docs/platform-spikes/p2-7-openbao-dr-drill.md` proved the same flow on a restored instance.
+Rehearse `--generate-root` and `--revoke-root` on every OpenBao upgrade: the legacy API is the part most likely to change. The rehearsal was done before the initial root token was revoked, and the drill in `docs/platform-spikes/p2-7-openbao-dr-drill.md` (P2.7, passed) proved the same flow on a restored instance. A future version may remove the legacy path: if the rehearsal fails after an upgrade, treat it as a blocker for the upgrade.
 
 ## Snapshots and restore
 
@@ -64,5 +68,5 @@ The `pulumi` AppRole's secret ID expires after 90 days; the login files are `~/.
 
 ## Not covered
 
-- The failure-injection drill of plan task P3.4 (stop the refresher, expect an alert, resume, expect recovery) is run by a person after Flux applies this change; this runbook describes the procedure but no drill result is recorded here.
+- The failure-injection drill of plan task P3.4 (stop the refresher, expect an alert, resume, expect recovery) was started after PR #453 merged (the refresher and the Flux Kustomization `openbao` suspended); its result is not recorded here (not verified).
 - The Gatus check set for the PKI and certificates (Phase 5) is not defined yet.
