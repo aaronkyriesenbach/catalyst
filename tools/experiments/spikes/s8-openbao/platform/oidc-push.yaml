@@ -1,0 +1,74 @@
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: oidc-demo
+  namespace: openbao
+stringData:
+  client_id: demo
+  client_secret: demo-secret-v1
+---
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: bao-local-openbao
+spec:
+  provider:
+    openBao:
+      server: http://bao.openbao.svc:8200
+      path: secret
+      version: v2
+      auth:
+        tokenSecretRef:
+          name: pusher-bao-token
+          namespace: openbao
+          key: token
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: oidc-demo-vault
+  namespace: openbao
+spec:
+  refreshInterval: 30s
+  updatePolicy: Replace
+  deletionPolicy: None
+  secretStoreRefs:
+    - name: bao-local
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oidc-demo
+  data:
+    - match:
+        secretKey: client_secret
+        remoteRef:
+          remoteKey: oidc/internal/demo
+          property: client_secret
+    - match:
+        secretKey: client_id
+        remoteRef:
+          remoteKey: oidc/internal/demo
+          property: client_id
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: oidc-demo-openbao
+  namespace: openbao
+spec:
+  refreshInterval: 30s
+  updatePolicy: Replace
+  deletionPolicy: None
+  secretStoreRefs:
+    - name: bao-local-openbao
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: oidc-demo
+  data:
+    - match:
+        secretKey: client_secret
+        remoteRef:
+          remoteKey: oidc/internal/demo-openbao
+          property: client_secret
