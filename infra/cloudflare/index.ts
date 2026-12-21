@@ -3,6 +3,7 @@ import * as pulumi from "@pulumi/pulumi";
 import * as random from "@pulumi/random";
 import { site } from "@catalyst/site";
 import "./bots";
+import "./dns";
 import "./waf";
 import "./webfinger";
 
