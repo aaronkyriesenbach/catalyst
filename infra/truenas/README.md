@@ -4,15 +4,26 @@ Pulumi project `lab-truenas` (stack `prod`) declares the TrueNAS host (`site.nas
 
 ## What it owns
 
-| Area     | Resources                                                                                                                              |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Storage  | `tank/data` dataset (protected), its mode and owner, the system dataset, the `tank` scrub                                              |
-| Accounts | `aaron` user and group (uid/gid 1000, SMB only, no shell)                                                                              |
-| Sharing  | NFS and SMB shares of `tank/data`, NFS protocols, SSH config, enabled services                                                         |
-| iSCSI    | Portal on `site.nas.ip`. Targets, extents and zvols belong to the `truenas-csi` driver                                                 |
-| System   | Hostname, DNS and gateway, timezone, usage collection, SendGrid mail                                                                   |
-| Backup   | Backblaze B2 credentials and the nightly `tank/data` cloud sync                                                                        |
-| API keys | `cluster` (CSI driver), `cert-automation` (external-cert-deployer), `omni` and `platform-csi` (platform CSI driver), all for the admin |
+| Area     | Resources                                                                                                                                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Storage  | `tank/data` dataset (protected), its mode and owner, the system dataset, the `tank` scrub                                                                                                                                      |
+| Accounts | `aaron` user and group (uid/gid 1000, SMB only, no shell)                                                                                                                                                                      |
+| Sharing  | NFS and SMB shares of `tank/data`, NFS protocols, SSH config, enabled services                                                                                                                                                 |
+| iSCSI    | Portal on `site.nas.ip`. Targets, extents and zvols belong to the `truenas-csi` driver                                                                                                                                         |
+| System   | Hostname, DNS and gateway, timezone, usage collection, SendGrid mail                                                                                                                                                           |
+| Backup   | Backblaze B2 credentials and the nightly `tank/data` cloud sync                                                                                                                                                                |
+| API keys | `csi-omni`, `csi-platform`, `csi-internal`, `csi-external` (one per CSI driver) and `cert-deployer` (external-cert-deployer), each owned by its own local user without a login. The bootstrap key `pulumi` is not managed here |
+
+## API key scopes
+
+Every key except `pulumi` belongs to a local user (`/usr/sbin/nologin`, password disabled) in a group that a privilege grants a fixed set of roles. None is `FULL_ADMIN`:
+
+| Group / privilege | Roles                                                                                                                                                       | Used for                                                                                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `csi-driver`      | `POOL_READ`, `ZFS_RESOURCE_READ`, `DATASET_WRITE`, `DATASET_DELETE`, `SNAPSHOT_WRITE`, `SNAPSHOT_DELETE`, `SHARING_ISCSI_WRITE`, `SHARING_NVME_TARGET_READ` | the methods `truenas-csi` calls for iSCSI volumes and VolSync snapshots (checked against the driver source with `core.get_methods`) |
+| `cert-deployer`   | `CERTIFICATE_WRITE`, `SYSTEM_GENERAL_WRITE`                                                                                                                 | importing a certificate and making it the UI certificate                                                                            |
+
+The predefined group roles do not fit: `SHARING_ADMIN` lacks `DATASET_DELETE` and the snapshot roles, and no group role covers certificates. TrueNAS 25.10 marks privileges made of individual roles as deprecated (removed in 28) and its newer docs say `privilege.create` rejects them. 25.10.1 still accepts them. If an upgrade refuses a change, an existing privilege keeps working until 28. Roles are global, so a CSI key can still touch every dataset; it cannot manage users, pools, networks or system settings.
 
 ## Not managed
 
@@ -44,11 +55,10 @@ Pulumi project `lab-truenas` (stack `prod`) declares the TrueNAS host (`site.nas
    ```
 
 5. `pulumi up`.
-6. Copy the new API keys to where the cluster reads them, because TrueNAS shows a key once:
-   - `pulumi stack output --show-secrets certAutomationApiKeyValue` into the `truenas-deploy-creds` secret in AWS (`lab53/platform/external-cert-deployer/truenas-deploy-creds`, property `api-key`).
-   - `pulumi stack output --show-secrets platformCsiApiKeyValue` (or the internal or external key) into the `truenas-api-credentials` secret in the `truenas-csi` namespace of that cluster.
-   - `omniApiKeyValue` needs no copying: `omni-platform` reads it through its `truenasStack` reference and writes the Omni cluster's `truenas-api-credentials` Secret itself.
-   - `platformCsiApiKeyValue` needs no copying either: `platform-secrets` reads it through its `truenasStack` reference and writes `lab53/platform/truenas-csi/truenas-api-credentials`. Like the others it belongs to the admin, so it is revocable on its own but not narrower in privilege.
+6. Nothing needs copying: every key reaches its consumer through a stack reference. After a replacement, force-sync the `truenas-api-credentials` ExternalSecret and restart the `truenas-csi` controller and node pods, which read the key only at start.
+   - `omniApiKeyValue`: `omni-platform` reads it and writes the Omni cluster's `truenas-api-credentials` Secret itself.
+   - `platformCsiApiKeyValue`, `internalCsiApiKeyValue`, `externalCsiApiKeyValue`: each cluster's secrets stack reads its key and writes `lab53/<cluster>/truenas-csi/truenas-api-credentials`.
+   - `certDeployerApiKeyValue` and `certDeployerUsername`: `platform-secrets` writes both into `lab53/platform/external-cert-deployer/truenas-deploy-creds` (properties `api-key` and `username`).
    - `pulumi stack output --show-secrets aaronSmbPassword` is the new SMB password for `aaron`; passwords are write-only, so it is sent only when the user is created.
 
 ## Adopting the running NAS

@@ -6,7 +6,6 @@ import { site } from "@catalyst/site";
 const config = new pulumi.Config();
 
 const poolName = "tank";
-const adminUser = "truenas_admin";
 const nasGateway = "192.168.53.1";
 
 const tank = truenas.getPoolOutput({ name: poolName });
@@ -167,9 +166,6 @@ new truenas.CloudsyncTask("backblaze-data", {
   ],
 });
 
-const apiKey = (name: string) =>
-  new truenas.ApiKey(name, { name, username: adminUser });
-
 const csiRoles = [
   "POOL_READ",
   "ZFS_RESOURCE_READ",
@@ -228,16 +224,7 @@ const platformCsiApiKey = scopedApiKey("csi-platform", csiGroup.groupId);
 const internalCsiApiKey = scopedApiKey("csi-internal", csiGroup.groupId);
 const externalCsiApiKey = scopedApiKey("csi-external", csiGroup.groupId);
 
-const certAutomationApiKey = apiKey("cert-automation");
-apiKey("omni");
-apiKey("platform-csi");
-apiKey("internal-csi");
-apiKey("external-csi");
-
 export const aaronSmbPassword = pulumi.secret(aaronPassword.result);
-export const certAutomationApiKeyValue = pulumi.secret(
-  certAutomationApiKey.key,
-);
 export const certDeployerApiKeyValue = pulumi.secret(certDeployerApiKey.key);
 export const certDeployerUsername = certDeployerApiKey.username;
 export const omniApiKeyValue = pulumi.secret(omniCsiApiKey.key);
