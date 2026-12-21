@@ -12,6 +12,8 @@ type StoredSecret = {
   readonly value: pulumi.Input<string>;
 };
 
+const etcdEncryptionKey = config.requireSecret("etcdEncryptionKey");
+
 const omniSecret = (
   name: string,
   value: pulumi.Input<string>,
@@ -21,10 +23,7 @@ const omniSecret = (
 });
 
 const secrets: Readonly<Record<string, StoredSecret>> = {
-  "etcd-encryption-key": omniSecret(
-    "etcd-encryption-key",
-    config.requireSecret("etcdEncryptionKey"),
-  ),
+  "etcd-encryption-key": omniSecret("etcd-encryption-key", etcdEncryptionKey),
   "dex-admin-password": omniSecret("dex-admin-password", dexAdminPassword),
   "authentik-oidc-client-secret": {
     key: awsSecretKey("platform", omniSsoSecret.namespace, omniSsoSecret.name),
@@ -37,7 +36,7 @@ const writePlatformParameter = ownedParameterWriter("platform");
 
 writeOmniParameter(
   { namespace: "omni", name: "etcd-encryption-key" },
-  config.requireSecret("etcdEncryptionKey"),
+  etcdEncryptionKey,
   { tier: "Advanced" },
 );
 

@@ -1,17 +1,13 @@
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
+import { parameterStoreCluster } from "@catalyst/infra/aws-keys";
 import { irsaIssuerPath, irsaIssuerUrl } from "@catalyst/infra/irsa";
 import { site } from "@catalyst/site";
 import { agentBoundary } from "./boundary";
 
 const STS_AUDIENCE = "sts.amazonaws.com";
 const ESO_SUBJECT = "system:serviceaccount:external-secrets:external-secrets";
-const PARAMETER_STORE_CLUSTER = "platform";
-const PARAMETER_ACTIONS = [
-  "ssm:GetParameter",
-  "ssm:GetParameters",
-  "ssm:GetParametersByPath",
-];
+const PARAMETER_ACTIONS = ["ssm:GetParameter", "ssm:GetParameters"];
 
 const jwksConfig = new pulumi.Config("jwks");
 const account = aws.getCallerIdentityOutput().accountId;
@@ -140,7 +136,7 @@ for (const cluster of site.irsa.clusters) {
     ),
   });
 
-  if (cluster === PARAMETER_STORE_CLUSTER) {
+  if (cluster === parameterStoreCluster) {
     new aws.iam.RolePolicy(`${cluster}-parameter-store`, {
       role: role.id,
       name: "ParameterStoreRead",

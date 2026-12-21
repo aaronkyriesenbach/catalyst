@@ -15,6 +15,7 @@ export function configKey({ namespace, name }: SecretId): string {
 
 export interface ParameterOptions {
   readonly tier?: "Standard" | "Advanced";
+  readonly resourceName?: string;
 }
 
 export function ownedParameterWriter(
@@ -26,7 +27,7 @@ export function ownedParameterWriter(
 ) => void {
   return (id, value, options) => {
     new aws.ssm.Parameter(
-      `parameter-${configKey(id)}`,
+      options?.resourceName ?? `parameter-${configKey(id)}`,
       {
         name: awsParameterKey(clusterName, id.namespace, id.name),
         type: "SecureString",

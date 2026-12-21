@@ -1,5 +1,7 @@
 import { site } from "@catalyst/site";
 
+export const parameterStoreCluster = "platform";
+
 export function awsSecretKey(
   cluster: string,
   namespace: string,

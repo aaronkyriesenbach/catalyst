@@ -1,12 +1,12 @@
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
-import { awsParameterKey, awsSecretKey } from "@catalyst/infra/aws-keys";
+import { awsSecretKey, parameterStoreCluster } from "@catalyst/infra/aws-keys";
+import { ownedParameterWriter } from "@catalyst/infra/owned-secret";
 import { rootCert, signIntermediate } from "./ca";
 
 const tags = { "managed-by": "pulumi" };
 const INTERNAL_CA_NAMESPACE = "cert-manager";
 const INTERNAL_CA_NAME = "internal-ca";
-const PARAMETER_STORE_CLUSTER = "platform";
 
 export function publishIntermediate(cluster: string): void {
   const intermediate = signIntermediate(cluster);
@@ -32,16 +32,11 @@ export function publishIntermediate(cluster: string): void {
     secretString: value,
   });
 
-  if (cluster === PARAMETER_STORE_CLUSTER) {
-    new aws.ssm.Parameter(
-      `parameter-${resourceName}`,
-      {
-        name: awsParameterKey(cluster, INTERNAL_CA_NAMESPACE, INTERNAL_CA_NAME),
-        type: "SecureString",
-        value,
-        tags,
-      },
-      { protect: true },
+  if (cluster === parameterStoreCluster) {
+    ownedParameterWriter(cluster)(
+      { namespace: INTERNAL_CA_NAMESPACE, name: INTERNAL_CA_NAME },
+      value,
+      { resourceName: `parameter-${resourceName}` },
     );
   }
 }
