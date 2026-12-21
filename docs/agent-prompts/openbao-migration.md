@@ -9,7 +9,7 @@ Every agent and subagent working on this migration reads this file and `docs/ope
 3. **Merging to `master` deploys to production.** Never push to `master`. Work on a branch, open a PR, let `verify` pass, and follow the merge policy in `docs/openbao-adoption-approvals.md`.
 4. **No deletions outside the Phase 7 procedure of the plan.** This covers Secrets Manager secrets, IAM roles and policies, OIDC providers, S3 objects, KMS keys, Kubernetes PVCs, Pulumi state (`pulumi state delete`, `unprotect`) and any `kubectl delete` of data. Until Phase 7 of the plan every rollback path must still exist.
 5. **No `any`, no lint suppressions, no code comments** (see the repo `AGENTS.md`). Write files with the file tools, not shell redirection, so the comment check runs.
-6. **One identity.** Check `aws sts get-caller-identity`, `pulumi whoami` and `kubectl config current-context` before any write. If the AWS identity is the root user and plan task P0.1 is not done, stop.
+6. **One identity.** Check `aws sts get-caller-identity`, `pulumi whoami` and `kubectl config current-context` before any write. Every shell that uses AWS starts with `. ~/.config/catalyst-agent/env` so the identity is `user/catalyst-agent`. If it is the root user, stop: that is the cached `aws login` session, which must not be used.
 7. **Tell the truth about evidence.** Label claims TESTED, READ or ASSUMED. If a step fails, say so and say what you changed.
 
 ## 2. Stop conditions
@@ -28,12 +28,12 @@ Stop, report, and wait when any of these happens:
 
 - Branch `openbao/<task-id>-<slug>` from `master`, one task per branch. Commit messages are `<type>: <description>`, at most 80 characters, types `feat`, `fix`, `refactor`, `test`, `docs`, `chore`.
 - Before pushing: `bun run typecheck`, `bunx prettier --write` on changed files, `bun run check-versions` if `versions.ts` changed, `bun run validate`, `bun test packages/flux packages/k8s`, and the `render-flux <cluster> --app <name>` of every touched app. A task that must not change manifests also compares `render-flux <cluster> --check` hashes before and after.
-- The PR body follows the `pr` skill and ends with: tasks completed, checks run, hashes compared (not values), what the next gate is. Enable auto-merge after a `reviewer` subagent approves; once G1 is ticked no PR waits for a human.
+- The PR body follows the `pr` skill and ends with: tasks completed, checks run, hashes compared (not values), what the next gate is. Enable auto-merge after a `reviewer` subagent approves; no PR waits for a human.
 - After a merge, watch `publish` and the cluster's Flux reconcile (`kubectl --context <cluster> -n flux-system get kustomization,helmrelease`), then run the task's live checks. A failing live check is a stop condition.
 
 ## 4. Approvals, state and reporting
 
-- `docs/openbao-adoption-approvals.md` holds the decisions D1 to D13, each gate (G1 to G5) with a checkbox the human ticks. G2 to G5 are pre-approved once G1 is ticked (plan section 4.4); the agent never ticks a box.
+- `docs/openbao-adoption-approvals.md` holds the decisions D1 to D13, the gate statuses (G1 is satisfied, G2 to G5 are pre-approved, plan section 4.4) and the verification log. The agent appends to the log and never changes a decision or a gate.
 - The tracking epic and one GitHub issue per plan task (label `ready-for-agent`) hold progress. Comment on the issue when a task starts, completes or stops.
 - Report in this shape: `task`, `branch/PR`, `what changed`, `checks run and results`, `hashes compared`, `surprises`, `next`.
 
