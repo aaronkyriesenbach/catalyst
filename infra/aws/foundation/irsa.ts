@@ -1,11 +1,13 @@
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
+import { parameterStoreCluster } from "@catalyst/infra/aws-keys";
 import { irsaIssuerPath, irsaIssuerUrl } from "@catalyst/infra/irsa";
 import { site } from "@catalyst/site";
 import { agentBoundary } from "./boundary";
 
 const STS_AUDIENCE = "sts.amazonaws.com";
 const ESO_SUBJECT = "system:serviceaccount:external-secrets:external-secrets";
+const PARAMETER_ACTIONS = ["ssm:GetParameter", "ssm:GetParameters"];
 
 const jwksConfig = new pulumi.Config("jwks");
 const account = aws.getCallerIdentityOutput().accountId;
@@ -133,6 +135,40 @@ for (const cluster of site.irsa.clusters) {
       }),
     ),
   });
+
+  if (cluster === parameterStoreCluster) {
+    new aws.iam.RolePolicy(`${cluster}-parameter-store`, {
+      role: role.id,
+      name: "ParameterStoreRead",
+      policy: account.apply((accountId) =>
+        JSON.stringify({
+          Version: "2012-10-17",
+          Statement: [
+            {
+              Effect: "Allow",
+              Action: PARAMETER_ACTIONS,
+              Resource: `arn:aws:ssm:${site.irsa.region}:${accountId}:parameter/${site.awsSecretsPrefix}/${cluster}/*`,
+            },
+            {
+              Effect: "Deny",
+              Action: PARAMETER_ACTIONS,
+              Resource: `arn:aws:ssm:${site.irsa.region}:${accountId}:parameter/${site.awsSecretsPrefix}/${cluster}/openbao/recovery-key`,
+            },
+            {
+              Effect: "Allow",
+              Action: "kms:Decrypt",
+              Resource: `arn:aws:kms:${site.irsa.region}:${accountId}:key/*`,
+              Condition: {
+                StringEquals: {
+                  "kms:ViaService": `ssm.${site.irsa.region}.amazonaws.com`,
+                },
+              },
+            },
+          ],
+        }),
+      ),
+    });
+  }
 
   irsaRoleArns[cluster] = role.arn;
 }

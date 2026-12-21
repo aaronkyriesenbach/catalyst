@@ -1,6 +1,7 @@
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
-import { awsSecretKey } from "@catalyst/infra/aws-keys";
+import { awsSecretKey, parameterStoreCluster } from "@catalyst/infra/aws-keys";
+import { ownedParameterWriter } from "@catalyst/infra/owned-secret";
 import { rootCert, signIntermediate } from "./ca";
 
 const tags = { "managed-by": "pulumi" };
@@ -20,12 +21,22 @@ export function publishIntermediate(cluster: string): void {
     { protect: true, ignoreChanges: ["kmsKeyId"] },
   );
 
+  const value = pulumi.jsonStringify({
+    "tls.crt": intermediate.chainPem,
+    "tls.key": intermediate.privateKeyPem,
+    "ca.crt": rootCert.certPem,
+  });
+
   new aws.secretsmanager.SecretVersion(resourceName, {
     secretId: secret.id,
-    secretString: pulumi.jsonStringify({
-      "tls.crt": intermediate.chainPem,
-      "tls.key": intermediate.privateKeyPem,
-      "ca.crt": rootCert.certPem,
-    }),
+    secretString: value,
   });
+
+  if (cluster === parameterStoreCluster) {
+    ownedParameterWriter(cluster)(
+      { namespace: INTERNAL_CA_NAMESPACE, name: INTERNAL_CA_NAME },
+      value,
+      { resourceName: `parameter-${resourceName}` },
+    );
+  }
 }
