@@ -2,6 +2,7 @@ import { Certificate } from "@kubernetes-models/cert-manager/cert-manager.io/v1"
 import { BackendTLSPolicy } from "@kubernetes-models/gateway-api/gateway.networking.k8s.io/v1";
 import type { ResourceLike, StaticApp } from "@catalyst/core/types";
 import { readYaml } from "@catalyst/core/files";
+import { mergeValues } from "@catalyst/core/yaml";
 import { bootstrapSecretIds } from "@catalyst/k8s/bootstrap-secrets";
 import { buildBackupResources } from "@catalyst/k8s/backup";
 import { buildRoute } from "@catalyst/k8s/route";
@@ -13,6 +14,7 @@ import {
   StatusGroup,
   type StatusTarget,
 } from "@catalyst/platform/status";
+import { mirrorRepository } from "@catalyst/versions/images";
 import { images } from "@catalyst/versions/versions";
 
 const name = "openbao";
@@ -34,10 +36,33 @@ export type OpenbaoOptions = {
   readonly extraResources?: readonly ResourceLike[];
 };
 
-const baseValues = await readYaml("./openbao/values.yaml", import.meta.url);
+const baseValues = mergeValues(
+  await readYaml("./openbao/values.yaml", import.meta.url),
+  {
+    server: {
+      statefulSet: {
+        securityContext: {
+          pod: {
+            runAsNonRoot: true,
+            runAsUser: serverUid,
+            runAsGroup: serverGid,
+            fsGroup: serverGid,
+            seccompProfile: { type: "RuntimeDefault" },
+          },
+          container: {
+            allowPrivilegeEscalation: false,
+            capabilities: { drop: ["ALL"] },
+            runAsNonRoot: true,
+            seccompProfile: { type: "RuntimeDefault" },
+          },
+        },
+      },
+    },
+  },
+);
 
 function imageParameters(): Record<string, string> {
-  const [registry, ...path] = images.openbao.name.split("/");
+  const [registry, ...path] = mirrorRepository(images.openbao.name).split("/");
 
   if (registry === undefined || path.length === 0) {
     throw new Error(`Invalid OpenBao image name ${images.openbao.name}`);
@@ -69,6 +94,7 @@ function listenerCertificate() {
     spec: {
       secretName: tlsSecretName,
       commonName: hostname,
+      ipAddresses: ["127.0.0.1"],
       dnsNames: [
         hostname,
         `${name}.${name}.svc`,
