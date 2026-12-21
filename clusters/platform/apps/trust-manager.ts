@@ -27,6 +27,7 @@ export default {
       "gateways",
       "external-cert-deployer",
       "appliance-proxies",
+      "openbao",
     ],
   }),
   network,
