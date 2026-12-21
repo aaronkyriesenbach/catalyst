@@ -73,6 +73,22 @@ describe("buildAwsParameterStore", () => {
     });
   });
 
+  test("uses the same IRSA auth as the Secrets Manager store", () => {
+    const auth = { kind: "irsa", roleArn } as const;
+
+    expect(plain(buildAwsParameterStore(auth)).spec.provider.aws.auth).toEqual(
+      plain(buildAwsSecretStore(auth)).spec.provider.aws.auth,
+    );
+  });
+
+  test("uses the same static key auth as the Secrets Manager store", () => {
+    const auth = { kind: "static-key" } as const;
+
+    expect(plain(buildAwsParameterStore(auth)).spec.provider.aws.auth).toEqual(
+      plain(buildAwsSecretStore(auth)).spec.provider.aws.auth,
+    );
+  });
+
   test("differs from the Secrets Manager store only in name and service", () => {
     for (const auth of [
       { kind: "irsa", roleArn } as const,

@@ -70,46 +70,41 @@ function irsaAuth() {
   };
 }
 
-export function buildAwsSecretStore(
+function buildAwsStore(
+  name: string,
+  service: "SecretsManager" | "ParameterStore",
   auth: AwsSecretStoreAuth,
 ): ClusterSecretStore {
   return new ClusterSecretStore({
-    metadata: { name: AWS_SM_STORE_NAME },
+    metadata: { name },
     spec: {
       provider: {
         aws: {
-          service: "SecretsManager",
+          service,
           region: AWS_REGION,
           auth: auth.kind === "irsa" ? irsaAuth() : staticKeyAuth(),
         },
       },
     },
   });
+}
+
+export function buildAwsSecretStore(
+  auth: AwsSecretStoreAuth,
+): ClusterSecretStore {
+  return buildAwsStore(AWS_SM_STORE_NAME, "SecretsManager", auth);
 }
 
 export function buildAwsParameterStore(
   auth: AwsSecretStoreAuth,
 ): ClusterSecretStore {
-  return new ClusterSecretStore({
-    metadata: { name: AWS_PS_STORE_NAME },
-    spec: {
-      provider: {
-        aws: {
-          service: "ParameterStore",
-          region: AWS_REGION,
-          auth: auth.kind === "irsa" ? irsaAuth() : staticKeyAuth(),
-        },
-      },
-    },
-  });
+  return buildAwsStore(AWS_PS_STORE_NAME, "ParameterStore", auth);
 }
 
-export const awsSecretStoreRef: IPushSecretStoreRef = {
-  name: AWS_SM_STORE_NAME,
-  kind: "ClusterSecretStore",
-};
+function clusterStoreRef(name: string): IPushSecretStoreRef {
+  return { name, kind: "ClusterSecretStore" };
+}
 
-export const awsParameterStoreRef: IPushSecretStoreRef = {
-  name: AWS_PS_STORE_NAME,
-  kind: "ClusterSecretStore",
-};
+export const awsSecretStoreRef = clusterStoreRef(AWS_SM_STORE_NAME);
+
+export const awsParameterStoreRef = clusterStoreRef(AWS_PS_STORE_NAME);

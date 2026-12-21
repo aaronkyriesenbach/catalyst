@@ -90,6 +90,30 @@ describe("buildAwsExternalSecret", () => {
     ]);
   });
 
+  test("keeps property on a Parameter Store entry", () => {
+    const secret = plain(
+      buildAwsExternalSecret(
+        "token",
+        [
+          { remoteKey: "/lab53/platform/app/json", property: "name.first" },
+          { remoteKey: "/lab53/platform/app/plain", secretKey: "plain" },
+        ],
+        { store: "parameter-store" },
+      ),
+    );
+
+    expect(secret.spec.data).toEqual([
+      {
+        secretKey: "json",
+        remoteRef: { key: "/lab53/platform/app/json", property: "name.first" },
+      },
+      {
+        secretKey: "plain",
+        remoteRef: { key: "/lab53/platform/app/plain" },
+      },
+    ]);
+  });
+
   test("changes only the store ref between the two stores", () => {
     const secretsManager = plain(buildAwsExternalSecret("token", entries));
     const parameterStore = plain(

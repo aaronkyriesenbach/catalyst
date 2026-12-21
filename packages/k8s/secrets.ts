@@ -9,6 +9,7 @@ import {
   Password,
   type IPasswordSpec,
 } from "@kubernetes-models/external-secrets/generators.external-secrets.io/v1alpha1";
+import type { IPushSecretStoreRef } from "@kubernetes-models/external-secrets/external-secrets.io/v1alpha1";
 import { cluster } from "@catalyst/core/cluster";
 import { site } from "@catalyst/site";
 import {
@@ -54,20 +55,17 @@ export function parameterStoreRemoteKey(
   return `/${awsRemoteKey(namespace, name)}`;
 }
 
-export const AWS_STORE: ISecretStoreRef = {
-  name: awsSecretStoreRef.name,
-  kind: "ClusterSecretStore",
-};
+function clusterStoreRef(store: IPushSecretStoreRef): ISecretStoreRef {
+  return { name: store.name, kind: "ClusterSecretStore" };
+}
 
-export const AWS_PS_STORE: ISecretStoreRef = {
-  name: awsParameterStoreRef.name,
-  kind: "ClusterSecretStore",
-};
+export const AWS_STORE = clusterStoreRef(awsSecretStoreRef);
+
+export const AWS_PS_STORE = clusterStoreRef(awsParameterStoreRef);
 
 export type AwsStoreKind = "secrets-manager" | "parameter-store";
 
 type AwsExternalSecretEntry = {
-  /** The remote key in AWS Secrets Manager (e.g. "lab53/platform/chat/openrouter-api-key"). */
   remoteKey: string;
   /** The property within the secret to extract (or omit to extract the whole secret value). */
   property?: string;
@@ -77,13 +75,6 @@ type AwsExternalSecretEntry = {
   refreshInterval?: string;
 };
 
-/**
- * Build an ExternalSecret that reads one or more entries from a pre-existing
- * AWS Secrets Manager secret (not a generated secret).
- *
- * @param name - The Kubernetes Secret name to create.
- * @param entries - One or more remote-ref entries to pull.
- */
 export function buildAwsExternalSecret(
   name: string,
   entries: AwsExternalSecretEntry[],
