@@ -34,6 +34,11 @@ export const awsSecretsEgress: NetworkRule = {
   ports: tcp(443),
 };
 
+export const awsParameterStoreEgress: NetworkRule = {
+  peer: fqdns([`ssm.${site.irsa.region}.amazonaws.com`]),
+  ports: tcp(443),
+};
+
 export const acmeEgress: NetworkRule = {
   peer: fqdns([
     "acme-v02.api.letsencrypt.org",
