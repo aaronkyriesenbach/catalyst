@@ -143,6 +143,8 @@ export type Delivery = { artifactRepository: string };
 export type OidcSecretDelivery =
   { kind: "local" } | { kind: "pushed"; server: string; caBundle: string };
 
+export type AwsStoreKind = "secrets-manager" | "parameter-store";
+
 export type NetworkPolicySettings = {
   readonly exemptNamespaces: readonly string[];
 };
@@ -155,6 +157,7 @@ export type Cluster = {
   delivery: Delivery;
   networkPolicy?: NetworkPolicySettings;
   oidcSecrets?: OidcSecretDelivery;
+  bootstrapSecretStore?: AwsStoreKind;
   network: {
     podCidr: string;
     serviceCidr: string;

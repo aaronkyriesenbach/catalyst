@@ -2,7 +2,8 @@ import { StorageClass } from "kubernetes-models/storage.k8s.io/v1";
 import { parseAllDocuments } from "yaml";
 import type { ResourceLike, StaticApp } from "@catalyst/core/types";
 import { readFile } from "@catalyst/core/files";
-import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
+import { bootstrapSecretIds } from "@catalyst/k8s/bootstrap-secrets";
+import { buildAwsExternalSecret, secretSource } from "@catalyst/k8s/secrets";
 import {
   ISCSI_SCRATCH_STORAGE_CLASS,
   ISCSI_STORAGE_CLASS,
@@ -11,9 +12,9 @@ import { mirrorParameters } from "@catalyst/versions/images";
 import { site } from "@catalyst/site";
 import { iscsiDirPostRenderers } from "./truenas-csi/iscsi-dir-patch";
 
-const namespace = "truenas-csi";
+const namespace = bootstrapSecretIds.truenasApiCredentials.namespace;
 const storageClassName = ISCSI_STORAGE_CLASS;
-const credentialsSecretName = "truenas-api-credentials";
+const credentialsSecretName = bootstrapSecretIds.truenasApiCredentials.name;
 const credentialsProperty = "api-key";
 const defaultPool = "tank";
 const iscsiPort = 3260;
@@ -70,16 +71,17 @@ function manifestsApp(): StaticApp {
 }
 
 function chartApp(reclaimPolicy: "Delete" | "Retain"): StaticApp {
+  const source = secretSource(namespace, credentialsSecretName);
   const credentials = buildAwsExternalSecret(
     credentialsSecretName,
     [
       {
-        remoteKey: awsRemoteKey(namespace, credentialsSecretName),
+        remoteKey: source.remoteKey,
         property: credentialsProperty,
         secretKey: credentialsProperty,
       },
     ],
-    { namespace },
+    { namespace, store: source.store },
   );
 
   return {

@@ -8,7 +8,9 @@ import {
   awsRemoteKey,
   buildAwsExternalSecret,
   parameterStoreRemoteKey,
+  secretSource,
 } from "./secrets";
+import { bootstrapSecretIds } from "./bootstrap-secrets";
 
 type ExternalSecretManifest = {
   spec: {
@@ -21,6 +23,7 @@ type ExternalSecretManifest = {
 };
 
 const platform = await loadCluster("platform");
+const internal = await loadCluster("internal");
 
 function plain(resource: object): ExternalSecretManifest {
   return JSON.parse(JSON.stringify(resource)) as ExternalSecretManifest;
@@ -35,6 +38,48 @@ describe("parameterStoreRemoteKey", () => {
       expect(
         parameterStoreRemoteKey("truenas-csi", "truenas-api-credentials"),
       ).toBe("/lab53/platform/truenas-csi/truenas-api-credentials");
+    });
+  });
+});
+
+describe("secretSource", () => {
+  const truenas = bootstrapSecretIds.truenasApiCredentials;
+
+  test("puts a bootstrap secret in Parameter Store on a cluster that sets it", () => {
+    runInCluster(platform, () => {
+      expect(secretSource(truenas.namespace, truenas.name)).toEqual({
+        store: "parameter-store",
+        remoteKey: "/lab53/platform/truenas-csi/truenas-api-credentials",
+      });
+    });
+  });
+
+  test("keeps a bootstrap secret in Secrets Manager without the setting", () => {
+    runInCluster(internal, () => {
+      expect(internal.bootstrapSecretStore).toBeUndefined();
+      expect(secretSource(truenas.namespace, truenas.name)).toEqual({
+        store: "secrets-manager",
+        remoteKey: "lab53/internal/truenas-csi/truenas-api-credentials",
+      });
+    });
+  });
+
+  test("keeps a non-bootstrap secret in Secrets Manager on the platform", () => {
+    runInCluster(platform, () => {
+      expect(secretSource("apprise", "ses-credentials")).toEqual({
+        store: "secrets-manager",
+        remoteKey: "lab53/platform/apprise/ses-credentials",
+      });
+    });
+  });
+
+  test("covers every bootstrap id", () => {
+    runInCluster(platform, () => {
+      for (const id of Object.values(bootstrapSecretIds)) {
+        expect(secretSource(id.namespace, id.name).store).toBe(
+          "parameter-store",
+        );
+      }
     });
   });
 });

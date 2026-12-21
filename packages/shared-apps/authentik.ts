@@ -24,6 +24,7 @@ import {
   buildAwsExternalSecret,
   buildGeneratedSecret,
   ROTATING_CONSUMER_REFRESH_INTERVAL,
+  secretSource,
 } from "@catalyst/k8s/secrets";
 import { buildNamespaceSecretReader } from "@catalyst/k8s/cross-namespace";
 import {
@@ -63,7 +64,7 @@ export type ExternalOidcClient = {
   url: string;
   launchUrl: string;
   redirectPaths: readonly `/${string}`[];
-  secretRemoteKey: string;
+  secret: { readonly namespace: string; readonly name: string };
 };
 
 export type AuthentikOptions = {
@@ -235,6 +236,15 @@ function outpostWildcardRoutes(): HTTPRoute[] {
 export function authentik(options: AuthentikOptions = {}): StaticApp {
   const externalClients = options.externalClients ?? [];
   const smtpSecret = awsRemoteKey(name, "smtp-credentials");
+  const externalClientSecrets = externalClients.map((client) => {
+    const source = secretSource(client.secret.namespace, client.secret.name);
+
+    return buildAwsExternalSecret(
+      oidcSecretName(client.name),
+      [{ remoteKey: source.remoteKey, secretKey: "client_secret" }],
+      { template: clientSecretTemplate(client.name), store: source.store },
+    );
+  });
 
   const config: StaticApp = {
     kind: "static",
@@ -318,13 +328,7 @@ export function authentik(options: AuthentikOptions = {}): StaticApp {
               )
             : [],
         ),
-        ...externalClients.map((client) =>
-          buildAwsExternalSecret(
-            oidcSecretName(client.name),
-            [{ remoteKey: client.secretRemoteKey, secretKey: "client_secret" }],
-            { template: clientSecretTemplate(client.name) },
-          ),
-        ),
+        ...externalClientSecrets,
         ...(localOauth2Apps.length > 0
           ? buildNamespaceSecretReader({
               sourceNamespace: authentikNamespace,

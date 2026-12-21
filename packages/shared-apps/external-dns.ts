@@ -8,7 +8,12 @@ import {
   StatusGroup,
 } from "@catalyst/platform/status";
 import type { HelmRelease, StaticApp } from "@catalyst/core/types";
-import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
+import { bootstrapSecretIds } from "@catalyst/k8s/bootstrap-secrets";
+import {
+  awsRemoteKey,
+  buildAwsExternalSecret,
+  secretSource,
+} from "@catalyst/k8s/secrets";
 import { mirrorRepository } from "@catalyst/versions/images";
 import { readYaml } from "@catalyst/core/files";
 import { mergeValues } from "@catalyst/core/yaml";
@@ -95,13 +100,21 @@ export async function externalDns(
     },
   ]);
 
-  const unifiSecret = buildAwsExternalSecret(unifiSecretName, [
-    {
-      remoteKey: awsRemoteKey(name, "unifi-api-key"),
-      property: "api-key",
-      secretKey: "api-key",
-    },
-  ]);
+  const unifiSource = secretSource(
+    bootstrapSecretIds.externalDnsUnifiApiKey.namespace,
+    bootstrapSecretIds.externalDnsUnifiApiKey.name,
+  );
+  const unifiSecret = buildAwsExternalSecret(
+    unifiSecretName,
+    [
+      {
+        remoteKey: unifiSource.remoteKey,
+        property: "api-key",
+        secretKey: "api-key",
+      },
+    ],
+    { store: unifiSource.store },
+  );
 
   const helmReleases: HelmRelease[] = [
     {

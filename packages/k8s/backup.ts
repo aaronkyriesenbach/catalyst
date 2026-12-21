@@ -4,7 +4,7 @@ import { cron, type CronExpression } from "./cron";
 import type { ResourceLike } from "@catalyst/core/types";
 import { cluster } from "@catalyst/core/cluster";
 import { RESTIC_PASSWORD_PROPERTY, resticPasswordId } from "./restic-password";
-import { AWS_STORE, awsRemoteKey } from "./secrets";
+import { awsStoreRef, secretSource } from "./secrets";
 import { ISCSI_SCRATCH_STORAGE_CLASS, ISCSI_STORAGE_CLASS } from "./storage";
 
 const RESTIC_SERVER_URL = "rest:http://restic-server.restic-server:8000";
@@ -71,6 +71,10 @@ export function buildResticConfigSecret(
 ): ResourceLike[] {
   const secretName = options?.secretName ?? `${pvcName}-restic-config`;
   const repoUrl = `${options?.serverUrl ?? RESTIC_SERVER_URL}/${namespace}/${pvcName}`;
+  const passwordSource = secretSource(
+    resticPasswordId.namespace,
+    resticPasswordId.name,
+  );
 
   return [
     new ExternalSecret({
@@ -80,7 +84,7 @@ export function buildResticConfigSecret(
       },
       spec: {
         refreshInterval: "1h",
-        secretStoreRef: AWS_STORE,
+        secretStoreRef: awsStoreRef(passwordSource.store),
         target: {
           name: secretName,
           template: {
@@ -94,10 +98,7 @@ export function buildResticConfigSecret(
           {
             secretKey: "password",
             remoteRef: {
-              key: awsRemoteKey(
-                resticPasswordId.namespace,
-                resticPasswordId.name,
-              ),
+              key: passwordSource.remoteKey,
               property: RESTIC_PASSWORD_PROPERTY,
             },
           },

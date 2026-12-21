@@ -11,12 +11,14 @@ import {
 } from "@kubernetes-models/external-secrets/generators.external-secrets.io/v1alpha1";
 import type { IPushSecretStoreRef } from "@kubernetes-models/external-secrets/external-secrets.io/v1alpha1";
 import { cluster } from "@catalyst/core/cluster";
+import type { AwsStoreKind } from "@catalyst/core/types";
 import { site } from "@catalyst/site";
 import {
   awsParameterStoreRef,
   awsSecretStoreRef,
   clusterGeneratorRef,
 } from "./external-secrets";
+import { isBootstrapSecret } from "./bootstrap-secrets";
 
 export type PasswordEncoding =
   "raw" | "base64" | "base64url" | "base32" | "hex";
@@ -63,7 +65,26 @@ export const AWS_STORE = clusterStoreRef(awsSecretStoreRef);
 
 export const AWS_PS_STORE = clusterStoreRef(awsParameterStoreRef);
 
-export type AwsStoreKind = "secrets-manager" | "parameter-store";
+export function awsStoreRef(store: AwsStoreKind): ISecretStoreRef {
+  return store === "parameter-store" ? AWS_PS_STORE : AWS_STORE;
+}
+
+export type SecretSource = { store: AwsStoreKind; remoteKey: string };
+
+export function secretSource(namespace: string, name: string): SecretSource {
+  const store =
+    (isBootstrapSecret(namespace, name)
+      ? cluster.bootstrapSecretStore
+      : undefined) ?? "secrets-manager";
+
+  return {
+    store,
+    remoteKey:
+      store === "parameter-store"
+        ? parameterStoreRemoteKey(namespace, name)
+        : awsRemoteKey(namespace, name),
+  };
+}
 
 type AwsExternalSecretEntry = {
   remoteKey: string;
@@ -88,8 +109,7 @@ export function buildAwsExternalSecret(
     metadata: { name, namespace: options?.namespace },
     spec: {
       refreshInterval: entries[0]?.refreshInterval ?? "1h",
-      secretStoreRef:
-        options?.store === "parameter-store" ? AWS_PS_STORE : AWS_STORE,
+      secretStoreRef: awsStoreRef(options?.store ?? "secrets-manager"),
       target: {
         name,
         ...(options?.template && { template: options.template }),

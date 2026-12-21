@@ -1,3 +1,4 @@
+import { bootstrapSecretIds } from "@catalyst/k8s/bootstrap-secrets";
 import { site } from "@catalyst/site";
 import { oidcIssuer } from "./authentik-host";
 
@@ -11,7 +12,4 @@ export const dexHostname = `dex.int.${site.domain}`;
 
 export const dexCallbackPath = "/callback";
 
-export const omniSsoSecret = {
-  namespace: "authentik",
-  name: "oidc-client-omni-dex",
-} as const;
+export const omniSsoSecret = bootstrapSecretIds.omniDexOidcClient;
