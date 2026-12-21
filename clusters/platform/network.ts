@@ -52,8 +52,6 @@ export const openbaoNamespacePods = pods("openbao");
 
 export const openbaoSnapshotPods = pods("openbao", openbaoSnapshotLabels);
 
-export const openbaoServerPods = pods("openbao", openbaoServerLabels);
-
 export const esoControllerPods = pods("external-secrets", {
   "app.kubernetes.io/name": "external-secrets",
 });
