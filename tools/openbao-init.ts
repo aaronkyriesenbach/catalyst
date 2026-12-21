@@ -22,7 +22,7 @@ export const usage = `Usage: bun run openbao-init [--status | --resume | --gener
   --resume         Finish an initialisation whose Parameter Store write failed:
                    put the staged recovery key, then delete the staged file.
   --generate-root  Break glass: read the recovery key from Parameter Store, run
-                   bao operator generate-root and write a new root token to its
+                   the legacy sys/generate-root API on the loopback listener and write a new root token to its
                    0600 file. Revoke it with --revoke-root when done.
   --revoke-root    After openbao-config has applied: prove the AppRole login,
                    revoke the root token and delete its file.
@@ -36,6 +36,8 @@ export const namespace = "openbao";
 export const podName = "openbao-0";
 export const defaultAddress = "https://bao.int.lab53.net";
 export const breakGlassAddress = "https://127.0.0.1:8210";
+export const generateRootAttemptPath = "sys/generate-root/attempt";
+export const generateRootUpdatePath = "sys/generate-root/update";
 export const recoveryKeyParameter = awsParameterKey(
   parameterStoreCluster,
   "openbao",
@@ -107,8 +109,6 @@ const REDACTED = "[redacted]";
 const NOT_FOUND_MARKER = "ParameterNotFound";
 const APPROLE_POLICY = "pulumi-writer";
 const TOKEN_PATTERN = /^[A-Za-z0-9._-]+$/;
-const DECODE_SCRIPT =
-  'read -r OTP; exec bao operator generate-root -decode=- -otp="$OTP"';
 
 export function defaultPaths(home: string): Paths {
   return {
@@ -227,8 +227,13 @@ export function interpretInitOutput(stdout: string): InitResult {
   return { recoveryKey, rootToken };
 }
 
+function responseData(stdout: string, what: string): Maybe {
+  const parsed = parseJson(stdout, what);
+  return field(parsed, "data") ?? parsed;
+}
+
 export function interpretGenerateRootStart(stdout: string): GenerateRootStart {
-  const parsed = parseJson(stdout, "bao operator generate-root -init output");
+  const parsed = responseData(stdout, "generate-root attempt output");
   const nonce = field(parsed, "nonce");
   const otp = field(parsed, "otp");
 
@@ -238,7 +243,7 @@ export function interpretGenerateRootStart(stdout: string): GenerateRootStart {
     typeof otp !== "string" ||
     otp === ""
   ) {
-    throw new Error("generate-root -init output lacked a nonce or an OTP");
+    throw new Error("generate-root attempt output lacked a nonce or an OTP");
   }
 
   return { nonce, otp };
@@ -246,19 +251,19 @@ export function interpretGenerateRootStart(stdout: string): GenerateRootStart {
 
 export function interpretGenerateRootStarted(stdout: string): boolean {
   const started = field(
-    parseJson(stdout, "bao operator generate-root -status output"),
+    responseData(stdout, "generate-root status output"),
     "started",
   );
 
   if (typeof started !== "boolean") {
-    throw new Error("generate-root -status output lacked started");
+    throw new Error("generate-root status output lacked started");
   }
 
   return started;
 }
 
 export function interpretEncodedToken(stdout: string): string {
-  const parsed = parseJson(stdout, "bao operator generate-root output");
+  const parsed = responseData(stdout, "generate-root update output");
 
   if (field(parsed, "complete") !== true) {
     throw new Error("generate-root did not complete with the recovery key");
@@ -274,24 +279,23 @@ export function interpretEncodedToken(stdout: string): string {
   return encoded;
 }
 
-export function interpretDecodedToken(stdout: string): string {
-  const trimmed = stdout.trim();
-  let candidate = "";
+export function decodeRootToken(encoded: string, otp: string): string {
+  const encodedBytes = Buffer.from(encoded, "base64");
+  const otpBytes = Buffer.from(otp, "utf8");
 
-  if (trimmed.startsWith("{")) {
-    const parsed = parseJson(trimmed, "bao decode output");
-    const token = field(parsed, "token") ?? field(parsed, "root_token");
-    candidate = typeof token === "string" ? token : "";
-  } else {
-    const lastLine = trimmed.split("\n").at(-1) ?? "";
-    candidate = lastLine.trim().split(/\s+/).at(-1) ?? "";
+  if (encodedBytes.length === 0 || encodedBytes.length !== otpBytes.length) {
+    throw new Error("the encoded token and the OTP differ in length");
   }
 
-  if (!TOKEN_PATTERN.test(candidate)) {
-    throw new Error("bao decode output did not contain a token");
+  const decoded = Buffer.from(
+    encodedBytes.map((byte, index) => byte ^ (otpBytes[index] ?? 0)),
+  ).toString("utf8");
+
+  if (!TOKEN_PATTERN.test(decoded)) {
+    throw new Error("the decoded value is not a token");
   }
 
-  return candidate;
+  return decoded;
 }
 
 export function redact(text: string, secrets: readonly string[]): string {
@@ -649,19 +653,18 @@ export async function generateRoot(deps: Dependencies): Promise<void> {
     step(deps, "check that no generate-root attempt is running");
     const attempt = await runChecked(
       deps,
-      "generate-root -status",
+      "generate-root status",
       generateRootCommand([
         "bao",
-        "operator",
-        "generate-root",
-        "-status",
+        "read",
         "-format=json",
+        generateRootAttemptPath,
       ]),
     );
 
     if (interpretGenerateRootStarted(attempt)) {
       throw new Error(
-        "a generate-root attempt is already running; cancel it with: kubectl --context platform -n openbao exec openbao-0 -- bao operator generate-root -cancel",
+        "a generate-root attempt is already running; cancel it with: kubectl --context platform -n openbao exec openbao-0 -- env BAO_ADDR=https://127.0.0.1:8210 bao delete sys/generate-root/attempt",
       );
     }
 
@@ -669,13 +672,13 @@ export async function generateRoot(deps: Dependencies): Promise<void> {
     const start = interpretGenerateRootStart(
       await runChecked(
         deps,
-        "generate-root -init",
+        "generate-root start",
         generateRootCommand([
           "bao",
-          "operator",
-          "generate-root",
-          "-init",
+          "write",
           "-format=json",
+          "-f",
+          generateRootAttemptPath,
         ]),
       ),
     );
@@ -690,29 +693,22 @@ export async function generateRoot(deps: Dependencies): Promise<void> {
         generateRootCommand(
           [
             "bao",
-            "operator",
-            "generate-root",
+            "write",
             "-format=json",
-            `-nonce=${start.nonce}`,
-            "-",
+            generateRootUpdatePath,
+            "key=-",
+            `nonce=${start.nonce}`,
           ],
           true,
         ),
-        `${parameter.value}\n`,
+        parameter.value,
       ),
     );
     attemptOpen = false;
     secrets.push(encoded);
 
-    step(deps, "decode the token");
-    const token = interpretDecodedToken(
-      await runChecked(
-        deps,
-        "generate-root decode",
-        generateRootCommand(["sh", "-c", DECODE_SCRIPT], true),
-        `${start.otp}\n${encoded}\n`,
-      ),
-    );
+    step(deps, "decode the token on the workstation");
+    const token = decodeRootToken(encoded, start.otp);
     secrets.push(token);
 
     step(deps, "write the root token file");
@@ -736,7 +732,7 @@ export async function generateRoot(deps: Dependencies): Promise<void> {
     if (attemptOpen) {
       await deps.run(
         "kubectl",
-        generateRootCommand(["bao", "operator", "generate-root", "-cancel"]),
+        generateRootCommand(["bao", "delete", generateRootAttemptPath]),
       );
     }
 
