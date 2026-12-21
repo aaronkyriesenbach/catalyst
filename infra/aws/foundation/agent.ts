@@ -1,7 +1,9 @@
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
+import { agentBoundaryArnFor } from "@catalyst/infra/agent-boundary";
 import { irsaIssuerHost } from "@catalyst/infra/irsa";
 import { site } from "@catalyst/site";
+import { agentBoundary } from "./boundary";
 import { pkiKey } from "./kms";
 import { backupBucket } from "./omni-backup";
 import { emailIdentity } from "./ses";
@@ -14,42 +16,54 @@ const region = site.irsa.region;
 const prefix = site.awsSecretsPrefix;
 const account = aws.getCallerIdentityOutput().accountId;
 
-const userActions = [
-  "iam:CreateUser",
-  "iam:DeleteUser",
+const userReadActions = [
   "iam:GetUser",
-  "iam:UpdateUser",
-  "iam:TagUser",
-  "iam:UntagUser",
   "iam:ListUserTags",
-  "iam:PutUserPolicy",
-  "iam:GetUserPolicy",
-  "iam:DeleteUserPolicy",
   "iam:ListUserPolicies",
+  "iam:GetUserPolicy",
   "iam:ListAttachedUserPolicies",
   "iam:ListGroupsForUser",
-  "iam:CreateAccessKey",
-  "iam:DeleteAccessKey",
-  "iam:UpdateAccessKey",
   "iam:ListAccessKeys",
 ];
 
-const roleActions = [
-  "iam:CreateRole",
-  "iam:DeleteRole",
+const userMutateActions = [
+  "iam:DeleteUser",
+  "iam:UpdateUser",
+  "iam:TagUser",
+  "iam:UntagUser",
+  "iam:CreateAccessKey",
+  "iam:DeleteAccessKey",
+  "iam:UpdateAccessKey",
+];
+
+const userBoundedActions = [
+  "iam:PutUserPolicy",
+  "iam:DeleteUserPolicy",
+  "iam:PutUserPermissionsBoundary",
+];
+
+const roleReadActions = [
   "iam:GetRole",
+  "iam:ListRoleTags",
+  "iam:ListRolePolicies",
+  "iam:GetRolePolicy",
+  "iam:ListAttachedRolePolicies",
+  "iam:ListInstanceProfilesForRole",
+];
+
+const roleMutateActions = [
+  "iam:DeleteRole",
   "iam:UpdateRole",
   "iam:UpdateRoleDescription",
   "iam:UpdateAssumeRolePolicy",
   "iam:TagRole",
   "iam:UntagRole",
-  "iam:ListRoleTags",
+];
+
+const roleBoundedActions = [
   "iam:PutRolePolicy",
-  "iam:GetRolePolicy",
   "iam:DeleteRolePolicy",
-  "iam:ListRolePolicies",
-  "iam:ListAttachedRolePolicies",
-  "iam:ListInstanceProfilesForRole",
+  "iam:PutRolePermissionsBoundary",
 ];
 
 const oidcProviderActions = [
@@ -77,16 +91,27 @@ const agentReadActions = [
   "iam:ListPolicyTags",
 ];
 
-const agentWriteActions = [
-  "iam:Put*",
-  "iam:Create*",
-  "iam:Update*",
-  "iam:Delete*",
-  "iam:Attach*",
-  "iam:Detach*",
-  "iam:Tag*",
-  "iam:Untag*",
-  "iam:SetDefaultPolicyVersion",
+const identityManagementActions = [
+  "ses:CreateEmailIdentity",
+  "ses:GetEmailIdentity",
+  "ses:DeleteEmailIdentity",
+  "ses:PutEmailIdentityDkimAttributes",
+  "ses:PutEmailIdentityDkimSigningAttributes",
+  "ses:PutEmailIdentityMailFromAttributes",
+  "ses:PutEmailIdentityConfigurationSetAttributes",
+  "ses:PutEmailIdentityFeedbackAttributes",
+  "ses:TagResource",
+  "ses:UntagResource",
+  "ses:ListTagsForResource",
+];
+
+const backupBucketReadActions = [
+  "s3:ListBucket",
+  "s3:GetBucket*",
+  "s3:GetEncryptionConfiguration",
+  "s3:GetLifecycleConfiguration",
+  "s3:GetAccelerateConfiguration",
+  "s3:GetReplicationConfiguration",
 ];
 
 const dataPolicyDocument = pulumi
@@ -152,20 +177,24 @@ const dataPolicyDocument = pulumi
           Resource: "*",
         },
         {
-          Sid: "OwnedBuckets",
+          Sid: "OidcBucket",
           Effect: "Allow",
           Action: "s3:*",
           Resource: [
             `arn:aws:s3:::${site.irsa.bucket}`,
             `arn:aws:s3:::${site.irsa.bucket}/*`,
-            backupArn,
-            `${backupArn}/*`,
           ],
         },
         {
-          Sid: "EmailIdentity",
+          Sid: "BackupBucketConfigurationRead",
           Effect: "Allow",
-          Action: "ses:*",
+          Action: backupBucketReadActions,
+          Resource: backupArn,
+        },
+        {
+          Sid: "EmailIdentityManagement",
+          Effect: "Allow",
+          Action: identityManagementActions,
           Resource: identityArn,
         },
         {
@@ -178,25 +207,60 @@ const dataPolicyDocument = pulumi
     }),
   );
 
-const iamPolicyDocument = account.apply((accountId) =>
-  JSON.stringify({
+const iamPolicyDocument = account.apply((accountId) => {
+  const boundaryArn = agentBoundaryArnFor(accountId);
+  const bounded = { StringEquals: { "iam:PermissionsBoundary": boundaryArn } };
+  const users = managedUsers.map(
+    (name) => `arn:aws:iam::${accountId}:user/${name}`,
+  );
+  const roles = managedRoles.map(
+    (name) => `arn:aws:iam::${accountId}:role/${name}`,
+  );
+  const own = [
+    `arn:aws:iam::${accountId}:user/${agentName}`,
+    `arn:aws:iam::${accountId}:policy/${agentName}-*`,
+  ];
+
+  return JSON.stringify({
     Version: "2012-10-17",
     Statement: [
       {
-        Sid: "ManagedUsers",
+        Sid: "ManagedUsersRead",
         Effect: "Allow",
-        Action: userActions,
-        Resource: managedUsers.map(
-          (name) => `arn:aws:iam::${accountId}:user/${name}`,
-        ),
+        Action: userReadActions,
+        Resource: users,
       },
       {
-        Sid: "ManagedRoles",
+        Sid: "ManagedUsersMutate",
         Effect: "Allow",
-        Action: roleActions,
-        Resource: managedRoles.map(
-          (name) => `arn:aws:iam::${accountId}:role/${name}`,
-        ),
+        Action: userMutateActions,
+        Resource: users,
+      },
+      {
+        Sid: "ManagedUsersBounded",
+        Effect: "Allow",
+        Action: userBoundedActions,
+        Resource: users,
+        Condition: bounded,
+      },
+      {
+        Sid: "ManagedRolesRead",
+        Effect: "Allow",
+        Action: roleReadActions,
+        Resource: roles,
+      },
+      {
+        Sid: "ManagedRolesMutate",
+        Effect: "Allow",
+        Action: roleMutateActions,
+        Resource: roles,
+      },
+      {
+        Sid: "ManagedRolesBounded",
+        Effect: "Allow",
+        Action: roleBoundedActions,
+        Resource: roles,
+        Condition: bounded,
       },
       {
         Sid: "OidcProviders",
@@ -214,23 +278,26 @@ const iamPolicyDocument = account.apply((accountId) =>
         Sid: "ReadOwnPrincipal",
         Effect: "Allow",
         Action: agentReadActions,
-        Resource: [
-          `arn:aws:iam::${accountId}:user/${agentName}`,
-          `arn:aws:iam::${accountId}:policy/${agentName}-*`,
-        ],
+        Resource: own,
       },
       {
         Sid: "ProtectOwnPrincipal",
         Effect: "Deny",
-        Action: agentWriteActions,
-        Resource: [
-          `arn:aws:iam::${accountId}:user/${agentName}`,
-          `arn:aws:iam::${accountId}:policy/${agentName}-*`,
+        NotAction: agentReadActions,
+        Resource: own,
+      },
+      {
+        Sid: "ProtectBoundaries",
+        Effect: "Deny",
+        Action: [
+          "iam:DeleteUserPermissionsBoundary",
+          "iam:DeleteRolePermissionsBoundary",
         ],
+        Resource: [...users, ...roles],
       },
     ],
-  }),
-);
+  });
+});
 
 const agentUser = new aws.iam.User(
   agentName,
@@ -263,5 +330,6 @@ new aws.iam.UserPolicyAttachment(`${agentName}-iam`, {
 const agentKey = new aws.iam.AccessKey(agentName, { user: agentUser.name });
 
 export const agentUserArn = agentUser.arn;
+export const agentBoundaryPolicyArn = agentBoundary.arn;
 export const agentAccessKeyId = agentKey.id;
 export const agentSecretAccessKey = pulumi.secret(agentKey.secret);

@@ -1,5 +1,6 @@
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
+import { agentBoundaryArn } from "@catalyst/infra/agent-boundary";
 import { appriseSesCredentials, authentikSmtpCredentials } from "./inventory";
 import { ownedSecret } from "./owned";
 
@@ -12,7 +13,10 @@ const config = new pulumi.Config();
 const accountId = aws.getCallerIdentityOutput().accountId;
 
 function sesSender(name: string, actions: string[]): aws.iam.AccessKey {
-  const user = new aws.iam.User(name, { name });
+  const user = new aws.iam.User(name, {
+    name,
+    permissionsBoundary: agentBoundaryArn,
+  });
 
   new aws.iam.UserPolicy(name, {
     user: user.name,

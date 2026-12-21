@@ -1,6 +1,7 @@
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
 import * as random from "@pulumi/random";
+import { agentBoundary } from "./boundary";
 
 const suffix = new random.RandomId("backup-bucket-suffix", { byteLength: 4 });
 
@@ -43,7 +44,10 @@ new aws.s3.BucketLifecycleConfiguration("omni-backups", {
   ],
 });
 
-const backupUser = new aws.iam.User("omni-backup", { name: "omni-backup" });
+const backupUser = new aws.iam.User("omni-backup", {
+  name: "omni-backup",
+  permissionsBoundary: agentBoundary.arn,
+});
 
 new aws.iam.UserPolicy("omni-backup", {
   user: backupUser.name,
