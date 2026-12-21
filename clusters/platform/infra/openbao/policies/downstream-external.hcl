@@ -25,3 +25,11 @@ path "secret/data/shared/rustnzb/api-key" {
 path "secret/data/oidc/external/*" {
   capabilities = ["read"]
 }
+
+path "pki-external/sign/external-certs" {
+  capabilities = ["update"]
+}
+
+path "pki-external/issue/external-certs" {
+  capabilities = ["update"]
+}

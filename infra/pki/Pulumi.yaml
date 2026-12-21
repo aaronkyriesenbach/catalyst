@@ -1,3 +1,6 @@
 name: lab-pki
-description: Lab root CA and one intermediate CA per cluster.
+description: Lab root CA, cluster intermediates and the OpenBao PKI mounts.
 runtime: bun
+config:
+  vault:skipChildToken:
+    value: "true"

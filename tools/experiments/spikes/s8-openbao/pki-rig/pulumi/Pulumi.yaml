@@ -1,0 +1,6 @@
+name: p5-1-pki-rig
+description: Applies the OpenBao part of infra/pki to the throwaway rig.
+runtime: bun
+config:
+  vault:skipChildToken:
+    value: "true"

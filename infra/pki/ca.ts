@@ -6,7 +6,9 @@ const CA_USES = ["cert_signing", "crl_signing"];
 const KEY_OPTIONS = { algorithm: "ECDSA", ecdsaCurve: "P384" } as const;
 const ORGANIZATION = "lab53";
 
-const rootKey = new tls.PrivateKey("root", KEY_OPTIONS, { protect: true });
+export const rootKey = new tls.PrivateKey("root", KEY_OPTIONS, {
+  protect: true,
+});
 
 export const rootCert = new tls.SelfSignedCert(
   "root",
