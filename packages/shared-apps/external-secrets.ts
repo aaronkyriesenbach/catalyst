@@ -1,5 +1,6 @@
 import {
   type AwsSecretStoreAuth,
+  buildAwsParameterStore,
   buildAwsSecretStore,
   clusterGenerator,
   EXTERNAL_SECRETS_SERVICE_ACCOUNT,
@@ -12,6 +13,7 @@ const externalSecretsImage = "ghcr.io/external-secrets/external-secrets";
 
 export type ExternalSecretsOptions = {
   auth: AwsSecretStoreAuth;
+  parameterStore?: boolean;
 };
 
 function serviceAccountValues(auth: AwsSecretStoreAuth): HelmRelease["values"] {
@@ -41,7 +43,11 @@ export function externalSecrets(options: ExternalSecretsOptions): StaticApp {
         ),
       ],
     },
-    resources: [clusterGenerator, buildAwsSecretStore(options.auth)],
+    resources: [
+      clusterGenerator,
+      buildAwsSecretStore(options.auth),
+      ...(options.parameterStore ? [buildAwsParameterStore(options.auth)] : []),
+    ],
     helmReleases: [
       {
         chart: "externalSecrets",

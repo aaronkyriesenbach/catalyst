@@ -30,7 +30,9 @@ export const clusterGeneratorRef: IGeneratorRef = {
 };
 
 const AWS_SM_STORE_NAME = "aws-secrets-manager";
+const AWS_PS_STORE_NAME = "aws-parameter-store";
 const AWS_SM_CREDENTIALS_SECRET = "aws-sm-credentials";
+const AWS_REGION = "us-east-1";
 
 export const EXTERNAL_SECRETS_NAMESPACE = "external-secrets";
 export const EXTERNAL_SECRETS_SERVICE_ACCOUNT = "external-secrets";
@@ -68,16 +70,18 @@ function irsaAuth() {
   };
 }
 
-export function buildAwsSecretStore(
+function buildAwsStore(
+  name: string,
+  service: "SecretsManager" | "ParameterStore",
   auth: AwsSecretStoreAuth,
 ): ClusterSecretStore {
   return new ClusterSecretStore({
-    metadata: { name: AWS_SM_STORE_NAME },
+    metadata: { name },
     spec: {
       provider: {
         aws: {
-          service: "SecretsManager",
-          region: "us-east-1",
+          service,
+          region: AWS_REGION,
           auth: auth.kind === "irsa" ? irsaAuth() : staticKeyAuth(),
         },
       },
@@ -85,7 +89,22 @@ export function buildAwsSecretStore(
   });
 }
 
-export const awsSecretStoreRef: IPushSecretStoreRef = {
-  name: AWS_SM_STORE_NAME,
-  kind: "ClusterSecretStore",
-};
+export function buildAwsSecretStore(
+  auth: AwsSecretStoreAuth,
+): ClusterSecretStore {
+  return buildAwsStore(AWS_SM_STORE_NAME, "SecretsManager", auth);
+}
+
+export function buildAwsParameterStore(
+  auth: AwsSecretStoreAuth,
+): ClusterSecretStore {
+  return buildAwsStore(AWS_PS_STORE_NAME, "ParameterStore", auth);
+}
+
+function clusterStoreRef(name: string): IPushSecretStoreRef {
+  return { name, kind: "ClusterSecretStore" };
+}
+
+export const awsSecretStoreRef = clusterStoreRef(AWS_SM_STORE_NAME);
+
+export const awsParameterStoreRef = clusterStoreRef(AWS_PS_STORE_NAME);
