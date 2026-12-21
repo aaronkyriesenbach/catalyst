@@ -1,16 +1,27 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   type CommandResult,
   type Dependencies,
   type Fetcher,
   type Paths,
   type SecretFiles,
+  generateRoot,
   initialise,
+  interpretDecodedToken,
+  interpretEncodedToken,
+  interpretGenerateRootStart,
+  interpretGenerateRootStarted,
   interpretInitOutput,
   interpretStatus,
+  nodeFiles,
   parseArguments,
   recoveryKeyParameter,
   redact,
+  requireHttps,
+  resumeInit,
   revokeRoot,
   showStatus,
 } from "./openbao-init";
@@ -20,6 +31,10 @@ const ROOT_TOKEN = "s.root-token-value";
 const CLIENT_TOKEN = "s.approle-token-value";
 const ROLE_ID = "role-id-value";
 const SECRET_ID = "secret-id-value";
+const OTP = "otp-value-1234";
+const NONCE = "nonce-value";
+const ENCODED = "encoded-token-value";
+const NEW_TOKEN = "s.generated-root-token";
 
 const paths: Paths = {
   rootTokenFile: "/scratch/openbao-root-token",
@@ -85,20 +100,27 @@ interface Rig {
   readonly deps: Dependencies;
   readonly files: MemoryFiles;
   readonly commands: string[][];
+  readonly stdins: (string | undefined)[];
   readonly output: string[];
 }
 
 function rig(
-  respond: (command: string, args: readonly string[]) => CommandResult,
+  respond: (
+    command: string,
+    args: readonly string[],
+    stdin?: string,
+  ) => CommandResult,
   fetcher: Fetcher = async () => new Response("", { status: 500 }),
   files = new MemoryFiles(),
 ): Rig {
   const commands: string[][] = [];
+  const stdins: (string | undefined)[] = [];
   const output: string[] = [];
   const deps: Dependencies = {
-    run: async (command, args) => {
+    run: async (command, args, stdin) => {
       commands.push([command, ...args]);
-      return respond(command, args);
+      stdins.push(stdin);
+      return respond(command, args, stdin);
     },
     files,
     fetch: fetcher,
@@ -106,7 +128,7 @@ function rig(
     paths,
     address: "https://bao.test",
   };
-  return { deps, files, commands, output };
+  return { deps, files, commands, stdins, output };
 }
 
 function freshInstall(command: string, args: readonly string[]): CommandResult {
@@ -137,6 +159,8 @@ describe("parseArguments", () => {
   test("recognises each flag", () => {
     expect(parseArguments(["--status"])).toBe("status");
     expect(parseArguments(["--revoke-root"])).toBe("revoke-root");
+    expect(parseArguments(["--resume"])).toBe("resume");
+    expect(parseArguments(["--generate-root"])).toBe("generate-root");
     expect(parseArguments(["--help"])).toBe("help");
   });
 
@@ -296,9 +320,123 @@ describe("initialise", () => {
 
     expect(message).toContain("put-parameter failed");
     expect(message).toContain(paths.recoveryKeyStaging);
+    expect(message).toContain("--resume");
     expect(message).not.toContain(RECOVERY_KEY);
     expect(files.entries.get(paths.recoveryKeyStaging)).toBe(RECOVERY_KEY);
     expect(files.entries.get(paths.rootTokenFile)).toBe(ROOT_TOKEN);
+  });
+
+  test("both files exist before the Parameter Store write", async () => {
+    const seen: boolean[] = [];
+    const files = new MemoryFiles();
+    const { deps } = rig(
+      (command, args) => {
+        if (args.includes("put-parameter")) {
+          seen.push(
+            files.exists(paths.recoveryKeyStaging) &&
+              files.exists(paths.rootTokenFile),
+          );
+        }
+
+        return freshInstall(command, args);
+      },
+      undefined,
+      files,
+    );
+    await initialise(deps);
+    expect(seen).toEqual([true]);
+  });
+
+  test("a failed put is finished by --resume", async () => {
+    const files = new MemoryFiles();
+    const first = rig(
+      (command, args) =>
+        args.includes("put-parameter")
+          ? fail("throttled")
+          : freshInstall(command, args),
+      undefined,
+      files,
+    );
+    await expect(initialise(first.deps)).rejects.toThrow("--resume");
+    expect(files.exists(paths.recoveryKeyStaging)).toBe(true);
+
+    const second = rig(
+      (command, args) => {
+        if (command === "kubectl") {
+          return ok(initialisedUnsealed);
+        }
+
+        return freshInstall(command, args);
+      },
+      undefined,
+      files,
+    );
+    await resumeInit(second.deps);
+
+    const put = second.commands.find((command) =>
+      command.includes("put-parameter"),
+    );
+    expect(put).toContain(`file://${paths.recoveryKeyStaging}`);
+    expect(files.exists(paths.recoveryKeyStaging)).toBe(false);
+    expect(files.entries.get(paths.rootTokenFile)).toBe(ROOT_TOKEN);
+    expect(second.output.join("\n")).not.toContain(RECOVERY_KEY);
+  });
+});
+
+describe("resumeInit", () => {
+  function staged(): MemoryFiles {
+    const files = new MemoryFiles();
+    files.entries.set(paths.recoveryKeyStaging, RECOVERY_KEY);
+    return files;
+  }
+
+  function initialisedRig(parameter: CommandResult, files: MemoryFiles): Rig {
+    return rig(
+      (command, args) => {
+        if (command === "kubectl") {
+          return ok(initialisedUnsealed);
+        }
+
+        return args.includes("get-parameter")
+          ? parameter
+          : freshInstall(command, args);
+      },
+      undefined,
+      files,
+    );
+  }
+
+  test("an identical parameter is not rewritten", async () => {
+    const files = staged();
+    const { deps, commands } = initialisedRig(ok(`${RECOVERY_KEY}\n`), files);
+    await resumeInit(deps);
+    expect(commands.some((command) => command.includes("put-parameter"))).toBe(
+      false,
+    );
+    expect(files.exists(paths.recoveryKeyStaging)).toBe(false);
+  });
+
+  test("a different parameter stops the resume and is redacted", async () => {
+    const files = staged();
+    const { deps } = initialisedRig(ok("other-value"), files);
+    let message = "";
+
+    try {
+      await resumeInit(deps);
+    } catch (error) {
+      message = String(error);
+    }
+
+    expect(message).toContain("different value");
+    expect(files.exists(paths.recoveryKeyStaging)).toBe(true);
+  });
+
+  test("needs an initialised server and a staged file", async () => {
+    const uninit = rig(freshInstall, undefined, staged());
+    await expect(resumeInit(uninit.deps)).rejects.toThrow("not initialised");
+
+    const none = initialisedRig(fail("x"), new MemoryFiles());
+    await expect(resumeInit(none.deps)).rejects.toThrow("nothing to resume");
   });
 });
 
@@ -423,5 +561,254 @@ describe("revokeRoot", () => {
     expect(message).toContain("[redacted]");
     expect(message).not.toContain(SECRET_ID);
     expect(message).not.toContain(ROOT_TOKEN);
+  });
+
+  test("refuses a plain http address before any request", async () => {
+    const recorded: Recorded[] = [];
+    const { deps } = rig(
+      () => ok(),
+      openBaoFetch(recorded, 403),
+      revokeFiles(),
+    );
+    await expect(
+      revokeRoot({ ...deps, address: "http://bao.test" }),
+    ).rejects.toThrow("https://");
+    expect(recorded).toHaveLength(0);
+  });
+});
+
+describe("requireHttps", () => {
+  test("accepts https and rejects everything else", () => {
+    expect(() => requireHttps("https://bao.int.lab53.net")).not.toThrow();
+    expect(() => requireHttps("http://bao.int.lab53.net")).toThrow("https://");
+    expect(() => requireHttps("bao.int.lab53.net")).toThrow("valid URL");
+  });
+});
+
+describe("generate-root interpreters", () => {
+  test("reads the nonce and the OTP", () => {
+    expect(
+      interpretGenerateRootStart(JSON.stringify({ nonce: NONCE, otp: OTP })),
+    ).toEqual({ nonce: NONCE, otp: OTP });
+    expect(() => interpretGenerateRootStart("{}")).toThrow("lacked");
+  });
+
+  test("reads whether an attempt is running", () => {
+    expect(
+      interpretGenerateRootStarted(JSON.stringify({ started: true })),
+    ).toBe(true);
+    expect(() => interpretGenerateRootStarted("{}")).toThrow("lacked");
+  });
+
+  test("needs a completed attempt with an encoded token", () => {
+    expect(
+      interpretEncodedToken(
+        JSON.stringify({ complete: true, encoded_token: ENCODED }),
+      ),
+    ).toBe(ENCODED);
+    expect(() =>
+      interpretEncodedToken(JSON.stringify({ complete: false })),
+    ).toThrow("did not complete");
+  });
+
+  test("decodes JSON, table and bare output", () => {
+    expect(interpretDecodedToken(JSON.stringify({ token: NEW_TOKEN }))).toBe(
+      NEW_TOKEN,
+    );
+    expect(interpretDecodedToken(`Root token    ${NEW_TOKEN}\n`)).toBe(
+      NEW_TOKEN,
+    );
+    expect(interpretDecodedToken(`${NEW_TOKEN}\n`)).toBe(NEW_TOKEN);
+    expect(() => interpretDecodedToken("")).toThrow("did not contain");
+    expect(() => interpretDecodedToken("error: bad otp!")).toThrow(
+      "did not contain",
+    );
+  });
+});
+
+function generateRootResponder(
+  command: string,
+  args: readonly string[],
+  stdin?: string,
+): CommandResult {
+  if (command === "aws") {
+    return args.includes("get-caller-identity")
+      ? ok("arn:aws:iam::123456789012:user/catalyst-agent\n")
+      : ok(`${RECOVERY_KEY}\n`);
+  }
+
+  if (args.includes("status")) {
+    return ok(initialisedUnsealed);
+  }
+
+  if (args.includes("-status")) {
+    return ok(JSON.stringify({ started: false }));
+  }
+
+  if (args.includes("-init")) {
+    return ok(JSON.stringify({ nonce: NONCE, otp: OTP }));
+  }
+
+  if (args.includes(`-nonce=${NONCE}`)) {
+    return stdin === `${RECOVERY_KEY}\n`
+      ? ok(JSON.stringify({ complete: true, encoded_token: ENCODED }))
+      : fail("wrong key");
+  }
+
+  if (args.includes("sh")) {
+    return stdin === `${OTP}\n${ENCODED}\n`
+      ? ok(`${NEW_TOKEN}\n`)
+      : fail("bad");
+  }
+
+  return ok();
+}
+
+const lookupOk: Fetcher = async () => new Response("{}", { status: 200 });
+
+describe("generateRoot", () => {
+  test("writes a new root token without a secret in argv or output", async () => {
+    const { deps, files, commands, stdins, output } = rig(
+      generateRootResponder,
+      lookupOk,
+    );
+    await generateRoot(deps);
+
+    expect(files.entries.get(paths.rootTokenFile)).toBe(NEW_TOKEN);
+
+    const argv = commands.flat().join(" ");
+
+    for (const secret of [RECOVERY_KEY, OTP, ENCODED, NEW_TOKEN]) {
+      expect(argv).not.toContain(secret);
+      expect(output.join("\n")).not.toContain(secret);
+    }
+
+    expect(stdins).toContain(`${RECOVERY_KEY}\n`);
+    expect(stdins).toContain(`${OTP}\n${ENCODED}\n`);
+    expect(commands.some((command) => command.includes("-cancel"))).toBe(false);
+  });
+
+  test("refuses when OpenBao is sealed or the token file exists", async () => {
+    const sealed = rig((command, args, stdin) =>
+      args.includes("status")
+        ? ok(JSON.stringify({ initialized: true, sealed: true }))
+        : generateRootResponder(command, args, stdin),
+    );
+    await expect(generateRoot(sealed.deps)).rejects.toThrow("unsealed");
+
+    const files = new MemoryFiles();
+    files.entries.set(paths.rootTokenFile, "old");
+    const present = rig(generateRootResponder, lookupOk, files);
+    await expect(generateRoot(present.deps)).rejects.toThrow("already exists");
+  });
+
+  test("refuses the root AWS user and a plain http address", async () => {
+    const root = rig((command, args, stdin) =>
+      args.includes("get-caller-identity")
+        ? ok("arn:aws:iam::123456789012:root")
+        : generateRootResponder(command, args, stdin),
+    );
+    await expect(generateRoot(root.deps)).rejects.toThrow("root user");
+
+    const plain = rig(generateRootResponder, lookupOk);
+    await expect(
+      generateRoot({ ...plain.deps, address: "http://bao.test" }),
+    ).rejects.toThrow("https://");
+    expect(plain.commands).toHaveLength(0);
+  });
+
+  test("refuses when an attempt is already running", async () => {
+    const { deps, commands } = rig((command, args, stdin) =>
+      args.includes("-status")
+        ? ok(JSON.stringify({ started: true }))
+        : generateRootResponder(command, args, stdin),
+    );
+    await expect(generateRoot(deps)).rejects.toThrow("already running");
+    expect(commands.some((command) => command.includes("-init"))).toBe(false);
+  });
+
+  test("cancels the attempt and redacts when the key submission fails", async () => {
+    const { deps, commands, files } = rig((command, args, stdin) =>
+      args.includes(`-nonce=${NONCE}`)
+        ? fail(`rejected ${RECOVERY_KEY} ${OTP}`)
+        : generateRootResponder(command, args, stdin),
+    );
+    let message = "";
+
+    try {
+      await generateRoot(deps);
+    } catch (error) {
+      message = String(error);
+    }
+
+    expect(message).toContain("key submission failed");
+    expect(message).not.toContain(RECOVERY_KEY);
+    expect(message).not.toContain(OTP);
+    expect(commands.some((command) => command.includes("-cancel"))).toBe(true);
+    expect(files.exists(paths.rootTokenFile)).toBe(false);
+  });
+
+  test("keeps the file and reports when the new token is refused", async () => {
+    const refused: Fetcher = async () => new Response("{}", { status: 403 });
+    const { deps, files } = rig(generateRootResponder, refused);
+    await expect(generateRoot(deps)).rejects.toThrow("its file is kept");
+    expect(files.entries.get(paths.rootTokenFile)).toBe(NEW_TOKEN);
+  });
+
+  test("fails when the parameter is missing", async () => {
+    const { deps } = rig((command, args, stdin) =>
+      args.includes("get-parameter")
+        ? fail("ParameterNotFound", 254)
+        : generateRootResponder(command, args, stdin),
+    );
+    await expect(generateRoot(deps)).rejects.toThrow("does not exist");
+  });
+});
+
+describe("nodeFiles", () => {
+  function workDirectory(): string {
+    return mkdtempSync(join(tmpdir(), "openbao-init-test-"));
+  }
+
+  test("creates the file with mode 0600 and its directory with mode 0700", () => {
+    const root = workDirectory();
+
+    try {
+      const path = join(root, "nested", "token");
+      nodeFiles().writeSecret(path, "dummy");
+      expect(statSync(path).mode & 0o777).toBe(0o600);
+      expect(statSync(join(root, "nested")).mode & 0o777).toBe(0o700);
+      expect(nodeFiles().read(path)).toBe("dummy");
+      expect(nodeFiles().exists(path)).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("never overwrites an existing file", () => {
+    const root = workDirectory();
+
+    try {
+      const path = join(root, "token");
+      nodeFiles().writeSecret(path, "first");
+      expect(() => nodeFiles().writeSecret(path, "second")).toThrow();
+      expect(nodeFiles().read(path)).toBe("first");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("removes a file and tolerates a missing one", () => {
+    const root = workDirectory();
+
+    try {
+      const path = join(root, "token");
+      nodeFiles().writeSecret(path, "dummy");
+      nodeFiles().remove(path);
+      expect(nodeFiles().exists(path)).toBe(false);
+      expect(() => nodeFiles().remove(path)).not.toThrow();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

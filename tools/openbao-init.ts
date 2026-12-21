@@ -14,15 +14,21 @@ import {
 } from "@catalyst/infra/aws-keys";
 import { site } from "@catalyst/site";
 
-export const usage = `Usage: bun run openbao-init [--status | --revoke-root]
+export const usage = `Usage: bun run openbao-init [--status | --resume | --generate-root | --revoke-root]
 
-  (no flag)      Initialise OpenBao when the pod is uninitialised: recovery key to
-                 Parameter Store, root token to a 0600 file. Refuses otherwise.
-  --status       Print initialised, sealed and seal type only.
-  --revoke-root  After openbao-config has applied: prove the AppRole login,
-                 revoke the root token and delete its file.
+  (no flag)        Initialise OpenBao when the pod is uninitialised: recovery key
+                   to Parameter Store, root token to a 0600 file. Refuses otherwise.
+  --status         Print initialised, sealed and seal type only.
+  --resume         Finish an initialisation whose Parameter Store write failed:
+                   put the staged recovery key, then delete the staged file.
+  --generate-root  Break glass: read the recovery key from Parameter Store, run
+                   bao operator generate-root and write a new root token to its
+                   0600 file. Revoke it with --revoke-root when done.
+  --revoke-root    After openbao-config has applied: prove the AppRole login,
+                   revoke the root token and delete its file.
 
-Environment: OPENBAO_ADDR overrides https://bao.int.lab53.net (--revoke-root).
+Environment: OPENBAO_ADDR overrides https://bao.int.lab53.net (https only; used by
+--generate-root and --revoke-root).
 Run from a shell that sourced ~/.config/catalyst-agent/env.`;
 
 export const kubeContext = "platform";
@@ -35,7 +41,8 @@ export const recoveryKeyParameter = awsParameterKey(
   "recovery-key",
 );
 
-export type Mode = "init" | "status" | "revoke-root" | "help";
+export type Mode =
+  "init" | "status" | "resume" | "generate-root" | "revoke-root" | "help";
 
 export interface SealStatus {
   readonly initialized: boolean;
@@ -48,6 +55,11 @@ export interface InitResult {
   readonly rootToken: string;
 }
 
+export interface GenerateRootStart {
+  readonly nonce: string;
+  readonly otp: string;
+}
+
 export interface CommandResult {
   readonly status: number;
   readonly stdout: string;
@@ -57,6 +69,7 @@ export interface CommandResult {
 export type CommandRunner = (
   command: string,
   args: readonly string[],
+  stdin?: string,
 ) => Promise<CommandResult>;
 
 export interface SecretFiles {
@@ -92,6 +105,9 @@ type Maybe = Json | undefined;
 const REDACTED = "[redacted]";
 const NOT_FOUND_MARKER = "ParameterNotFound";
 const APPROLE_POLICY = "pulumi-writer";
+const TOKEN_PATTERN = /^[A-Za-z0-9._-]+$/;
+const DECODE_SCRIPT =
+  'read -r OTP; exec bao operator generate-root -decode=- -otp="$OTP"';
 
 export function defaultPaths(home: string): Paths {
   return {
@@ -129,6 +145,10 @@ export function parseArguments(argv: readonly string[]): Mode {
   switch (argv[0]) {
     case "--status":
       return "status";
+    case "--resume":
+      return "resume";
+    case "--generate-root":
+      return "generate-root";
     case "--revoke-root":
       return "revoke-root";
     case "--help":
@@ -136,6 +156,20 @@ export function parseArguments(argv: readonly string[]): Mode {
       return "help";
     default:
       throw new Error(`Unknown argument.\n${usage}`);
+  }
+}
+
+export function requireHttps(address: string): void {
+  let protocol = "";
+
+  try {
+    protocol = new URL(address).protocol;
+  } catch {
+    throw new Error("OPENBAO_ADDR is not a valid URL");
+  }
+
+  if (protocol !== "https:") {
+    throw new Error("OPENBAO_ADDR must be an https:// URL");
   }
 }
 
@@ -192,6 +226,73 @@ export function interpretInitOutput(stdout: string): InitResult {
   return { recoveryKey, rootToken };
 }
 
+export function interpretGenerateRootStart(stdout: string): GenerateRootStart {
+  const parsed = parseJson(stdout, "bao operator generate-root -init output");
+  const nonce = field(parsed, "nonce");
+  const otp = field(parsed, "otp");
+
+  if (
+    typeof nonce !== "string" ||
+    nonce === "" ||
+    typeof otp !== "string" ||
+    otp === ""
+  ) {
+    throw new Error("generate-root -init output lacked a nonce or an OTP");
+  }
+
+  return { nonce, otp };
+}
+
+export function interpretGenerateRootStarted(stdout: string): boolean {
+  const started = field(
+    parseJson(stdout, "bao operator generate-root -status output"),
+    "started",
+  );
+
+  if (typeof started !== "boolean") {
+    throw new Error("generate-root -status output lacked started");
+  }
+
+  return started;
+}
+
+export function interpretEncodedToken(stdout: string): string {
+  const parsed = parseJson(stdout, "bao operator generate-root output");
+
+  if (field(parsed, "complete") !== true) {
+    throw new Error("generate-root did not complete with the recovery key");
+  }
+
+  const encoded =
+    field(parsed, "encoded_token") ?? field(parsed, "encoded_root_token");
+
+  if (typeof encoded !== "string" || encoded === "") {
+    throw new Error("generate-root output lacked the encoded token");
+  }
+
+  return encoded;
+}
+
+export function interpretDecodedToken(stdout: string): string {
+  const trimmed = stdout.trim();
+  let candidate = "";
+
+  if (trimmed.startsWith("{")) {
+    const parsed = parseJson(trimmed, "bao decode output");
+    const token = field(parsed, "token") ?? field(parsed, "root_token");
+    candidate = typeof token === "string" ? token : "";
+  } else {
+    const lastLine = trimmed.split("\n").at(-1) ?? "";
+    candidate = lastLine.trim().split(/\s+/).at(-1) ?? "";
+  }
+
+  if (!TOKEN_PATTERN.test(candidate)) {
+    throw new Error("bao decode output did not contain a token");
+  }
+
+  return candidate;
+}
+
 export function redact(text: string, secrets: readonly string[]): string {
   return secrets
     .filter((secret) => secret !== "")
@@ -202,13 +303,17 @@ function firstLine(text: string): string {
   return (text.trim().split("\n")[0] ?? "").slice(0, 300);
 }
 
-function podCommand(command: readonly string[]): readonly string[] {
+function podCommand(
+  command: readonly string[],
+  interactive = false,
+): readonly string[] {
   return [
     "--context",
     kubeContext,
     "-n",
     namespace,
     "exec",
+    ...(interactive ? ["-i"] : []),
     podName,
     "--",
     ...command,
@@ -250,6 +355,10 @@ function step(deps: Dependencies, name: string): void {
   deps.print(`step: ${name}`);
 }
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 async function requireNonRootIdentity(deps: Dependencies): Promise<void> {
   const result = await deps.run("aws", [
     "sts",
@@ -275,14 +384,21 @@ async function requireNonRootIdentity(deps: Dependencies): Promise<void> {
   }
 }
 
-async function requireAbsentParameter(deps: Dependencies): Promise<void> {
+type ParameterState =
+  | { readonly present: false }
+  | { readonly present: true; readonly value: string };
+
+async function readRecoveryKeyParameter(
+  deps: Dependencies,
+): Promise<ParameterState> {
   const result = await deps.run("aws", [
     "ssm",
     "get-parameter",
     "--name",
     recoveryKeyParameter,
+    "--with-decryption",
     "--query",
-    "Parameter.Version",
+    "Parameter.Value",
     "--output",
     "text",
     "--region",
@@ -290,12 +406,37 @@ async function requireAbsentParameter(deps: Dependencies): Promise<void> {
   ]);
 
   if (result.status === 0) {
-    throw new Error(`${recoveryKeyParameter} already exists; not initialising`);
+    return { present: true, value: result.stdout.replace(/\r?\n$/, "") };
   }
 
   if (!result.stderr.includes(NOT_FOUND_MARKER)) {
     throw new Error(
-      `cannot check ${recoveryKeyParameter}: ${firstLine(result.stderr)}`,
+      `cannot read ${recoveryKeyParameter}: ${firstLine(result.stderr)}`,
+    );
+  }
+
+  return { present: false };
+}
+
+async function putStagedRecoveryKey(deps: Dependencies): Promise<void> {
+  const put = await deps.run("aws", [
+    "ssm",
+    "put-parameter",
+    "--name",
+    recoveryKeyParameter,
+    "--type",
+    "SecureString",
+    "--tier",
+    "Standard",
+    "--value",
+    `file://${deps.paths.recoveryKeyStaging}`,
+    "--region",
+    site.irsa.region,
+  ]);
+
+  if (put.status !== 0) {
+    throw new Error(
+      `put-parameter failed: ${firstLine(put.stderr)}. OpenBao is initialised; the recovery key stays in ${deps.paths.recoveryKeyStaging} and the root token in ${deps.paths.rootTokenFile}; rerun with --resume`,
     );
   }
 }
@@ -320,7 +461,10 @@ export async function initialise(deps: Dependencies): Promise<void> {
   }
 
   await requireNonRootIdentity(deps);
-  await requireAbsentParameter(deps);
+
+  if ((await readRecoveryKeyParameter(deps)).present) {
+    throw new Error(`${recoveryKeyParameter} already exists; not initialising`);
+  }
 
   step(deps, "run bao operator init");
   const init = await deps.run(
@@ -343,42 +487,68 @@ export async function initialise(deps: Dependencies): Promise<void> {
   const secrets = [recoveryKey, rootToken];
 
   try {
-    step(deps, "write the root token file");
-    deps.files.writeSecret(deps.paths.rootTokenFile, rootToken);
-
     step(deps, "stage the recovery key");
     deps.files.writeSecret(deps.paths.recoveryKeyStaging, recoveryKey);
 
-    step(deps, "store the recovery key in Parameter Store");
-    const put = await deps.run("aws", [
-      "ssm",
-      "put-parameter",
-      "--name",
-      recoveryKeyParameter,
-      "--type",
-      "SecureString",
-      "--tier",
-      "Standard",
-      "--value",
-      `file://${deps.paths.recoveryKeyStaging}`,
-      "--region",
-      site.irsa.region,
-    ]);
+    step(deps, "write the root token file");
+    deps.files.writeSecret(deps.paths.rootTokenFile, rootToken);
 
-    if (put.status !== 0) {
-      throw new Error(
-        `put-parameter failed: ${firstLine(put.stderr)}. OpenBao is initialised; the recovery key is kept in ${deps.paths.recoveryKeyStaging}`,
-      );
+    step(deps, "store the recovery key in Parameter Store");
+    await putStagedRecoveryKey(deps);
+
+    step(deps, "delete the staged recovery key");
+    deps.files.remove(deps.paths.recoveryKeyStaging);
+  } catch (error) {
+    throw new Error(redact(messageOf(error), secrets));
+  }
+
+  deps.print("initialised: root token file and recovery key parameter written");
+}
+
+export async function resumeInit(deps: Dependencies): Promise<void> {
+  step(deps, "check that OpenBao is initialised and a recovery key is staged");
+  const status = await readStatus(deps);
+
+  if (!status.initialized) {
+    throw new Error("OpenBao is not initialised; nothing to resume");
+  }
+
+  if (!deps.files.exists(deps.paths.recoveryKeyStaging)) {
+    throw new Error(
+      `${deps.paths.recoveryKeyStaging} does not exist; nothing to resume`,
+    );
+  }
+
+  const staged = deps.files.read(deps.paths.recoveryKeyStaging);
+  const secrets = [staged];
+
+  try {
+    step(deps, "check the AWS identity and the recovery key parameter");
+    await requireNonRootIdentity(deps);
+    const parameter = await readRecoveryKeyParameter(deps);
+
+    if (parameter.present) {
+      secrets.push(parameter.value);
+
+      if (parameter.value !== staged) {
+        throw new Error(
+          `${recoveryKeyParameter} exists with a different value; resolve it by hand`,
+        );
+      }
+
+      step(deps, "the parameter already holds the staged recovery key");
+    } else {
+      step(deps, "store the recovery key in Parameter Store");
+      await putStagedRecoveryKey(deps);
     }
 
     step(deps, "delete the staged recovery key");
     deps.files.remove(deps.paths.recoveryKeyStaging);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new Error(redact(message, secrets));
+    throw new Error(redact(messageOf(error), secrets));
   }
 
-  deps.print("initialised: root token file and recovery key parameter written");
+  deps.print("resumed: recovery key parameter written, staged file deleted");
 }
 
 async function request(
@@ -411,12 +581,163 @@ async function request(
       body: text === "" ? undefined : parseJson(text, "OpenBao response"),
     };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new Error(redact(`request to ${path} failed: ${message}`, secrets));
+    throw new Error(
+      redact(`request to ${path} failed: ${messageOf(error)}`, secrets),
+    );
   }
 }
 
+async function runChecked(
+  deps: Dependencies,
+  what: string,
+  args: readonly string[],
+  stdin?: string,
+): Promise<string> {
+  const result = await deps.run("kubectl", args, stdin);
+
+  if (result.status !== 0) {
+    throw new Error(`${what} failed: ${firstLine(result.stderr)}`);
+  }
+
+  return result.stdout;
+}
+
+export async function generateRoot(deps: Dependencies): Promise<void> {
+  requireHttps(deps.address);
+
+  step(deps, "check that OpenBao is initialised and unsealed");
+  const status = await readStatus(deps);
+
+  if (!status.initialized || status.sealed) {
+    throw new Error("OpenBao must be initialised and unsealed");
+  }
+
+  step(deps, "check the root token file and the AWS identity");
+
+  if (deps.files.exists(deps.paths.rootTokenFile)) {
+    throw new Error(
+      `${deps.paths.rootTokenFile} already exists; revoke or remove it first`,
+    );
+  }
+
+  await requireNonRootIdentity(deps);
+
+  const secrets: string[] = [];
+  let attemptOpen = false;
+
+  try {
+    step(deps, "read the recovery key from Parameter Store");
+    const parameter = await readRecoveryKeyParameter(deps);
+
+    if (!parameter.present || parameter.value === "") {
+      throw new Error(`${recoveryKeyParameter} does not exist`);
+    }
+
+    secrets.push(parameter.value);
+
+    step(deps, "check that no generate-root attempt is running");
+    const attempt = await runChecked(
+      deps,
+      "generate-root -status",
+      podCommand([
+        "bao",
+        "operator",
+        "generate-root",
+        "-status",
+        "-format=json",
+      ]),
+    );
+
+    if (interpretGenerateRootStarted(attempt)) {
+      throw new Error(
+        "a generate-root attempt is already running; cancel it with: kubectl --context platform -n openbao exec openbao-0 -- bao operator generate-root -cancel",
+      );
+    }
+
+    step(deps, "start generate-root");
+    const start = interpretGenerateRootStart(
+      await runChecked(
+        deps,
+        "generate-root -init",
+        podCommand([
+          "bao",
+          "operator",
+          "generate-root",
+          "-init",
+          "-format=json",
+        ]),
+      ),
+    );
+    attemptOpen = true;
+    secrets.push(start.otp);
+
+    step(deps, "supply the recovery key");
+    const encoded = interpretEncodedToken(
+      await runChecked(
+        deps,
+        "generate-root key submission",
+        podCommand(
+          [
+            "bao",
+            "operator",
+            "generate-root",
+            "-format=json",
+            `-nonce=${start.nonce}`,
+            "-",
+          ],
+          true,
+        ),
+        `${parameter.value}\n`,
+      ),
+    );
+    attemptOpen = false;
+    secrets.push(encoded);
+
+    step(deps, "decode the token");
+    const token = interpretDecodedToken(
+      await runChecked(
+        deps,
+        "generate-root decode",
+        podCommand(["sh", "-c", DECODE_SCRIPT], true),
+        `${start.otp}\n${encoded}\n`,
+      ),
+    );
+    secrets.push(token);
+
+    step(deps, "write the root token file");
+    deps.files.writeSecret(deps.paths.rootTokenFile, token);
+
+    step(deps, "check that the new token works");
+    const lookup = await request(
+      deps,
+      "GET",
+      "auth/token/lookup-self",
+      secrets,
+      token,
+    );
+
+    if (lookup.status !== 200) {
+      throw new Error(
+        `the new token was refused on lookup-self (status ${lookup.status}); its file is kept`,
+      );
+    }
+  } catch (error) {
+    if (attemptOpen) {
+      await deps.run(
+        "kubectl",
+        podCommand(["bao", "operator", "generate-root", "-cancel"]),
+      );
+    }
+
+    throw new Error(redact(messageOf(error), secrets));
+  }
+
+  deps.print("root token generated and written to its file");
+}
+
 export async function revokeRoot(deps: Dependencies): Promise<void> {
+  requireHttps(deps.address);
+
   step(deps, "read the root token and the AppRole files");
 
   for (const path of [
@@ -514,7 +835,7 @@ export async function revokeRoot(deps: Dependencies): Promise<void> {
   deps.print("root token revoked and its file deleted");
 }
 
-function nodeFiles(): SecretFiles {
+export function nodeFiles(): SecretFiles {
   return {
     exists: (path) => existsSync(path),
     read: (path) => readFileSync(path, "utf8"),
@@ -527,8 +848,9 @@ function nodeFiles(): SecretFiles {
   };
 }
 
-const spawnRunner: CommandRunner = async (command, args) => {
+const spawnRunner: CommandRunner = async (command, args, stdin) => {
   const child = Bun.spawn([command, ...args], {
+    stdin: stdin === undefined ? "ignore" : new Blob([stdin]),
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -560,6 +882,10 @@ export async function main(argv: readonly string[]): Promise<number> {
 
     if (mode === "status") {
       await showStatus(deps);
+    } else if (mode === "resume") {
+      await resumeInit(deps);
+    } else if (mode === "generate-root") {
+      await generateRoot(deps);
     } else if (mode === "revoke-root") {
       await revokeRoot(deps);
     } else {

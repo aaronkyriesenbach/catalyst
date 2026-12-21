@@ -4,7 +4,8 @@ import {
   downstreamTokenExplicitMaxTtlSeconds,
   esoPlatformTokenTtlSeconds,
   kubernetesHost,
-  pulumiBoundCidrs,
+  pulumiSecretIdNumUses,
+  pulumiSecretIdTtlSeconds,
   pulumiTokenTtlSeconds,
   refresherTokenTtlSeconds,
   snapshotTokenTtlSeconds,
@@ -13,20 +14,28 @@ import { policies } from "./policies";
 
 export const tokenRoles = downstreamClusters.map(
   (cluster) =>
-    new vault.tokenauth.AuthBackendRole(`downstream-${cluster}`, {
-      roleName: `downstream-${cluster}`,
-      allowedPolicies: [`downstream-${cluster}`],
-      orphan: true,
-      renewable: false,
-      tokenNoDefaultPolicy: true,
-      tokenExplicitMaxTtl: downstreamTokenExplicitMaxTtlSeconds,
-    }),
+    new vault.tokenauth.AuthBackendRole(
+      `downstream-${cluster}`,
+      {
+        roleName: `downstream-${cluster}`,
+        allowedPolicies: [`downstream-${cluster}`],
+        orphan: true,
+        renewable: false,
+        tokenNoDefaultPolicy: true,
+        tokenExplicitMaxTtl: downstreamTokenExplicitMaxTtlSeconds,
+      },
+      { protect: true },
+    ),
 );
 
-const kubernetesBackend = new vault.AuthBackend("kubernetes", {
-  type: "kubernetes",
-  path: "kubernetes",
-});
+const kubernetesBackend = new vault.AuthBackend(
+  "kubernetes",
+  {
+    type: "kubernetes",
+    path: "kubernetes",
+  },
+  { protect: true },
+);
 
 const kubernetesConfig = new vault.kubernetes.AuthBackendConfig("kubernetes", {
   backend: kubernetesBackend.path,
@@ -75,16 +84,21 @@ export const kubernetesRoles = kubernetesRoleSpecs.map(
         boundServiceAccountNames: [spec.serviceAccount],
         boundServiceAccountNamespaces: [spec.namespace],
         tokenPolicies: [...spec.policies],
+        tokenNoDefaultPolicy: true,
         tokenTtl: spec.ttlSeconds,
       },
-      { dependsOn: [kubernetesConfig, ...policies] },
+      { dependsOn: [kubernetesConfig, ...policies], protect: true },
     ),
 );
 
-const approleBackend = new vault.AuthBackend("approle", {
-  type: "approle",
-  path: "approle",
-});
+const approleBackend = new vault.AuthBackend(
+  "approle",
+  {
+    type: "approle",
+    path: "approle",
+  },
+  { protect: true },
+);
 
 export const pulumiRole = new vault.approle.AuthBackendRole(
   "pulumi",
@@ -92,12 +106,12 @@ export const pulumiRole = new vault.approle.AuthBackendRole(
     backend: approleBackend.path,
     roleName: "pulumi",
     bindSecretId: true,
-    secretIdBoundCidrs: pulumiBoundCidrs,
-    tokenBoundCidrs: pulumiBoundCidrs,
+    secretIdTtl: pulumiSecretIdTtlSeconds,
+    secretIdNumUses: pulumiSecretIdNumUses,
     tokenPolicies: ["pulumi-writer"],
     tokenNoDefaultPolicy: true,
     tokenTtl: pulumiTokenTtlSeconds,
     tokenMaxTtl: pulumiTokenTtlSeconds,
   },
-  { dependsOn: policies },
+  { dependsOn: policies, protect: true },
 );
