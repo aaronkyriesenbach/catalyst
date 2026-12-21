@@ -22,6 +22,11 @@ import {
   type FluxObjectRef,
 } from "./checks";
 import { buildHelmObjects } from "./helm";
+import {
+  assertKustomizationGraph,
+  kustomizationStages,
+  type KustomizationNode,
+} from "./kustomization-graph";
 import { networkPolicyDocuments } from "./network";
 import {
   FLUX_NAMESPACE,
@@ -41,6 +46,7 @@ const RESOURCES_HEALTH_TIMEOUT = "5m";
 export type RenderedFluxApp = AppObjects & {
   files: Map<string, string>;
   helmRepositories: HelmRepository[];
+  kustomizations: KustomizationNode[];
 };
 
 export type FluxArtifact = {
@@ -101,6 +107,7 @@ export async function renderFluxApp(
     app: name,
     files: new Map(),
     helmRepositories: [],
+    kustomizations: [],
     definedNamespaces: [],
     uses: [],
     fluxObjects: [],
@@ -162,8 +169,9 @@ export async function renderFluxApp(
   const base = `apps/${name}`;
   const split = hasHelm && hasResources;
   const resourcesFirst = split && config.resourcesFirst === true;
-  const dependsOn = config.dependsOn ?? [];
-  const names = stageNames(name, split, resourcesFirst);
+  const stages = kustomizationStages(config, hasResources);
+  const chartStage = stages.find((stage) => stage.stage === "chart");
+  const resourcesStage = stages.find((stage) => stage.stage === "resources");
   const firstDirectory = stageDirectory(base, split, resourcesFirst);
   const chartDirectory = split ? `${base}/chart` : base;
 
@@ -174,7 +182,7 @@ export async function renderFluxApp(
     );
   }
 
-  if (hasHelm) {
+  if (hasHelm && chartStage !== undefined) {
     const documents: unknown[] = [];
 
     for (const release of releases) {
@@ -208,9 +216,9 @@ export async function renderFluxApp(
     files.set(`${chartDirectory}/helm.yaml`, joinDocuments(documents));
     kustomizations.push(
       buildKustomization({
-        name: names.chart,
+        name: chartStage.name,
         path: chartDirectory,
-        dependsOn: resourcesFirst ? [names.resources] : dependsOn,
+        dependsOn: chartStage.dependsOn,
         timeout: config.healthTimeout ?? CHART_HEALTH_TIMEOUT,
         suspend,
       }),
@@ -224,15 +232,15 @@ export async function renderFluxApp(
     );
   }
 
-  if (hasResources) {
+  if (hasResources && resourcesStage !== undefined) {
     const directory = hasHelm ? `${base}/resources` : base;
 
     files.set(`${directory}/resources.yaml`, joinDocuments(manifests));
     kustomizations.push(
       buildKustomization({
-        name: names.resources,
+        name: resourcesStage.name,
         path: directory,
-        dependsOn: resourcesDependsOn(split, resourcesFirst, names, dependsOn),
+        dependsOn: resourcesStage.dependsOn,
         timeout: config.healthTimeout ?? RESOURCES_HEALTH_TIMEOUT,
         suspend,
       }),
@@ -263,6 +271,7 @@ export async function renderFluxApp(
     app: name,
     files,
     helmRepositories,
+    kustomizations: stages.map(({ name, dependsOn }) => ({ name, dependsOn })),
     definedNamespaces: [namespace, ...explicitNamespaces],
     uses,
     fluxObjects,
@@ -277,31 +286,12 @@ function comparePaths(a: string, b: string): number {
   return a < b ? -1 : 1;
 }
 
-function stageNames(name: string, split: boolean, resourcesFirst: boolean) {
-  if (!split) {
-    return { chart: name, resources: name };
-  }
-
-  return resourcesFirst
-    ? { chart: name, resources: `${name}-resources` }
-    : { chart: `${name}-chart`, resources: name };
-}
-
 function stageDirectory(base: string, split: boolean, resourcesFirst: boolean) {
   if (!split) {
     return base;
   }
 
   return resourcesFirst ? `${base}/resources` : `${base}/chart`;
-}
-
-function resourcesDependsOn(
-  split: boolean,
-  resourcesFirst: boolean,
-  names: { chart: string },
-  dependsOn: readonly string[],
-): readonly string[] {
-  return split && !resourcesFirst ? [names.chart] : dependsOn;
 }
 
 function mergeHelmRepositories(
@@ -370,6 +360,7 @@ export function renderFluxCluster(clusterName: string): Promise<FluxArtifact> {
     }
 
     assertUniqueFluxObjects(apps);
+    assertKustomizationGraph(apps.flatMap((app) => app.kustomizations));
     assertNamespacesDefined(apps, cluster.gitops.unmanagedNamespaces);
 
     const files = new Map<string, string>();
