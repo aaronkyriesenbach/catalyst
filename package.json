@@ -17,6 +17,7 @@
     "unifi-api-keys": "bun run tools/unifi-api-keys.ts",
     "verify-network": "bun run tools/verify-network.ts",
     "openbao-init": "bun run tools/openbao-init.ts",
+    "verify-pki-chain": "bun run tools/verify-pki-chain.ts",
     "check-secret-inventory": "bun run tools/check-secret-inventory.ts",
     "validate": "bun run tools/validate.ts",
     "omni-template": "bun run tools/omni-template.ts",

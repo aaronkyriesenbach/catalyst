@@ -2,7 +2,11 @@ import * as pulumi from "@pulumi/pulumi";
 import * as tls from "@pulumi/tls";
 import * as vault from "@pulumi/vault";
 import { appUrl } from "@catalyst/platform/hostnames";
-import { openbaoSubDomain } from "@catalyst/shared-apps/openbao/common";
+import {
+  openbaoSubDomain,
+  pkiMountPath,
+  pkiRoleName,
+} from "@catalyst/shared-apps/openbao/common";
 import { site } from "@catalyst/site";
 import { rootCert, rootKey } from "./ca";
 
@@ -28,12 +32,6 @@ const certificateDomains: Record<DownstreamCluster, string> = {
 };
 
 export const openbaoUrl = appUrl("openbao", { subDomain: openbaoSubDomain });
-
-export const pkiMountPath = (cluster: DownstreamCluster): string =>
-  `pki-${cluster}`;
-
-export const pkiRoleName = (cluster: DownstreamCluster): string =>
-  `${cluster}-certs`;
 
 export function downstreamIntermediate(cluster: DownstreamCluster) {
   const path = pkiMountPath(cluster);
