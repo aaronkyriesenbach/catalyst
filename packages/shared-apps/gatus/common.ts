@@ -19,6 +19,9 @@ export function endpointKey(group: string, name: string): string {
   return `${sanitizeKeyPart(group)}_${sanitizeKeyPart(name)}`;
 }
 
-export function heartbeatKey(name: string): string {
-  return endpointKey(StatusGroup.Certificates, name);
+export function heartbeatKey(
+  name: string,
+  group: StatusGroup = StatusGroup.Certificates,
+): string {
+  return endpointKey(group, name);
 }

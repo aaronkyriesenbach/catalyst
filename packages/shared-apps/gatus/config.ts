@@ -5,6 +5,7 @@ import { endpointKey, gatusPort, heartbeatTokenEnv } from "./common";
 export type Heartbeat = {
   name: string;
   interval: string;
+  group?: StatusGroup;
 };
 
 const hiddenDetails = {
@@ -50,7 +51,7 @@ function buildEndpoint(target: StatusTarget) {
 function buildExternalEndpoint(heartbeat: Heartbeat) {
   return {
     name: heartbeat.name,
-    group: StatusGroup.Certificates,
+    group: heartbeat.group ?? StatusGroup.Certificates,
     token: `\${${heartbeatTokenEnv}}`,
     heartbeat: { interval: heartbeat.interval },
     alerts: [{ ...customAlert, "failure-threshold": 1 }],
