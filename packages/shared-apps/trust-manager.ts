@@ -2,10 +2,17 @@ import { Bundle } from "@kubernetes-models/cert-manager/trust.cert-manager.io/v1
 import { StatusGroup, tcpTarget } from "@catalyst/platform/status";
 import type { StaticApp } from "@catalyst/core/types";
 import { mirrorRepository } from "@catalyst/versions/images";
+import { readFile } from "@catalyst/core/files";
+import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import {
   certManagerNamespace,
-  internalCaSecretName,
+  internalRootCaConfigMapName,
 } from "./cert-manager/common";
+
+const internalRootCa = await readFile(
+  "./cert-manager/internal-root-ca.crt",
+  import.meta.url,
+);
 
 export type TrustManagerOptions = {
   targetNamespaces: readonly string[];
@@ -36,6 +43,10 @@ export function trustManager(options: TrustManagerOptions): StaticApp {
           }),
         ];
 
+  const internalRootCaSource = buildFileConfigMap(internalRootCaConfigMapName, {
+    "ca.crt": internalRootCa,
+  });
+
   const internalRootCaBundle = new Bundle({
     metadata: {
       name: "internal-root-ca-bundle",
@@ -43,8 +54,8 @@ export function trustManager(options: TrustManagerOptions): StaticApp {
     spec: {
       sources: [
         {
-          secret: {
-            name: internalCaSecretName,
+          configMap: {
+            name: internalRootCaConfigMapName,
             key: "ca.crt",
           },
         },
@@ -73,7 +84,11 @@ export function trustManager(options: TrustManagerOptions): StaticApp {
       ],
     },
     namespace: certManagerNamespace,
-    resources: [internalRootCaBundle, ...publicRootsBundle],
+    resources: [
+      internalRootCaSource,
+      internalRootCaBundle,
+      ...publicRootsBundle,
+    ],
     helmReleases: [
       {
         chart: "trustManager",
