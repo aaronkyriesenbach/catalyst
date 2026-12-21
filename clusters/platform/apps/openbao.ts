@@ -33,7 +33,6 @@ const network: NetworkSetting = {
 
 export default {
   ...openbao(),
-  autoSync: false,
   resourcesFirst: true,
   healthTimeout: "10m",
   dependsOn: [
