@@ -7,7 +7,7 @@ const name = "openbao-canary";
 const config: StaticApp = {
   kind: "static",
   name,
-  dependsOn: ["external-secrets", "openbao"],
+  dependsOn: ["openbao-store"],
   status: {
     exempt:
       "Runs no pods; the ExternalSecret's Ready condition is the check, and the openbao app has its own",
