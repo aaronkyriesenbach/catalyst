@@ -2,6 +2,7 @@ import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
 import { irsaIssuerPath, irsaIssuerUrl } from "@catalyst/infra/irsa";
 import { site } from "@catalyst/site";
+import { agentBoundary } from "./boundary";
 
 const STS_AUDIENCE = "sts.amazonaws.com";
 const ESO_SUBJECT = "system:serviceaccount:external-secrets:external-secrets";
@@ -92,6 +93,7 @@ for (const cluster of site.irsa.clusters) {
 
   const role = new aws.iam.Role(cluster, {
     name: `${cluster}-eso`,
+    permissionsBoundary: agentBoundary.arn,
     assumeRolePolicy: provider.arn.apply((arn) =>
       JSON.stringify({
         Version: "2012-10-17",
