@@ -177,6 +177,11 @@ export const images = {
     tag: "1.37.0",
     mirrored: false,
   },
+  openbao: {
+    name: "ghcr.io/openbao/openbao",
+    tag: "2.7.4",
+    mirrored: false,
+  },
 } as const satisfies Record<string, ImageEntry>;
 
 export const postgresImages = {
@@ -260,6 +265,12 @@ export const helmCharts = {
     repo: "https://charts.dexidp.io",
     chart: "dex",
     version: "0.26.0",
+  },
+  openbao: {
+    kind: "repo",
+    repo: "https://openbao.github.io/openbao-helm",
+    chart: "openbao",
+    version: "0.30.9",
   },
   omni: {
     kind: "oci",
