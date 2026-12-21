@@ -139,6 +139,31 @@ export function buildOpenbaoKubernetesAuthStore(
   });
 }
 
+export type OpenbaoTokenStoreOptions = {
+  server: string;
+  caConfigMap: { name: string; namespace: string; key: string };
+  tokenSecret: { name: string; namespace: string; key: string };
+};
+
+export function buildOpenbaoTokenStore(
+  options: OpenbaoTokenStoreOptions,
+): ClusterSecretStore {
+  return new ClusterSecretStore({
+    metadata: { name: OPENBAO_STORE_NAME },
+    spec: {
+      provider: {
+        vault: {
+          server: options.server,
+          path: OPENBAO_KV_MOUNT,
+          version: "v2",
+          caProvider: { type: "ConfigMap", ...options.caConfigMap },
+          auth: { tokenSecretRef: options.tokenSecret },
+        },
+      },
+    },
+  });
+}
+
 function clusterStoreRef(name: string): IPushSecretStoreRef {
   return { name, kind: "ClusterSecretStore" };
 }

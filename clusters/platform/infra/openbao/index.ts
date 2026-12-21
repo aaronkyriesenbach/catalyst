@@ -19,6 +19,14 @@ new vault.kv.SecretV2("canary", {
   dataJson: JSON.stringify({ value: "ok" }),
 });
 
+for (const cluster of ["internal", "external"]) {
+  new vault.kv.SecretV2(`canary-hello-${cluster}`, {
+    mount: kvMount.path,
+    name: `${cluster}/canary/hello`,
+    dataJson: JSON.stringify({ value: "hello" }),
+  });
+}
+
 new vault.kv.SecretV2("canary-hello", {
   mount: kvMount.path,
   name: "platform/canary/hello",

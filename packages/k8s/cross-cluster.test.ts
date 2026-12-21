@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { buildPushReceiver, buildRemoteNamespaceStore } from "./cross-cluster";
+import {
+  buildPushReceiver,
+  buildRemoteNamespaceStore,
+  remoteStoreName,
+  remoteTokenSecretName,
+} from "./cross-cluster";
 
 type Resource = {
   kind: string;
@@ -50,6 +55,16 @@ describe("buildPushReceiver", () => {
         verbs: ["get", "update", "patch", "delete"],
       }),
     );
+  });
+});
+
+describe("remoteStoreName", () => {
+  test("adds the purpose after the cluster name and keeps the bearer Secret", () => {
+    expect(remoteStoreName("internal")).toBe("push-internal");
+    expect(remoteStoreName("internal", "openbao-token")).toBe(
+      "push-internal-openbao-token",
+    );
+    expect(remoteTokenSecretName("internal")).toBe("push-internal-token");
   });
 });
 

@@ -6,7 +6,7 @@ import {
   webhookCallers,
   type NetworkSetting,
 } from "@catalyst/k8s/network-policy";
-import { awsSecretsEgress } from "../network";
+import { awsSecretsEgress, platformGatewayEgress } from "../network";
 
 const internalEsoRoleArn: IamRoleArn =
   "arn:aws:iam::623332323319:role/internal-eso";
@@ -16,7 +16,7 @@ const network: NetworkSetting = {
     {
       name: "controller",
       pods: { "app.kubernetes.io/name": "external-secrets" },
-      egress: [apiServerEgress(), awsSecretsEgress],
+      egress: [apiServerEgress(), awsSecretsEgress, platformGatewayEgress],
     },
     {
       name: "cert-controller",
