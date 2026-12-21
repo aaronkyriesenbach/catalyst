@@ -419,7 +419,11 @@ export function analyze(options: AnalysisOptions): Analysis {
   const rows: Row[] = [];
 
   for (const entry of entries) {
-    const perCluster = storesByEntry.get(entry.id);
+    const perCluster =
+      storesByEntry.get(entry.id) ??
+      (entry.destination.kind === "merged"
+        ? storesByCanonical.get(canonicalId(entry, byId))
+        : undefined);
     const all = new Set<StoreKind>();
     const stores: Record<string, StoreKind[]> = {};
 

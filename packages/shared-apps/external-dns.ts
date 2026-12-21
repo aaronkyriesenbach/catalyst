@@ -10,8 +10,8 @@ import {
 import type { HelmRelease, StaticApp } from "@catalyst/core/types";
 import { bootstrapSecretIds } from "@catalyst/k8s/bootstrap-secrets";
 import {
-  awsRemoteKey,
   buildAwsExternalSecret,
+  buildSecretExternalSecret,
   secretSource,
 } from "@catalyst/k8s/secrets";
 import { mirrorRepository } from "@catalyst/versions/images";
@@ -92,13 +92,16 @@ export async function externalDns(
           `int.${site.domain}`,
         );
 
-  const cloudflareTokenSecret = buildAwsExternalSecret("cloudflare-api-token", [
-    {
-      remoteKey: awsRemoteKey(name, "cloudflare-api-token"),
-      property: "api-token",
-      secretKey: "api-token",
-    },
-  ]);
+  const cloudflareTokenSecret = buildSecretExternalSecret(
+    "cloudflare-api-token",
+    [
+      {
+        secret: { namespace: name, name: "cloudflare-api-token" },
+        property: "api-token",
+        secretKey: "api-token",
+      },
+    ],
+  );
 
   const unifiSource = secretSource(
     bootstrapSecretIds.externalDnsUnifiApiKey.namespace,

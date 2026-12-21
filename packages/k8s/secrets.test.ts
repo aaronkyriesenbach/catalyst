@@ -57,8 +57,12 @@ describe("secretSource", () => {
   });
 
   test("keeps a bootstrap secret in Secrets Manager without the setting", () => {
-    runInCluster(external, () => {
-      expect(external.bootstrapSecretStore).toBeUndefined();
+    const withoutKvStore = { ...external };
+
+    delete withoutKvStore.kvSecretStore;
+
+    runInCluster(withoutKvStore, () => {
+      expect(withoutKvStore.bootstrapSecretStore).toBeUndefined();
       expect(secretSource(truenas.namespace, truenas.name)).toEqual({
         store: "secrets-manager",
         remoteKey: "lab53/external/truenas-csi/truenas-api-credentials",
@@ -100,6 +104,19 @@ describe("kvSecretStore", () => {
   test("maps the rustnzb API key to the shared path", () => {
     runInCluster(internal, () => {
       expect(secretSource("rustnzb", "api-key").remoteKey).toBe(
+        "shared/rustnzb/api-key",
+      );
+    });
+  });
+
+  test("puts an external secret in OpenBao and maps bookorbit's rustnzb key to the shared path", () => {
+    runInCluster(external, () => {
+      expect(external.kvSecretStore).toBe("openbao");
+      expect(secretSource("immich", "immich-db")).toEqual({
+        store: "openbao",
+        remoteKey: "external/immich/immich-db",
+      });
+      expect(secretSource("bookorbit", "rustnzb-api-key").remoteKey).toBe(
         "shared/rustnzb/api-key",
       );
     });
