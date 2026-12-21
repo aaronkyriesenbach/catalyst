@@ -1,4 +1,7 @@
-import type { IamRoleArn } from "@catalyst/k8s/external-secrets";
+import {
+  buildOpenbaoKubernetesAuthStore,
+  type IamRoleArn,
+} from "@catalyst/k8s/external-secrets";
 import { externalSecrets } from "@catalyst/shared-apps/external-secrets";
 import {
   apiServerEgress,
@@ -12,6 +15,8 @@ import {
   externalApiEgress,
   gatusPods,
   internalApiEgress,
+  openbaoPort,
+  openbaoServerPods,
 } from "../network";
 
 const platformEsoRoleArn: IamRoleArn =
@@ -28,6 +33,7 @@ const network: NetworkSetting = {
         awsParameterStoreEgress,
         internalApiEgress,
         externalApiEgress,
+        { peer: openbaoServerPods, ports: tcp(openbaoPort) },
       ],
     },
     {
@@ -50,6 +56,17 @@ export default {
   ...externalSecrets({
     auth: { kind: "irsa", roleArn: platformEsoRoleArn },
     parameterStore: true,
+    extraResources: [
+      buildOpenbaoKubernetesAuthStore({
+        server: `https://openbao.openbao.svc:${openbaoPort}`,
+        role: "eso-platform",
+        caConfigMap: {
+          name: "internal-root-ca-bundle",
+          namespace: "external-secrets",
+          key: "ca.crt",
+        },
+      }),
+    ],
   }),
   network,
 };

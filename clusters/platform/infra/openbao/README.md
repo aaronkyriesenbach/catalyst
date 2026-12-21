@@ -6,14 +6,15 @@ The OpenBao app itself (chart, seal, TLS, audit device) is Flux's, in `clusters/
 
 ## What it owns
 
-| Resource                     | Detail                                                                                                                                                           |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| KV v2 mount `secret`         | Every Phase 4 secret lands here. `protect: true`: deleting the mount destroys every secret in it.                                                                |
-| `secret/canary`              | One entry (`value`) that ExternalSecrets read to prove a store works.                                                                                            |
-| Policies                     | One per `policies/*.hcl` file, named after the file (below). Not protected.                                                                                      |
-| Token roles                  | `downstream-internal`, `downstream-external`: orphan, not renewable, no default policy, `token_explicit_max_ttl` 2h, `allowed_policies` the same-named policy.   |
-| Kubernetes auth `kubernetes` | Host `https://kubernetes.default.svc:443`, no reviewer JWT: the chart's ServiceAccount carries `system:auth-delegator`. Roles below, none with a default policy. |
-| AppRole auth `approle`       | Role `pulumi`: policy `pulumi-writer` only, no default policy, tokens 1 hour (TTL and max TTL), secret IDs 90 days and unlimited uses, no address binding.       |
+| Resource                       | Detail                                                                                                                                                           |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| KV v2 mount `secret`           | Every Phase 4 secret lands here. `protect: true`: deleting the mount destroys every secret in it.                                                                |
+| `secret/canary`                | One entry (`value`) that ExternalSecrets read to prove a store works.                                                                                            |
+| `secret/platform/canary/hello` | One static, non-secret entry (`value`) that the platform's `openbao-canary` ExternalSecret reads through the `openbao` store; covered by `platform-read`.        |
+| Policies                       | One per `policies/*.hcl` file, named after the file (below). Not protected.                                                                                      |
+| Token roles                    | `downstream-internal`, `downstream-external`: orphan, not renewable, no default policy, `token_explicit_max_ttl` 2h, `allowed_policies` the same-named policy.   |
+| Kubernetes auth `kubernetes`   | Host `https://kubernetes.default.svc:443`, no reviewer JWT: the chart's ServiceAccount carries `system:auth-delegator`. Roles below, none with a default policy. |
+| AppRole auth `approle`         | Role `pulumi`: policy `pulumi-writer` only, no default policy, tokens 1 hour (TTL and max TTL), secret IDs 90 days and unlimited uses, no address binding.       |
 
 The mount, both auth backends, both token roles and the Kubernetes and AppRole roles have `protect: true`, so `pulumi destroy` or removing one from code is refused until it is unprotected, which the standing orders allow only in the Phase 7 procedure.
 

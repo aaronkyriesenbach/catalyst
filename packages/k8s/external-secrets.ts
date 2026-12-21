@@ -101,6 +101,44 @@ export function buildAwsParameterStore(
   return buildAwsStore(AWS_PS_STORE_NAME, "ParameterStore", auth);
 }
 
+const OPENBAO_STORE_NAME = "openbao";
+const OPENBAO_KV_MOUNT = "secret";
+const OPENBAO_KUBERNETES_AUTH_MOUNT = "kubernetes";
+
+export type OpenbaoKubernetesAuthStoreOptions = {
+  server: string;
+  role: string;
+  caConfigMap: { name: string; namespace: string; key: string };
+};
+
+export function buildOpenbaoKubernetesAuthStore(
+  options: OpenbaoKubernetesAuthStoreOptions,
+): ClusterSecretStore {
+  return new ClusterSecretStore({
+    metadata: { name: OPENBAO_STORE_NAME },
+    spec: {
+      provider: {
+        vault: {
+          server: options.server,
+          path: OPENBAO_KV_MOUNT,
+          version: "v2",
+          caProvider: { type: "ConfigMap", ...options.caConfigMap },
+          auth: {
+            kubernetes: {
+              mountPath: OPENBAO_KUBERNETES_AUTH_MOUNT,
+              role: options.role,
+              serviceAccountRef: {
+                name: EXTERNAL_SECRETS_SERVICE_ACCOUNT,
+                namespace: EXTERNAL_SECRETS_NAMESPACE,
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
 function clusterStoreRef(name: string): IPushSecretStoreRef {
   return { name, kind: "ClusterSecretStore" };
 }
@@ -108,3 +146,5 @@ function clusterStoreRef(name: string): IPushSecretStoreRef {
 export const awsSecretStoreRef = clusterStoreRef(AWS_SM_STORE_NAME);
 
 export const awsParameterStoreRef = clusterStoreRef(AWS_PS_STORE_NAME);
+
+export const openbaoStoreRef = clusterStoreRef(OPENBAO_STORE_NAME);

@@ -6,7 +6,11 @@ import {
   EXTERNAL_SECRETS_SERVICE_ACCOUNT,
 } from "@catalyst/k8s/external-secrets";
 import { StatusGroup, tcpTarget } from "@catalyst/platform/status";
-import type { HelmRelease, StaticApp } from "@catalyst/core/types";
+import type {
+  HelmRelease,
+  ResourceLike,
+  StaticApp,
+} from "@catalyst/core/types";
 import { mirrorParameters } from "@catalyst/versions/images";
 
 const externalSecretsImage = "ghcr.io/external-secrets/external-secrets";
@@ -14,6 +18,7 @@ const externalSecretsImage = "ghcr.io/external-secrets/external-secrets";
 export type ExternalSecretsOptions = {
   auth: AwsSecretStoreAuth;
   parameterStore?: boolean;
+  extraResources?: readonly ResourceLike[];
 };
 
 function serviceAccountValues(auth: AwsSecretStoreAuth): HelmRelease["values"] {
@@ -47,6 +52,7 @@ export function externalSecrets(options: ExternalSecretsOptions): StaticApp {
       clusterGenerator,
       buildAwsSecretStore(options.auth),
       ...(options.parameterStore ? [buildAwsParameterStore(options.auth)] : []),
+      ...(options.extraResources ?? []),
     ],
     helmReleases: [
       {
