@@ -26,16 +26,11 @@ export const internetHttps: NetworkRule = {
   ports: tcp(443),
 };
 
-export const awsSecretsEgress: NetworkRule = {
+export const awsParameterStoreEgress: NetworkRule = {
   peer: fqdns([
     `sts.${site.irsa.region}.amazonaws.com`,
-    `secretsmanager.${site.irsa.region}.amazonaws.com`,
+    `ssm.${site.irsa.region}.amazonaws.com`,
   ]),
-  ports: tcp(443),
-};
-
-export const awsParameterStoreEgress: NetworkRule = {
-  peer: fqdns([`ssm.${site.irsa.region}.amazonaws.com`]),
   ports: tcp(443),
 };
 

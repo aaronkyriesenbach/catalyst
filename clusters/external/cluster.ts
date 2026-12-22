@@ -39,7 +39,6 @@ const cluster: ClusterDefinition = {
   networkPolicy: {
     exemptNamespaces: ["kube-system", "flux-system"],
   },
-  kvSecretStore: "openbao",
   ...(oidcSecrets !== undefined && { oidcSecrets }),
   network: {
     podCidr: "10.64.0.0/16",

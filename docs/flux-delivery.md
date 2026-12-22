@@ -35,7 +35,7 @@ The `OCIRepository` that `FluxInstance` creates is named `flux-system` in `flux-
 
 ## What the renderer does
 
-- **Apps:** `renderApp` output, rendered inside `runInCluster`, so `cluster`, `awsRemoteKey` and `image()` resolve for that cluster. Images are not rewritten: a cluster's `imageSource` decides them.
+- **Apps:** `renderApp` output, rendered inside `runInCluster`, so `cluster`, `parameterStoreRemoteKey` and `image()` resolve for that cluster. Images are not rewritten: a cluster's `imageSource` decides them.
 - **Namespaces:** namespaced objects with no `metadata.namespace` get the app namespace (Flux has no destination namespace). Which kinds are namespaced is a table in `packages/flux/scope.ts`; an unknown kind with no namespace fails the render and names the file to extend. Cluster-scoped kinds are left alone.
 - **Namespace object:** every app emits a `Namespace` (with `namespaceLabels` if set), annotated `kustomize.toolkit.fluxcd.io/prune: disabled` so removing an app or two apps sharing a namespace never deletes it. Namespaces in `gitops.unmanagedNamespaces` get none unless labels are set. It is in the first Kustomization (the chart one when there is a chart), never only after the chart, so labels such as PodSecurity `enforce` are in place before pods start. Charts also set `install.createNamespace`.
 - **Helm:** `HelmRepository` or `OCIRepository` plus `HelmRelease` (in `flux-system`, `targetNamespace` is the app namespace) from `helmCharts`. `parameters` become nested `values` with Helm `--set` typing (`true`, `false`, `null`, integers; `\.` escapes and `[n]` indexes work); `skipCrds` maps to `install.crds`/`upgrade.crds: Skip`; `postRenderers` pass through.

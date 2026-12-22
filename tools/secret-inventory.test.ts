@@ -27,7 +27,7 @@ function entry(
     name,
     ownerProject: `${cluster}-secrets`,
     secretsManager: true,
-    parameterStore: false,
+    parameterStore: true,
     destination,
     ...overrides,
   };
@@ -78,16 +78,16 @@ metadata:
   namespace: demo
 spec:
   secretStoreRef:
-    name: aws-secrets-manager
+    name: openbao
     kind: ClusterSecretStore
   data:
     - secretKey: a
       remoteRef:
-        key: lab53/internal/demo/one
+        key: internal/demo/one
         property: a
   dataFrom:
     - extract:
-        key: lab53/internal/demo/two
+        key: internal/demo/two
 ---
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
@@ -155,12 +155,12 @@ metadata:
   name: outside-apps
 spec:
   secretStoreRef:
-    name: aws-secrets-manager
+    name: openbao
     kind: ClusterSecretStore
   data:
     - secretKey: a
       remoteRef:
-        key: lab53/internal/outside/key
+        key: internal/outside/key
 `,
     ],
   ]);
@@ -174,8 +174,8 @@ spec:
     ]);
 
     expect(found).toEqual([
-      ["aws", "lab53/internal/demo/one", "demo", "demo"],
-      ["aws", "lab53/internal/demo/two", "demo", "demo"],
+      ["openbao", "internal/demo/one", "demo", "demo"],
+      ["openbao", "internal/demo/two", "demo", "demo"],
       ["parameter-store", "/lab53/platform/chart/token", "chart", "embedded"],
     ]);
   });
@@ -194,14 +194,14 @@ describe("analyze", () => {
   test("a consumed inventory has no problems and a per-store status", () => {
     const analysis = run(
       [first],
-      [consumer("internal", "aws", "lab53/internal/demo/one")],
+      [consumer("internal", "parameter-store", "/lab53/internal/demo/one")],
     );
 
     expect(analysis.problems).toEqual([]);
     expect(analysis.rows[0]).toMatchObject({
       id: "internal/demo/one",
-      status: "consumed-from-AWS",
-      stores: { internal: ["aws"] },
+      status: "consumed-from-PS",
+      stores: { internal: ["parameter-store"] },
       target: "secret/internal/demo/one",
     });
   });
@@ -230,8 +230,8 @@ describe("analyze", () => {
     const analysis = run(
       [first],
       [
-        consumer("internal", "aws", "lab53/internal/demo/one"),
-        consumer("internal", "aws", "lab53/internal/demo/typo"),
+        consumer("internal", "parameter-store", "/lab53/internal/demo/one"),
+        consumer("internal", "parameter-store", "/lab53/internal/demo/typo"),
       ],
     );
 
@@ -242,7 +242,7 @@ describe("analyze", () => {
 
   test("fails on a Parameter Store key whose secret has no parameter", () => {
     const analysis = run(
-      [first],
+      [entry(first.id, { parameterStore: false })],
       [consumer("internal", "parameter-store", "/lab53/internal/demo/one")],
     );
 
@@ -283,7 +283,9 @@ describe("analyze", () => {
   });
 
   test("fails on an unconsumed secret unless it is allowed", () => {
-    const consumers = [consumer("internal", "aws", "lab53/internal/demo/one")];
+    const consumers = [
+      consumer("internal", "parameter-store", "/lab53/internal/demo/one"),
+    ];
 
     expect(
       run([first, second], consumers).problems.map((problem) => problem.kind),
@@ -300,7 +302,7 @@ describe("analyze", () => {
   test("fails on an allowance that is consumed or names no secret", () => {
     const analysis = run(
       [first],
-      [consumer("internal", "aws", "lab53/internal/demo/one")],
+      [consumer("internal", "parameter-store", "/lab53/internal/demo/one")],
       {
         allowUnconsumed: new Map([
           [first.id, "stale"],
@@ -325,8 +327,8 @@ describe("analyze", () => {
     const analysis = run(
       [first, clash],
       [
-        consumer("internal", "aws", "lab53/internal/demo/one"),
-        consumer("internal", "aws", "lab53/internal/demo/two"),
+        consumer("internal", "parameter-store", "/lab53/internal/demo/one"),
+        consumer("internal", "parameter-store", "/lab53/internal/demo/two"),
       ],
     );
 
@@ -339,7 +341,7 @@ describe("analyze", () => {
     const analysis = run(
       [first],
       [
-        consumer("internal", "aws", "lab53/internal/demo/one"),
+        consumer("internal", "parameter-store", "/lab53/internal/demo/one"),
         consumer("internal", "openbao", "internal/demo/one"),
       ],
     );
@@ -347,14 +349,14 @@ describe("analyze", () => {
     expect(analysis.problems.map((problem) => problem.kind)).toEqual([
       "mixed-stores",
     ]);
-    expect(analysis.rows[0]?.status).toBe("consumed-from-AWS+consumed-from-KV");
+    expect(analysis.rows[0]?.status).toBe("consumed-from-KV+consumed-from-PS");
   });
 
   test("two clusters may read one secret from different stores", () => {
     const analysis = run(
       [first],
       [
-        consumer("internal", "aws", "lab53/internal/demo/one"),
+        consumer("internal", "parameter-store", "/lab53/internal/demo/one"),
         consumer("external", "openbao", "internal/demo/one"),
       ],
     );
@@ -372,9 +374,17 @@ describe("analyze", () => {
     const analysis = run(
       [shared, merged],
       [
-        consumer("external", "aws", "lab53/external/bookorbit/rustnzb-api-key"),
+        consumer(
+          "external",
+          "parameter-store",
+          "/lab53/external/bookorbit/rustnzb-api-key",
+        ),
         consumer("external", "openbao", "shared/rustnzb/api-key"),
-        consumer("internal", "aws", "lab53/internal/rustnzb/api-key"),
+        consumer(
+          "internal",
+          "parameter-store",
+          "/lab53/internal/rustnzb/api-key",
+        ),
       ],
     );
 
@@ -408,7 +418,7 @@ describe("a merged secret whose cluster reads the shared KV path", () => {
 describe("filterAnalysis and formatTable", () => {
   const entries = [entry("internal/demo/one"), entry("external/demo/two")];
   const analysis = run(entries, [
-    consumer("internal", "aws", "lab53/internal/demo/one"),
+    consumer("internal", "parameter-store", "/lab53/internal/demo/one"),
   ]);
 
   test("limits rows and problems to one cluster", () => {
@@ -432,7 +442,7 @@ describe("filterAnalysis and formatTable", () => {
 
     expect(lines[0]).toStartWith("SECRET");
     expect(lines[0]).toEndWith("LIVE");
-    expect(lines[1]).toContain("internal:AWS");
+    expect(lines[1]).toContain("internal:PS");
     expect(lines[1]).toEndWith("PRESENT");
     expect(lines).toHaveLength(3);
   });
@@ -540,7 +550,7 @@ describe("checkLive", () => {
       [entry("internal/demo/one"), entry("internal/demo/two")],
       [
         consumer("internal", "openbao", "internal/demo/one"),
-        consumer("internal", "aws", "lab53/internal/demo/two"),
+        consumer("internal", "parameter-store", "/lab53/internal/demo/two"),
       ],
     );
     const problems = liveProblems(

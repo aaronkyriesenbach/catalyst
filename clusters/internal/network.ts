@@ -9,7 +9,6 @@ import { site } from "@catalyst/site";
 
 export {
   acmeEgress,
-  awsSecretsEgress,
   dnsChallengeEgress,
   externalDnsLabels,
   internetHttps,

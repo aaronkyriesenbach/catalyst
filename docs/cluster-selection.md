@@ -26,7 +26,7 @@ The repo supports several cluster directories under `clusters/`. A directory wit
 Rules this implies:
 
 - Code under `clusters/<name>/` may read `cluster` anywhere, including at module level: its file is only imported inside that cluster's context.
-- Code under `packages/` is evaluated once per process and shared by every cluster, so it must not read `cluster` at import time. `awsRemoteKey` reads it when called.
+- Code under `packages/` is evaluated once per process and shared by every cluster, so it must not read `cluster` at import time. `parameterStoreRemoteKey` reads it when called.
 - A process that renders several clusters (a CI check) should run with `CATALYST_CLUSTER` unset, so that a package module reading `cluster` at import time fails loudly.
 
 ## Constraints that still hold
