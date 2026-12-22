@@ -8,7 +8,7 @@ const tags = { "managed-by": "pulumi" };
 const INTERNAL_CA_NAMESPACE = "cert-manager";
 const INTERNAL_CA_NAME = "internal-ca";
 
-export function publishIntermediate(cluster: string): void {
+function declareIntermediateSecret(cluster: string) {
   const intermediate = signIntermediate(cluster);
   const resourceName = `${cluster}-${INTERNAL_CA_NAME}`;
 
@@ -31,6 +31,16 @@ export function publishIntermediate(cluster: string): void {
     secretId: secret.id,
     secretString: value,
   });
+
+  return { resourceName, value };
+}
+
+export function retainRetiredIntermediate(cluster: string): void {
+  declareIntermediateSecret(cluster);
+}
+
+export function publishIntermediate(cluster: string): void {
+  const { resourceName, value } = declareIntermediateSecret(cluster);
 
   if (cluster === parameterStoreCluster) {
     ownedParameterWriter(cluster)(

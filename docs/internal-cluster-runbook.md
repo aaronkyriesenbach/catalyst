@@ -6,7 +6,7 @@ Everything specific to `clusters/internal` that `packages/omni/README.md` does n
 
 1. `infra/truenas`: the `internal-csi` API key (output `internalCsiApiKeyValue`).
 2. `infra/cloudflare`: the `internal-cert-manager` token (output `internalCertManagerApiToken`). The cluster has no tunnel and no `external-dns-ext`.
-3. `infra/pki`: `internal` is in `intermediateClusters`; it writes `lab53/internal/cert-manager/internal-ca`.
+3. `infra/pki`: `internal` has a `pki-internal` mount in OpenBao (P5.1); the Pulumi-issued intermediate `lab53/internal/cert-manager/internal-ca` is retired (P5.4, deleted in P7.3) and nothing reads it.
 4. `infra/aws/foundation`: `internal` is in `site.irsa.clusters` (role `internal-eso`, OIDC provider, discovery document). The JWKS is added after the cluster exists (below).
 5. `clusters/internal/infra/secrets`: Secrets Manager values under `lab53/internal/` (see its README).
 6. `infra/unifi`: the zone rules for VLAN 40 (`docs/network.md`); the machines need TCP 4460 (NTS) as well as 443 to the internet or they never finish booting.

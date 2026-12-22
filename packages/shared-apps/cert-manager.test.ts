@@ -26,6 +26,34 @@ async function internalCaIssuer(
     );
 }
 
+describe("certManager internal-ca Secret", () => {
+  async function externalSecretNames(
+    clusterName: string,
+    internalCaIssuer?: "openbao",
+  ): Promise<string[]> {
+    const cluster = await loadCluster(clusterName);
+    const app = runInCluster(cluster, () =>
+      certManager(internalCaIssuer === undefined ? {} : { internalCaIssuer }),
+    );
+    return (app.resources ?? [])
+      .map((resource) => JSON.parse(JSON.stringify(resource)) as IssuerResource)
+      .filter((resource) => resource.kind === "ExternalSecret")
+      .map((resource) => resource.metadata.name);
+  }
+
+  test("is synced on the platform", async () => {
+    expect(await externalSecretNames("platform")).toContain("internal-ca");
+  });
+
+  for (const clusterName of ["internal", "external"]) {
+    test(`is not synced on ${clusterName} with openbao`, async () => {
+      expect(await externalSecretNames(clusterName, "openbao")).not.toContain(
+        "internal-ca",
+      );
+    });
+  }
+});
+
 describe("certManager internal-ca issuer", () => {
   test("is a ca issuer by default", async () => {
     const issuer = await internalCaIssuer("platform");

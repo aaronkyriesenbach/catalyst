@@ -1,11 +1,16 @@
 import { rootCert } from "./ca";
 import { downstreamClusters, downstreamIntermediate } from "./openbao";
-import { publishIntermediate } from "./secrets";
+import { publishIntermediate, retainRetiredIntermediate } from "./secrets";
 
-const intermediateClusters = ["platform", "internal", "external"];
+const publishedIntermediateClusters = ["platform"];
+const retiredIntermediateClusters = ["internal", "external"];
 
-for (const cluster of intermediateClusters) {
+for (const cluster of publishedIntermediateClusters) {
   publishIntermediate(cluster);
+}
+
+for (const cluster of retiredIntermediateClusters) {
+  retainRetiredIntermediate(cluster);
 }
 
 for (const cluster of downstreamClusters) {
