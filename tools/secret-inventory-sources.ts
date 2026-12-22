@@ -57,6 +57,22 @@ const openbaoRecoveryKey = secretId(
 
 export const allowUnconsumed: ReadonlyMap<string, string> = new Map([
   [
+    secretId(
+      "internal",
+      bootstrapSecretIds.internalCa.namespace,
+      bootstrapSecretIds.internalCa.name,
+    ),
+    "retired, deleted in P7.3",
+  ],
+  [
+    secretId(
+      "external",
+      bootstrapSecretIds.internalCa.namespace,
+      bootstrapSecretIds.internalCa.name,
+    ),
+    "retired, deleted in P7.3",
+  ],
+  [
     omniEtcdKey,
     "Omni runs outside Flux and reads its etcd encryption key from Pulumi, so no ExternalSecret references it (it is also written to Parameter Store as the bootstrap copy)",
   ],

@@ -32,6 +32,17 @@ function internalCaIssuerSpec(issuer: InternalCaIssuer) {
 }
 
 export function internalCaResources(issuer: InternalCaIssuer) {
+  const internalCa = new ClusterIssuer({
+    metadata: {
+      name: "internal-ca",
+    },
+    spec: internalCaIssuerSpec(issuer),
+  });
+
+  if (issuer === "openbao") {
+    return [internalCa];
+  }
+
   const source = secretSource(certManagerNamespace, internalCaSecretName);
   const internalCaSecret = new ExternalSecret({
     metadata: { name: internalCaSecretName },
@@ -48,13 +59,6 @@ export function internalCaResources(issuer: InternalCaIssuer) {
         },
       ],
     },
-  });
-
-  const internalCa = new ClusterIssuer({
-    metadata: {
-      name: "internal-ca",
-    },
-    spec: internalCaIssuerSpec(issuer),
   });
 
   return [internalCaSecret, internalCa];
