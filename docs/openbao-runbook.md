@@ -252,7 +252,7 @@ The internal and external clusters hold no AWS identity: `infra/aws/foundation` 
 
 ## Retiring Secrets Manager (P7.3)
 
-Two applies per project, in two PRs. Step A (this PR) sets `recoveryWindowInDays: 7` and clears `protect` on every `aws.secretsmanager.Secret`; step B removes the Secret and SecretVersion resources. KV and Parameter Store writes keep their own `protect`.
+Two applies per project, in two PRs. Step A (applied, PR #465) sets `recoveryWindowInDays: 7` and clears `protect` on every `aws.secretsmanager.Secret`; step B removes the Secret and SecretVersion resources. KV and Parameter Store writes keep their own `protect`.
 
 The recovery window must be in Pulumi state before the delete. The provider's `Secret` has no force-delete option, only `recoveryWindowInDays`, and the delete reads it from state: the secrets were created without it, so state holds the default 30 (the step A preview shows `recoveryWindowInDays: 30 => 7`), and deleting before step A would schedule deletion in 30 days. A value of 0 would delete at once without recovery and is not used. The window length is READ from the provider schema; the `DeletionDate` after step B proves it (check below).
 
@@ -299,7 +299,7 @@ sh ./pulumi.sh stack export -s prod | jq '[.deployment.resources[] | select(.typ
 
 ### Step B: remove the resources
 
-Code changes (second PR, after step A is applied everywhere):
+Code changes (PR of step B, after step A is applied everywhere):
 
 - `packages/infra/owned-secret.ts`: delete `ownedSecretWriter` and `SECRETS_MANAGER_RECOVERY_WINDOW_DAYS`; keep `ownedParameterWriter`, `configKey`, `SecretId`.
 - `clusters/{platform,internal,external}/infra/secrets/owned.ts`: `ownedSecret` writes only KV (platform keeps the `isBootstrapSecret` guard, so bootstrap secrets stay Parameter Store only); internal drops `peerOwnedSecret` and the `rustnzbConsumerClusters` loop in `index.ts` (the shared KV key `shared/rustnzb/api-key` already serves the peers).
