@@ -55,7 +55,14 @@ const kubernetesRoleSpecs: readonly KubernetesRoleSpec[] = [
     name: "eso-platform",
     serviceAccount: "external-secrets",
     namespace: "external-secrets",
-    policies: ["platform-read", "oidc-pusher", "canary"],
+    policies: ["platform-read", "canary"],
+    ttlSeconds: esoPlatformTokenTtlSeconds,
+  },
+  {
+    name: "oidc-pusher",
+    serviceAccount: "external-secrets",
+    namespace: "external-secrets",
+    policies: ["oidc-pusher"],
     ttlSeconds: esoPlatformTokenTtlSeconds,
   },
   {

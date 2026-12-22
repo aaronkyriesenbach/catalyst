@@ -115,7 +115,7 @@ async function readAwsSecret(
   return secretDocument(output, `Secrets Manager secret ${secretName}`);
 }
 
-async function loginToOpenbao(address: string): Promise<string> {
+export async function loginToOpenbao(address: string): Promise<string> {
   const login = await fetch(`${address}/v1/auth/approle/login`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -140,7 +140,7 @@ async function loginToOpenbao(address: string): Promise<string> {
   return token;
 }
 
-async function readKvSecret(
+export async function readKvSecret(
   address: string,
   token: string,
   kvPath: string,
@@ -166,7 +166,7 @@ async function readKvSecret(
   return data;
 }
 
-function kvDataPath(path: string): string {
+export function kvDataPath(path: string): string {
   const separator = path.indexOf("/");
 
   return `${path.slice(0, separator)}/data/${path.slice(separator + 1)}`;

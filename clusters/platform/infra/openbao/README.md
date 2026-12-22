@@ -23,18 +23,19 @@ The mount, both auth backends, both token roles and the Kubernetes and AppRole r
 | `downstream-internal`, `downstream-external` | Read `secret/<cluster>/*`, `secret/oidc/<cluster>/*`, `update` on `pki-<cluster>/sign/<cluster>-certs` and `pki-<cluster>/issue/<cluster>-certs`, `secret/shared/rustnzb/api-key`, the canary, `lookup-self` and `sys/mounts/secret` (both ESO providers validate with them) | Token roles `downstream-<cluster>` (the pushed tokens) |
 | `refresher`                                  | `update` on `auth/token/create/downstream-*` and `auth/token/revoke-self` (the refresher revokes its own token; no default policy grants it)                                                                                                                                 | Kubernetes role `refresher`                            |
 | `platform-read`                              | Read `secret/platform/*`, `lookup-self`, `sys/mounts/secret`                                                                                                                                                                                                                 | Kubernetes role `eso-platform`                         |
-| `oidc-pusher`                                | Create, read and update `secret/oidc/*`                                                                                                                                                                                                                                      | Kubernetes role `eso-platform`                         |
+| `oidc-pusher`                                | Create, read, update and delete `secret/(data\|metadata)/oidc/*`, `lookup-self`, `sys/mounts/secret`                                                                                                                                                                         | Kubernetes role `oidc-pusher`                          |
 | `canary`                                     | Read `secret/canary`                                                                                                                                                                                                                                                         | Kubernetes role `eso-platform`                         |
 | `snapshot`                                   | Read `sys/storage/raft/snapshot`, `update` on `auth/token/revoke-self`                                                                                                                                                                                                       | Kubernetes role `snapshotter`                          |
 | `pulumi-writer`                              | CRUD on `secret/data/*` and `secret/metadata/*`, `lookup-self`                                                                                                                                                                                                               | AppRole `pulumi`                                       |
 
-| Kubernetes auth role | Bound ServiceAccount                | Policies                                 | Token TTL |
-| -------------------- | ----------------------------------- | ---------------------------------------- | --------- |
-| `eso-platform`       | `external-secrets/external-secrets` | `platform-read`, `oidc-pusher`, `canary` | 10 min    |
-| `refresher`          | `openbao/openbao-refresher`         | `refresher`                              | 5 min     |
-| `snapshotter`        | `openbao/openbao-snapshot`          | `snapshot`                               | 10 min    |
+| Kubernetes auth role | Bound ServiceAccount                | Policies                  | Token TTL |
+| -------------------- | ----------------------------------- | ------------------------- | --------- |
+| `eso-platform`       | `external-secrets/external-secrets` | `platform-read`, `canary` | 10 min    |
+| `oidc-pusher`        | `external-secrets/external-secrets` | `oidc-pusher`             | 10 min    |
+| `refresher`          | `openbao/openbao-refresher`         | `refresher`               | 5 min     |
+| `snapshotter`        | `openbao/openbao-snapshot`          | `snapshot`                | 10 min    |
 
-All three roles set `token_no_default_policy`, so each policy lists what its caller needs: `eso-platform` has `lookup-self` through `platform-read`; the refresher and snapshotter need only their own work plus `revoke-self`.
+All four roles set `token_no_default_policy`, so each policy lists what its caller needs: `eso-platform` has `lookup-self` through `platform-read` and stays read-only, and `oidc-pusher` has its own (the `openbao-push` store of the `oidc-kv-push` app uses it); the refresher and snapshotter need only their own work plus `revoke-self`.
 
 The downstream policies also grant `update` on `pki-<cluster>/sign/<cluster>-certs` and `pki-<cluster>/issue/<cluster>-certs` (the mounts and roles are created by `lab-pki`, `infra/pki/README.md`), and nothing else on the mount. A policy edit is a file edit: the project reads `policies/*.hcl` and `pulumi preview` shows one update per changed file.
 
