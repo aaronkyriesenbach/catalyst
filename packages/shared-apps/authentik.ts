@@ -9,7 +9,6 @@ import {
   authentikServicePort,
   OUTPOST_PATH_PREFIX,
   oidcSecretName,
-  oidcSecretsNamespace,
 } from "@catalyst/platform/auth";
 import { buildPostgresResources } from "@catalyst/platform/modifiers";
 import type { ResourceLike, StaticApp } from "@catalyst/core/types";
@@ -17,16 +16,11 @@ import {
   buildAwsExternalSecret,
   buildGeneratedSecret,
   buildSecretExternalSecret,
-  ROTATING_CONSUMER_REFRESH_INTERVAL,
   secretSource,
 } from "@catalyst/k8s/secrets";
 import { KV_PLAIN_VALUE_PROPERTY } from "@catalyst/core/kv-paths";
 import { buildNamespaceSecretReader } from "@catalyst/k8s/cross-namespace";
-import {
-  buildRemoteNamespaceStore,
-  buildSecretPush,
-  remoteTokenSecretName,
-} from "@catalyst/k8s/cross-cluster";
+import { remoteTokenSecretName } from "@catalyst/k8s/cross-cluster";
 import {
   buildPushTokenRefresher,
   type PushTokenTarget,
@@ -102,36 +96,6 @@ function uniqueByName(apps: readonly DeclaredApp[]): DeclaredApp[] {
   }
 
   return [...unique.values()].sort((a, b) => a.name.localeCompare(b.name));
-}
-
-function buildPushes(remote: PushedCluster): ResourceLike[] {
-  const oauth2Apps = remote.apps.filter((app) => app.oidc.kind === "oauth2");
-
-  if (oauth2Apps.length === 0) {
-    return [];
-  }
-
-  return [
-    buildRemoteNamespaceStore({
-      cluster: remote.cluster.name,
-      remoteNamespace: oidcSecretsNamespace,
-      server: remote.delivery.server,
-      caBundle: remote.delivery.caBundle,
-      tokenNamespace: authentikNamespace,
-      pusherNamespaces: [authentikNamespace],
-    }),
-    ...oauth2Apps.map((app) =>
-      buildSecretPush({
-        name: `push-${app.name}`,
-        namespace: authentikNamespace,
-        cluster: remote.cluster.name,
-        sourceSecret: oidcSecretName(app.name),
-        remoteSecret: oidcSecretName(app.name),
-        keys: ["client_secret"],
-        refreshInterval: ROTATING_CONSUMER_REFRESH_INTERVAL,
-      }),
-    ),
-  ];
 }
 
 const recoveryFlow = await readFile(
@@ -270,8 +234,6 @@ export function authentik(options: AuthentikOptions = {}): StaticApp {
         ...new Set(localOauth2Apps.map((app) => app.namespace)),
       ].sort();
 
-      const pushes = remotes.flatMap(buildPushes);
-
       const secrets: ResourceLike[] = [
         buildSecretExternalSecret(`${name}-secret-key`, [
           {
@@ -313,7 +275,6 @@ export function authentik(options: AuthentikOptions = {}): StaticApp {
               consumerNamespaces: oauth2Namespaces,
             })
           : []),
-        ...pushes,
         ...buildPushTokenRefresher({
           namespace: authentikNamespace,
           image: image("bun"),

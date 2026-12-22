@@ -16,7 +16,7 @@ type Resource = {
 const username = "platform:system:serviceaccount:authentik:eso-push-internal";
 
 const receiver = buildPushReceiver(
-  "oidc-secrets",
+  "openbao-token",
   ["oidc-b", "oidc-a"],
   username,
 ).map((resource) => JSON.parse(JSON.stringify(resource)) as Resource);
@@ -73,7 +73,7 @@ describe("buildRemoteNamespaceStore", () => {
     JSON.stringify(
       buildRemoteNamespaceStore({
         cluster: "internal",
-        remoteNamespace: "oidc-secrets",
+        remoteNamespace: "openbao-token",
         server: "https://10.0.0.1:6443",
         caBundle: "ca",
         tokenNamespace: "authentik",

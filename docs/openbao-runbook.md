@@ -50,7 +50,15 @@ The platform's `oidc-kv-push` app writes every downstream OIDC client secret to 
 
 Routine check: `bun run tools/check-oidc-kv.ts` (PASS or FAIL per path and property, names only) and `kubectl --context <cluster> get externalsecret -A | rg oidc` (every row `SecretSynced`). Secret hashes before and after: `bun run snapshot-k8s-secrets --cluster <cluster> --compare ~/.cache/catalyst-agent/secret-snapshots/<cluster>-p6-pre.json` (a client secret that rotated in between shows as a FAIL for that key only).
 
-### Live verification (proposed, not yet run)
+### Live verification (run on 2026-12-21, internal cluster)
+
+Results, all hashes only, every scratch object removed afterwards (namespace `zz-verify`, scratch store, platform `zz-verify` Secret and PushSecret, KV path; `check-oidc-kv` still 10 entries, 0 failures):
+
+- **Rotation: TESTED, passes.** First sync matched the source hash. After the source Secret was replaced, KV went to version 2 with the new hash and the internal Secret matched the new hash 112 s later (1m push plus 1m read interval), with the same Secret uid, so it was updated in place and no consumer restart is involved.
+- **Unusable token: TESTED on a scratch store only** (a clone of `openbao` pointing at a copy of the downstream token, then overwritten with random bytes; the real `openbao` store and every real ExternalSecret stayed Valid and SecretSynced). The ExternalSecret went to `SecretSyncedError` (`could not get secret data from provider`; the event does not carry the 403, so the store and OpenBao audit log are the place to look) and its Secret kept the previous hash and uid. The store itself stayed `Valid` for several minutes: it has no `refreshInterval`, so it is revalidated only when it reconciles. A forced reconcile (annotation `force-sync`) flipped it to `InvalidProviderConfig` (`unable to validate store`). Alert on ExternalSecret `SecretSyncedError`, not on the store condition alone. A real revocation was not done: the 403 is the same answer as for an unknown token (ASSUMED equal).
+- **Deletion: TESTED.** Deleting the PushSecret (`deletionPolicy: Delete`) removed the KV entry completely: the data and the metadata endpoints both answered 404 within 20 s, so no retired client secret version lingers.
+
+Procedure used:
 
 Both tests use a throwaway entry `secret/oidc/internal/zz-verify` and a scratch namespace `zz-verify` on the internal cluster. They never read, write or delete a real entry, a real consumer or the real `openbao` store. No value is printed: values are generated in a pipe and compared by sha256. Run them from a worktree of this repository with `. ~/.config/catalyst-agent/env`.
 

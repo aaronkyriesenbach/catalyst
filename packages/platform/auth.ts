@@ -68,8 +68,6 @@ export const oidcKvProperties = [
   "issuer_url",
 ] as const;
 
-export const oidcSecretsNamespace = "oidc-secrets";
-
 export function oidcCredentialsSecretName(appName: string): string {
   return `${appName}-oidc-credentials`;
 }
