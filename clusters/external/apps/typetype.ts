@@ -4,22 +4,31 @@ import {
   withOidcClient,
 } from "@catalyst/platform/modifiers";
 import type { WorkloadApp } from "@catalyst/core/types";
-import { dragonflyResources } from "./typetype/dragonfly";
+import {
+  DRAGONFLY_NAME,
+  DRAGONFLY_PORT,
+  dragonflyResources,
+} from "./typetype/dragonfly";
 import { SERVER_NAME, SERVER_PORT, serverResources } from "./typetype/server";
 import { secretsResources } from "./typetype/secrets";
 import { TOKEN_NAME, TOKEN_PORT, tokenResources } from "./typetype/token";
 import { image } from "@catalyst/versions/images";
 import { httpCheck, readiness } from "@catalyst/k8s/probes";
 import {
-  cloudflaredPods,
   internetHttps,
   platformDependencies,
   platformGatewayEgress,
   publicAppNetwork,
 } from "../network";
-import { gateway, pods, tcp } from "@catalyst/k8s/network-policy";
+import { tcp } from "@catalyst/k8s/network-policy";
 
 const namespace = "typetype";
+
+const frontend = { app: "typetype" };
+const server = { app: SERVER_NAME };
+const token = { app: TOKEN_NAME };
+const cache = { app: DRAGONFLY_NAME };
+const database = { app: `${SERVER_NAME}-postgres` };
 
 const serviceHost = (service: string) =>
   `${service}.${namespace}.svc.cluster.local`;
@@ -99,21 +108,52 @@ export default {
     name: "typetype",
     port: 80,
     backups: true,
-    egress: [platformGatewayEgress, internetHttps],
+    egress: [internetHttps],
+    flows: [
+      {
+        name: "frontend-to-server",
+        from: frontend,
+        to: server,
+        ports: tcp(SERVER_PORT),
+      },
+      {
+        name: "frontend-to-token",
+        from: frontend,
+        to: token,
+        ports: tcp(TOKEN_PORT),
+      },
+      {
+        name: "server-to-token",
+        from: server,
+        to: token,
+        ports: tcp(TOKEN_PORT),
+      },
+      {
+        name: "token-to-server",
+        from: token,
+        to: server,
+        ports: tcp(SERVER_PORT),
+      },
+      {
+        name: "server-to-postgres",
+        from: server,
+        to: database,
+        ports: tcp(5432),
+      },
+      {
+        name: "server-to-dragonfly",
+        from: server,
+        to: cache,
+        ports: tcp(DRAGONFLY_PORT),
+      },
+    ],
     allow: [
       {
-        name: "namespace",
-        ingress: [
-          { peer: gateway(), ports: tcp(80) },
-          { peer: cloudflaredPods, ports: tcp(80) },
-          { peer: pods(namespace) },
-        ],
-        egress: [
-          { peer: pods(namespace) },
-          platformGatewayEgress,
-          internetHttps,
-        ],
+        name: "server",
+        pods: server,
+        egress: [platformGatewayEgress, internetHttps],
       },
+      { name: "token", pods: token, egress: [internetHttps] },
     ],
   }),
 };
