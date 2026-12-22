@@ -88,6 +88,10 @@ export const allowUnconsumed: ReadonlyMap<string, string> = new Map([
 
 export const allowedExtraKeys: ReadonlyMap<string, string> = new Map([
   [
+    remoteKeyId("openbao", "oidc/*"),
+    "OIDC client secrets that the platform's oidc-kv-push app writes to KV from the authentik-generated Secrets; no Pulumi project owns them and nothing in Secrets Manager mirrors them",
+  ],
+  [
     remoteKeyId("openbao", "platform/canary/hello"),
     "the openbao-canary KV entry written by the openbao-config project (P2.8); it is not a Secrets Manager secret",
   ],

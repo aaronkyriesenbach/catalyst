@@ -265,6 +265,23 @@ describe("analyze", () => {
     expect(analysis.problems).toEqual([]);
   });
 
+  test("a trailing /* allows every key under that prefix", () => {
+    const allowedExtraKeys = new Map([
+      [remoteKeyId("openbao", "oidc/*"), "pushed"],
+    ]);
+
+    expect(
+      run([], [consumer("internal", "openbao", "oidc/internal/oidc-demo")], {
+        allowedExtraKeys,
+      }).problems,
+    ).toEqual([]);
+    expect(
+      run([], [consumer("internal", "openbao", "internal/other/demo")], {
+        allowedExtraKeys,
+      }).problems.map((problem) => problem.kind),
+    ).toEqual(["unknown-key"]);
+  });
+
   test("fails on an unconsumed secret unless it is allowed", () => {
     const consumers = [consumer("internal", "aws", "lab53/internal/demo/one")];
 

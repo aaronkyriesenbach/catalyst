@@ -98,6 +98,19 @@ export function remoteKeyId(store: StoreKind, key: string): string {
   return `${store}:${key}`;
 }
 
+function isAllowedExtraKey(
+  allowed: ReadonlyMap<string, string>,
+  lookup: string,
+): boolean {
+  return (
+    allowed.has(lookup) ||
+    [...allowed.keys()].some(
+      (pattern) =>
+        pattern.endsWith("/*") && lookup.startsWith(pattern.slice(0, -1)),
+    )
+  );
+}
+
 export function secretId(
   cluster: string,
   namespace: string,
@@ -377,7 +390,7 @@ export function analyze(options: AnalysisOptions): Analysis {
   for (const consumer of consumers) {
     const lookup = remoteKeyId(consumer.store, consumer.key);
     const entry = byRemoteKey.get(lookup);
-    const allowed = options.allowedExtraKeys.has(lookup);
+    const allowed = isAllowedExtraKey(options.allowedExtraKeys, lookup);
 
     if (entry === undefined) {
       if (!allowed) {
