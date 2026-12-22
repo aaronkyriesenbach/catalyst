@@ -221,7 +221,7 @@ Verify (section 4.4) before the next cluster. Rollback: revert the PR, which res
 3. Before the merge: `bun run snapshot-k8s-secrets --cluster <name> --label pre` writes the sha256 of every key of every ExternalSecret target Secret to `~/.cache/catalyst-agent/secret-snapshots/` (0600).
 4. Store switch: merge the PR that sets `kvSecretStore: "openbao"` for the cluster; only the store name and key of the ExternalSecret entries change in the render.
 5. After Flux applies: `bun run snapshot-k8s-secrets --cluster <name> --compare <file>` prints PASS or FAIL per key. A mismatch means revert the PR.
-6. `bun run check-secret-inventory` runs before and after (section 4.4). On the platform, apprise and zot stay on Secrets Manager, because they are foundation apps and cannot depend on `openbao-store`; bootstrap secrets stay on Parameter Store.
+6. `bun run check-secret-inventory` runs before and after (section 4.4). On the platform, apprise and zot are foundation apps and cannot depend on `openbao-store`, so their three secrets (pushover, ses, ghcr) joined the Parameter Store bootstrap tier along with the other bootstrap secrets.
 
 ### Phase 5: PKI (about two sessions)
 

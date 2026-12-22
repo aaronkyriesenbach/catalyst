@@ -2,10 +2,10 @@ import * as pulumi from "@pulumi/pulumi";
 import * as random from "@pulumi/random";
 import { KV_PLAIN_VALUE_PROPERTY } from "@catalyst/core/kv-paths";
 import { configKey } from "@catalyst/infra/owned-secret";
+import { isBootstrapSecret } from "@catalyst/k8s/bootstrap-secrets";
 import { tailscaleSsoSecret } from "@catalyst/platform/tailscale-sso";
 import { RESTIC_PASSWORD_PROPERTY } from "@catalyst/k8s/restic-password";
 import {
-  externalDnsUnifiApiKey,
   openbaoUnsealKey,
   resticPassword,
   resticPasswordConfigKey,
@@ -28,12 +28,11 @@ for (const id of suppliedSecrets) {
       ? pulumi.jsonStringify({ [KV_PLAIN_VALUE_PROPERTY]: value })
       : value,
   );
-}
 
-ownedParameter(
-  externalDnsUnifiApiKey,
-  config.requireSecret(configKey(externalDnsUnifiApiKey)),
-);
+  if (isBootstrapSecret(id.namespace, id.name)) {
+    ownedParameter(id, value);
+  }
+}
 
 const UNSEAL_KEY_BYTES = 32;
 

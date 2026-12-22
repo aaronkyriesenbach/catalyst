@@ -16,6 +16,12 @@ export const bootstrapSecretIds = {
   resticPassword: resticPasswordId,
   omniDexOidcClient: { namespace: "authentik", name: "oidc-client-omni-dex" },
   openbaoUnsealKey: { namespace: "openbao", name: "unseal-key" },
+  apprisePushoverCredentials: {
+    namespace: "apprise",
+    name: "pushover-credentials",
+  },
+  appriseSesCredentials: { namespace: "apprise", name: "ses-credentials" },
+  zotGhcrCredentials: { namespace: "zot", name: "ghcr-credentials" },
 } as const satisfies Record<string, BootstrapSecretId>;
 
 export function isPkiSecret(namespace: string, name: string): boolean {
