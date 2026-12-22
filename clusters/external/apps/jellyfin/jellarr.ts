@@ -1,12 +1,8 @@
 import { CronJob } from "kubernetes-models/batch/v1";
 import type { ResourceLike } from "@catalyst/core/types";
 import { buildSecretExternalSecret } from "@catalyst/k8s/secrets";
-import { buildNamespaceExternalSecret } from "@catalyst/k8s/cross-namespace";
 import { ROTATING_CONSUMER_REFRESH_INTERVAL } from "@catalyst/k8s/secrets";
-import {
-  oidcSecretName,
-  oidcSecretSourceNamespace,
-} from "@catalyst/platform/auth";
+import { buildOidcClientSecretExternalSecret } from "@catalyst/platform/oidc-client-secret";
 import { image } from "@catalyst/versions/images";
 import { restrictedContainer } from "@catalyst/k8s/security";
 import { jellyfinName } from "./common";
@@ -24,13 +20,9 @@ const apiKeySecret = buildSecretExternalSecret(secretName, [
   },
 ]);
 
-const configSecret = buildNamespaceExternalSecret(
+const configSecret = buildOidcClientSecretExternalSecret(
   configSecretName,
-  {
-    namespace: oidcSecretSourceNamespace(),
-    secretName: oidcSecretName(jellyfinName),
-  },
-  [{ property: "client_secret" }],
+  jellyfinName,
   {
     refreshInterval: ROTATING_CONSUMER_REFRESH_INTERVAL,
     template: {

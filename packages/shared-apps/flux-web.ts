@@ -11,16 +11,14 @@ import {
   FLUX_WEB_SERVICE,
   FLUX_WEB_VIEWER_ROLE,
 } from "@catalyst/flux/web";
-import { buildNamespaceExternalSecret } from "@catalyst/k8s/cross-namespace";
 import { buildRoute } from "@catalyst/k8s/route";
 import { gateway, tcp } from "@catalyst/k8s/network-policy";
 import { ROTATING_CONSUMER_REFRESH_INTERVAL } from "@catalyst/k8s/secrets";
 import {
   DEFAULT_CLIENT_SECRET_ROTATION,
   oidcIssuer,
-  oidcSecretName,
-  oidcSecretSourceNamespace,
 } from "@catalyst/platform/auth";
+import { buildOidcClientSecretExternalSecret } from "@catalyst/platform/oidc-client-secret";
 import { appUrl } from "@catalyst/platform/hostnames";
 import { routeTargets } from "@catalyst/platform/status";
 
@@ -63,7 +61,7 @@ function groupBinding(
 export function fluxWeb(): StaticApp {
   const name = `flux-${cluster.name}`;
   const clientSecretSource =
-    cluster.oidcSecrets?.kind === "pushed" ? "oidc-secrets" : "authentik";
+    cluster.oidcSecrets?.kind === "pushed" ? "openbao-client" : "authentik";
 
   return {
     kind: "static",
@@ -86,18 +84,10 @@ export function fluxWeb(): StaticApp {
       ],
     },
     resources: [
-      buildNamespaceExternalSecret(
-        FLUX_WEB_CONFIG_SECRET,
-        {
-          namespace: oidcSecretSourceNamespace(),
-          secretName: oidcSecretName(name),
-        },
-        [{ property: "client_secret" }],
-        {
-          refreshInterval: ROTATING_CONSUMER_REFRESH_INTERVAL,
-          template: { data: { "config.yaml": webConfig(name) } },
-        },
-      ),
+      buildOidcClientSecretExternalSecret(FLUX_WEB_CONFIG_SECRET, name, {
+        refreshInterval: ROTATING_CONSUMER_REFRESH_INTERVAL,
+        template: { data: { "config.yaml": webConfig(name) } },
+      }),
       buildRoute(name, FLUX_WEB_PORT, { serviceName: FLUX_WEB_SERVICE }),
       groupBinding(name, name, FLUX_WEB_VIEWER_ROLE),
       groupBinding(name, ADMIN_GROUP, FLUX_WEB_ADMIN_ROLE),

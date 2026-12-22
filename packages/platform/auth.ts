@@ -1,4 +1,3 @@
-import { cluster } from "@catalyst/core/cluster";
 import {
   authentikHostname,
   authentikHostOptions,
@@ -70,12 +69,6 @@ export const oidcKvProperties = [
 ] as const;
 
 export const oidcSecretsNamespace = "oidc-secrets";
-
-export function oidcSecretSourceNamespace(): string {
-  return cluster.oidcSecrets?.kind === "pushed"
-    ? oidcSecretsNamespace
-    : authentikNamespace;
-}
 
 export function oidcCredentialsSecretName(appName: string): string {
   return `${appName}-oidc-credentials`;

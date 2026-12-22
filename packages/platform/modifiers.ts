@@ -9,9 +9,8 @@ import {
   DEFAULT_CLIENT_SECRET_ROTATION,
   oidcCredentialsSecretName,
   oidcIssuer,
-  oidcSecretName,
-  oidcSecretSourceNamespace,
 } from "./auth";
+import { buildOidcClientSecretExternalSecret } from "./oidc-client-secret";
 import { buildBackupResources } from "@catalyst/k8s/backup";
 import type { CronExpression } from "@catalyst/k8s/cron";
 import { postgresProbes } from "@catalyst/k8s/probes";
@@ -21,7 +20,6 @@ import type {
   StorageQuantity,
   WorkloadApp,
 } from "@catalyst/core/types";
-import { buildNamespaceExternalSecret } from "@catalyst/k8s/cross-namespace";
 import {
   ROTATING_CONSUMER_REFRESH_INTERVAL,
   STATIC_CONSUMER_REFRESH_INTERVAL,
@@ -232,26 +230,18 @@ export function buildOidcCredentialsSecret(
 ): ExternalSecret {
   const secretName = oidcCredentialsSecretName(appName);
 
-  return buildNamespaceExternalSecret(
-    secretName,
-    {
-      namespace: oidcSecretSourceNamespace(),
-      secretName: oidcSecretName(appName),
-    },
-    [{ property: "client_secret" }],
-    {
-      refreshInterval: rotating
-        ? ROTATING_CONSUMER_REFRESH_INTERVAL
-        : STATIC_CONSUMER_REFRESH_INTERVAL,
-      template: {
-        data: {
-          client_id: appName,
-          client_secret: "{{ .client_secret }}",
-          issuer_url: oidcIssuer(appName),
-        },
+  return buildOidcClientSecretExternalSecret(secretName, appName, {
+    refreshInterval: rotating
+      ? ROTATING_CONSUMER_REFRESH_INTERVAL
+      : STATIC_CONSUMER_REFRESH_INTERVAL,
+    template: {
+      data: {
+        client_id: appName,
+        client_secret: "{{ .client_secret }}",
+        issuer_url: oidcIssuer(appName),
       },
     },
-  );
+  });
 }
 
 export type OidcClientOptions = {

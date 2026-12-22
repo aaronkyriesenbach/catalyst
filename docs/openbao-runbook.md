@@ -44,6 +44,131 @@ The refresher logs in with the Kubernetes role `refresher`, creates one token pe
 - Store errors (`SecretStore ... not ready`, `x509`, `connection refused`): `kubectl describe clustersecretstore openbao` and the section above. The downstream store reads `https://bao.int.lab53.net` with the CA bundle `external-secrets/public-roots-bundle`; the platform store reads `https://openbao.openbao.svc:8200` with `internal-root-ca-bundle`.
 - An ExternalSecret keeps its last Secret when a refresh fails, so consumers keep working with the old value until pods restart.
 
+## OIDC client secrets from OpenBao (P6)
+
+The platform's `oidc-kv-push` app writes every downstream OIDC client secret to `secret/oidc/<cluster>/oidc-<app>` (keys `client_id`, `client_secret`, `issuer_url`) through the `openbao-push` store (Kubernetes role `oidc-pusher`). Downstream consumers (`withOidcClient`, `defineOidcClient`, `jellarr`, `flux-<cluster>`) read the `client_secret` property of that entry through the `openbao` store and keep their templates, so the Kubernetes Secrets they build have the same keys and values as before. The platform's own consumers still read `k8s-authentik`. The old `oidc-secrets` push, its stores and the pushed-cluster setting stay until the removal PR; rolling back the switch is a revert of its PR.
+
+Routine check: `bun run tools/check-oidc-kv.ts` (PASS or FAIL per path and property, names only) and `kubectl --context <cluster> get externalsecret -A | rg oidc` (every row `SecretSynced`). Secret hashes before and after: `bun run snapshot-k8s-secrets --cluster <cluster> --compare ~/.cache/catalyst-agent/secret-snapshots/<cluster>-p6-pre.json` (a client secret that rotated in between shows as a FAIL for that key only).
+
+### Live verification (proposed, not yet run)
+
+Both tests use a throwaway entry `secret/oidc/internal/zz-verify` and a scratch namespace `zz-verify` on the internal cluster. They never read, write or delete a real entry, a real consumer or the real `openbao` store. No value is printed: values are generated in a pipe and compared by sha256. Run them from a worktree of this repository with `. ~/.config/catalyst-agent/env`.
+
+```sh
+src_hash() { kubectl --context platform -n authentik get secret zz-verify -o jsonpath='{.data.client_secret}' | base64 -d | sha256sum | cut -d' ' -f1; }
+dst_hash() { kubectl --context internal -n zz-verify get secret "$1" -o jsonpath='{.data.client_secret}' | base64 -d | sha256sum | cut -d' ' -f1; }
+```
+
+**Rotation propagates without a restart (and a deletion removes the entry).**
+
+1. Platform: create the source Secret from random bytes and a PushSecret that uses the real push path. The `authentik` namespace is the only one the `openbao-push` store accepts, and nothing prunes objects the Kustomization does not own.
+
+```sh
+head -c 24 /dev/urandom | base64 | kubectl --context platform -n authentik create secret generic zz-verify --from-file=client_secret=/dev/stdin
+kubectl --context platform apply -f - <<'EOF'
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: zz-verify
+  namespace: authentik
+spec:
+  refreshInterval: 1m
+  updatePolicy: Replace
+  deletionPolicy: Delete
+  secretStoreRefs:
+    - name: openbao-push
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: zz-verify
+  data:
+    - match:
+        secretKey: client_secret
+        remoteRef:
+          remoteKey: oidc/internal/zz-verify
+          property: client_secret
+EOF
+kubectl --context platform -n authentik wait pushsecret/zz-verify --for=condition=Ready --timeout=120s
+```
+
+2. Internal: read it through the real `openbao` store with a scratch ExternalSecret, the same shape as a consumer.
+
+```sh
+kubectl --context internal create namespace zz-verify
+kubectl --context internal apply -f - <<'EOF'
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: zz-verify-synced
+  namespace: zz-verify
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: zz-verify-synced
+  data:
+    - secretKey: client_secret
+      remoteRef:
+        key: oidc/internal/zz-verify
+        property: client_secret
+EOF
+kubectl --context internal -n zz-verify wait externalsecret/zz-verify-synced --for=condition=Ready --timeout=120s
+test "$(src_hash)" = "$(dst_hash zz-verify-synced)" && echo PASS first sync
+```
+
+3. Rotate the source (what authentik does every 90 days) and wait for one push interval plus one read interval, at most about three minutes. The target Secret changes in place, so a pod that mounts it as a volume sees the new file after the kubelet sync and nothing restarts:
+
+```sh
+before=$(dst_hash zz-verify-synced)
+head -c 24 /dev/urandom | base64 | kubectl --context platform -n authentik create secret generic zz-verify --from-file=client_secret=/dev/stdin --dry-run=client -o yaml | kubectl --context platform -n authentik replace -f -
+sleep 180
+test "$(src_hash)" = "$(dst_hash zz-verify-synced)" && test "$before" != "$(dst_hash zz-verify-synced)" && echo PASS rotation
+kubectl --context internal -n zz-verify get secret zz-verify-synced -o jsonpath='{.metadata.uid}'
+```
+
+The same uid before and after step 3 shows the Secret was updated, not recreated.
+
+4. Deletion (run it after the token test below, which reuses the entry): with `deletionPolicy: Delete` removing the PushSecret removes the KV entry. Delete it on the platform (`kubectl --context platform -n authentik delete pushsecret zz-verify`) and read the entry's metadata with the AppRole (names and a boolean only):
+
+```sh
+bun -e '
+import { loginToOpenbao } from "./tools/compare-kv-secrets";
+const address = "https://bao.int.lab53.net";
+const token = await loginToOpenbao(address);
+const response = await fetch(`${address}/v1/secret/metadata/oidc/internal/zz-verify`, { headers: { "x-vault-token": token } });
+console.log(response.status);
+if (response.status === 200) {
+  const body = await response.json();
+  console.log(Object.values(body.data.versions).map((v) => (v.deletion_time === "" ? "live" : "deleted")).join(" "));
+}'
+```
+
+Expect every version `deleted` (a soft delete: the metadata stays) or status 404. If a version is still `live`, the PushSecret's delete did not reach OpenBao; check the `oidc-pusher` policy (`delete` on `secret/data/oidc/*` and `secret/metadata/oidc/*`) before PR 3 relies on it. To remove the metadata too, send `DELETE secret/metadata/oidc/internal/zz-verify` with the same login (the AppRole policy allows it).
+
+**An unusable token gives a clear `SecretSyncedError` and the existing Secret stays.** Revoking a downstream token needs an administrative token, and the real `openbao` store must never be broken, so this uses a scratch store that holds a copy of the downstream token, then replaces the copy with random bytes. OpenBao answers 403 for an unknown token exactly as for a revoked one (ASSUMED equal; the revoked-token behaviour itself was seen in the S8 rig, which is where the "existing Secret stays" claim comes from).
+
+1. Copy the real token into the scratch namespace without printing it, and clone the real store under another name, restricted to the scratch namespace:
+
+```sh
+kubectl --context internal -n openbao-token get secret openbao-token -o json | jq '{apiVersion:"v1",kind:"Secret",metadata:{name:"zz-verify-token",namespace:"zz-verify"},data:{token:.data.token}}' | kubectl --context internal apply -f -
+kubectl --context internal get clustersecretstore openbao -o json | jq '{apiVersion,kind,metadata:{name:"zz-verify-openbao"},spec:(.spec | .conditions=[{namespaces:["zz-verify"]}] | .provider.vault.auth.tokenSecretRef={name:"zz-verify-token",namespace:"zz-verify",key:"token"})}' | kubectl --context internal apply -f -
+kubectl --context internal wait clustersecretstore/zz-verify-openbao --for=condition=Ready --timeout=120s
+```
+
+2. Create an ExternalSecret like step 2 above but named `zz-verify-broken` with `secretStoreRef.name: zz-verify-openbao`, wait for `Ready`, and record `dst_hash zz-verify-broken`. The entry from the rotation test must still exist.
+3. Break the copy (random bytes, not a token):
+
+```sh
+head -c 24 /dev/urandom | base64 | kubectl --context internal -n zz-verify create secret generic zz-verify-token --from-file=token=/dev/stdin --dry-run=client -o yaml | kubectl --context internal apply -f -
+```
+
+4. Within about two minutes (store revalidation 60s, ExternalSecret refresh 1m): `kubectl --context internal get clustersecretstore zz-verify-openbao` shows `InvalidProviderConfig` and `kubectl --context internal -n zz-verify describe externalsecret zz-verify-broken` shows `SecretSyncedError` with the store or 403 message. `dst_hash zz-verify-broken` must equal the recorded value: the Secret stays in place.
+5. Production check at the same time: `kubectl --context internal get clustersecretstore openbao` stays `Valid` and `kubectl --context internal get externalsecret -A | rg oidc` shows no change.
+
+Cleanup, in this order: `kubectl --context internal delete clustersecretstore zz-verify-openbao`, `kubectl --context internal delete namespace zz-verify`, `kubectl --context platform -n authentik delete pushsecret zz-verify` (if not yet done, then the deletion check above), `kubectl --context platform -n authentik delete secret zz-verify`. Afterwards `bun run tools/check-oidc-kv.ts` must still report 0 failures.
+
 ## Init and break-glass
 
 `bun run openbao-init` (`tools/openbao-init.ts`, described in `clusters/platform/infra/openbao/README.md`, section The init tool) initialises an uninitialised server (recovery key to Parameter Store `/lab53/platform/openbao/recovery-key`, root token to a 0600 file under `~/.cache/catalyst-agent/`), and `--status` prints initialised, sealed and seal type.
