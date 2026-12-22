@@ -1,9 +1,8 @@
 import {
-  type AwsSecretStoreAuth,
   buildAwsParameterStore,
-  buildAwsSecretStore,
   clusterGenerator,
   EXTERNAL_SECRETS_SERVICE_ACCOUNT,
+  type IamRoleArn,
 } from "@catalyst/k8s/external-secrets";
 import { StatusGroup, tcpTarget } from "@catalyst/platform/status";
 import type {
@@ -16,24 +15,27 @@ import { mirrorParameters } from "@catalyst/versions/images";
 const externalSecretsImage = "ghcr.io/external-secrets/external-secrets";
 
 export type ExternalSecretsOptions = {
-  auth: AwsSecretStoreAuth;
-  parameterStore?: boolean;
+  parameterStore?: { roleArn: IamRoleArn };
   extraResources?: readonly ResourceLike[];
 };
 
-function serviceAccountValues(auth: AwsSecretStoreAuth): HelmRelease["values"] {
-  return auth.kind === "irsa"
+function serviceAccountValues(
+  options: ExternalSecretsOptions,
+): HelmRelease["values"] {
+  return options.parameterStore
     ? {
         serviceAccount: {
           name: EXTERNAL_SECRETS_SERVICE_ACCOUNT,
-          annotations: { "eks.amazonaws.com/role-arn": auth.roleArn },
+          annotations: {
+            "eks.amazonaws.com/role-arn": options.parameterStore.roleArn,
+          },
         },
       }
     : undefined;
 }
 
 export function externalSecrets(options: ExternalSecretsOptions): StaticApp {
-  const values = serviceAccountValues(options.auth);
+  const values = serviceAccountValues(options);
 
   return {
     kind: "static",
@@ -50,8 +52,7 @@ export function externalSecrets(options: ExternalSecretsOptions): StaticApp {
     },
     resources: [
       clusterGenerator,
-      buildAwsSecretStore(options.auth),
-      ...(options.parameterStore ? [buildAwsParameterStore(options.auth)] : []),
+      ...(options.parameterStore ? [buildAwsParameterStore()] : []),
       ...(options.extraResources ?? []),
     ],
     helmReleases: [

@@ -161,7 +161,7 @@ For each platform app (apprise, authentik, cert-manager, external-cert-deployer,
 - the app's file and kind (workload or static, Helm or not)
 - anything tied to Traefik, CrowdSec or the WAF, forward auth, OIDC, `withPostgres`, NFS, iSCSI, ESO, or Argo-specific features (sync waves, `ignoreDifferences`, `Prune=false`)
 - cluster0-specific values (VIPs, CIDRs, tunnel, hostnames)
-- the AWS secret keys it references through `awsRemoteKey`
+- the secret keys it references through `secretSource`
 - its `derive` use and any cross-cluster implication (for example gatus checking other clusters, authentik registering OIDC clients from every cluster)
 - what has to change for Flux and Cilium Gateway
 

@@ -16,7 +16,6 @@ import type { SecretStoreKind } from "@catalyst/core/types";
 import { site } from "@catalyst/site";
 import {
   awsParameterStoreRef,
-  awsSecretStoreRef,
   clusterGeneratorRef,
   openbaoStoreRef,
 } from "./external-secrets";
@@ -48,22 +47,16 @@ type GeneratedSecretOptions = {
 export const ROTATING_CONSUMER_REFRESH_INTERVAL = "1m";
 export const STATIC_CONSUMER_REFRESH_INTERVAL = "1h";
 
-export function awsRemoteKey(namespace: string, name: string): string {
-  return `${site.awsSecretsPrefix}/${cluster.name}/${namespace}/${name}`;
-}
-
 export function parameterStoreRemoteKey(
   namespace: string,
   name: string,
 ): string {
-  return `/${awsRemoteKey(namespace, name)}`;
+  return `/${site.awsSecretsPrefix}/${cluster.name}/${namespace}/${name}`;
 }
 
 function clusterStoreRef(store: IPushSecretStoreRef): ISecretStoreRef {
   return { name: store.name, kind: "ClusterSecretStore" };
 }
-
-export const AWS_STORE = clusterStoreRef(awsSecretStoreRef);
 
 export const AWS_PS_STORE = clusterStoreRef(awsParameterStoreRef);
 
@@ -75,37 +68,31 @@ export function secretStoreRef(store: SecretStoreKind): ISecretStoreRef {
       return AWS_PS_STORE;
     case "openbao":
       return OPENBAO_STORE;
-    case "secrets-manager":
-      return AWS_STORE;
   }
 }
 
 export type SecretSource = { store: SecretStoreKind; remoteKey: string };
 
 export function secretSource(namespace: string, name: string): SecretSource {
-  const bootstrapStore = isBootstrapSecret(namespace, name)
-    ? cluster.bootstrapSecretStore
-    : undefined;
-
   if (
-    bootstrapStore === undefined &&
-    cluster.kvSecretStore === "openbao" &&
-    !isPkiSecret(namespace, name)
+    cluster.bootstrapSecretStore === "parameter-store" &&
+    isBootstrapSecret(namespace, name)
   ) {
     return {
-      store: "openbao",
-      remoteKey: kvSecretName(cluster.name, namespace, name),
+      store: "parameter-store",
+      remoteKey: parameterStoreRemoteKey(namespace, name),
     };
   }
 
-  const store = bootstrapStore ?? "secrets-manager";
+  if (isPkiSecret(namespace, name)) {
+    throw new Error(
+      `${cluster.name} has no secret store for ${namespace}/${name}: it lives in OpenBao PKI`,
+    );
+  }
 
   return {
-    store,
-    remoteKey:
-      store === "parameter-store"
-        ? parameterStoreRemoteKey(namespace, name)
-        : awsRemoteKey(namespace, name),
+    store: "openbao",
+    remoteKey: kvSecretName(cluster.name, namespace, name),
   };
 }
 
@@ -122,20 +109,20 @@ type AwsExternalSecretEntry = {
 export function buildAwsExternalSecret(
   name: string,
   entries: AwsExternalSecretEntry[],
-  options?: {
+  options: {
     namespace?: string;
     template?: IExternalSecretTemplate;
-    store?: SecretStoreKind;
+    store: SecretStoreKind;
   },
 ): ExternalSecret {
   return new ExternalSecret({
-    metadata: { name, namespace: options?.namespace },
+    metadata: { name, namespace: options.namespace },
     spec: {
       refreshInterval: entries[0]?.refreshInterval ?? "1h",
-      secretStoreRef: secretStoreRef(options?.store ?? "secrets-manager"),
+      secretStoreRef: secretStoreRef(options.store),
       target: {
         name,
-        ...(options?.template && { template: options.template }),
+        ...(options.template && { template: options.template }),
       },
       data: entries.map((e) => ({
         secretKey: e.secretKey ?? e.remoteKey.split("/").pop()!,

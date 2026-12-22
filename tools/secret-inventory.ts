@@ -3,11 +3,10 @@ import { isRecord } from "@catalyst/core/yaml";
 import { parseManifests, type Manifest } from "@catalyst/flux/manifests";
 import {
   awsParameterStoreRef,
-  awsSecretStoreRef,
   openbaoStoreRef,
 } from "@catalyst/k8s/external-secrets";
 
-export type StoreKind = "aws" | "parameter-store" | "openbao";
+export type StoreKind = "parameter-store" | "openbao";
 
 export { KV_MOUNT };
 
@@ -75,7 +74,6 @@ export interface AnalysisOptions {
 }
 
 export const storeLabels: Readonly<Record<StoreKind, string>> = {
-  aws: "AWS",
   "parameter-store": "PS",
   openbao: "KV",
 };
@@ -83,7 +81,6 @@ export const storeLabels: Readonly<Record<StoreKind, string>> = {
 const storeByName = new Map<string, StoreKind>();
 
 for (const [ref, kind] of [
-  [awsSecretStoreRef, "aws"],
   [awsParameterStoreRef, "parameter-store"],
   [openbaoStoreRef, "openbao"],
 ] as const) {
@@ -133,8 +130,6 @@ function remoteKeyOf(
   awsPrefix: string,
 ): string | undefined {
   switch (store) {
-    case "aws":
-      return entry.secretsManager ? `${awsPrefix}/${entry.id}` : undefined;
     case "parameter-store":
       return entry.parameterStore ? `/${awsPrefix}/${entry.id}` : undefined;
     case "openbao": {

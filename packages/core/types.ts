@@ -143,9 +143,7 @@ export type Delivery = { artifactRepository: string };
 export type OidcSecretDelivery =
   { kind: "local" } | { kind: "pushed"; server: string; caBundle: string };
 
-export type AwsStoreKind = "secrets-manager" | "parameter-store";
-
-export type SecretStoreKind = AwsStoreKind | "openbao";
+export type SecretStoreKind = "parameter-store" | "openbao";
 
 export type NetworkPolicySettings = {
   readonly exemptNamespaces: readonly string[];
@@ -159,8 +157,7 @@ export type Cluster = {
   delivery: Delivery;
   networkPolicy?: NetworkPolicySettings;
   oidcSecrets?: OidcSecretDelivery;
-  bootstrapSecretStore?: AwsStoreKind;
-  kvSecretStore?: "openbao";
+  bootstrapSecretStore?: "parameter-store";
   network: {
     podCidr: string;
     serviceCidr: string;

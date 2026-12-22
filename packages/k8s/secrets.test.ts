@@ -4,9 +4,8 @@ import { loadCluster } from "@catalyst/core/clusters";
 import { runInCluster } from "@catalyst/core/context";
 import {
   AWS_PS_STORE,
-  AWS_STORE,
-  awsRemoteKey,
   buildAwsExternalSecret,
+  OPENBAO_STORE,
   buildSecretExternalSecret,
   parameterStoreRemoteKey,
   secretSource,
@@ -32,11 +31,8 @@ function plain(resource: object): ExternalSecretManifest {
 }
 
 describe("parameterStoreRemoteKey", () => {
-  test("is the Secrets Manager key with a leading slash", () => {
+  test("is the cluster-prefixed key with a leading slash", () => {
     runInCluster(platform, () => {
-      expect(awsRemoteKey("truenas-csi", "truenas-api-credentials")).toBe(
-        "lab53/platform/truenas-csi/truenas-api-credentials",
-      );
       expect(
         parameterStoreRemoteKey("truenas-csi", "truenas-api-credentials"),
       ).toBe("/lab53/platform/truenas-csi/truenas-api-credentials");
@@ -56,16 +52,12 @@ describe("secretSource", () => {
     });
   });
 
-  test("keeps a bootstrap secret in Secrets Manager without the setting", () => {
-    const withoutKvStore = { ...external };
-
-    delete withoutKvStore.kvSecretStore;
-
-    runInCluster(withoutKvStore, () => {
-      expect(withoutKvStore.bootstrapSecretStore).toBeUndefined();
+  test("puts a bootstrap secret in OpenBao on a cluster without the setting", () => {
+    runInCluster(external, () => {
+      expect(external.bootstrapSecretStore).toBeUndefined();
       expect(secretSource(truenas.namespace, truenas.name)).toEqual({
-        store: "secrets-manager",
-        remoteKey: "lab53/external/truenas-csi/truenas-api-credentials",
+        store: "openbao",
+        remoteKey: "external/truenas-csi/truenas-api-credentials",
       });
     });
   });
@@ -98,10 +90,9 @@ describe("secretSource", () => {
   });
 });
 
-describe("kvSecretStore", () => {
+describe("OpenBao KV", () => {
   test("puts an internal secret in OpenBao under the cluster path", () => {
     runInCluster(internal, () => {
-      expect(internal.kvSecretStore).toBe("openbao");
       expect(secretSource("holyarrs", "nzbgeek-credentials")).toEqual({
         store: "openbao",
         remoteKey: "internal/holyarrs/nzbgeek-credentials",
@@ -119,7 +110,6 @@ describe("kvSecretStore", () => {
 
   test("puts an external secret in OpenBao and maps bookorbit's rustnzb key to the shared path", () => {
     runInCluster(external, () => {
-      expect(external.kvSecretStore).toBe("openbao");
       expect(secretSource("immich", "immich-db")).toEqual({
         store: "openbao",
         remoteKey: "external/immich/immich-db",
@@ -130,26 +120,11 @@ describe("kvSecretStore", () => {
     });
   });
 
-  test("keeps the internal CA in Secrets Manager", () => {
+  test("has no store for the internal CA, which lives in OpenBao PKI", () => {
     const ca = bootstrapSecretIds.internalCa;
 
     runInCluster(internal, () => {
-      expect(secretSource(ca.namespace, ca.name)).toEqual({
-        store: "secrets-manager",
-        remoteKey: "lab53/internal/cert-manager/internal-ca",
-      });
-    });
-  });
-
-  test("leaves a cluster without the setting on AWS", () => {
-    const withoutKvStore = { ...external };
-
-    delete withoutKvStore.kvSecretStore;
-
-    runInCluster(withoutKvStore, () => {
-      expect(secretSource("cloudflared", "tunnel-credentials").store).toBe(
-        "secrets-manager",
-      );
+      expect(() => secretSource(ca.namespace, ca.name)).toThrow("OpenBao PKI");
     });
   });
 
@@ -184,8 +159,8 @@ describe("kvSecretStore", () => {
 
 describe("store refs", () => {
   test("name the two ClusterSecretStores", () => {
-    expect(AWS_STORE).toEqual({
-      name: "aws-secrets-manager",
+    expect(OPENBAO_STORE).toEqual({
+      name: "openbao",
       kind: "ClusterSecretStore",
     });
     expect(AWS_PS_STORE).toEqual({
@@ -199,21 +174,6 @@ describe("buildAwsExternalSecret", () => {
   const entries = [
     { remoteKey: "lab53/platform/app/token", property: "value" },
   ];
-
-  test("reads from Secrets Manager by default", () => {
-    const secret = plain(buildAwsExternalSecret("token", entries));
-
-    expect(secret.spec.secretStoreRef).toEqual(AWS_STORE);
-  });
-
-  test("keeps Secrets Manager when the store is named explicitly", () => {
-    const implicit = plain(buildAwsExternalSecret("token", entries));
-    const explicit = plain(
-      buildAwsExternalSecret("token", entries, { store: "secrets-manager" }),
-    );
-
-    expect(explicit).toEqual(implicit);
-  });
 
   test("reads from Parameter Store when asked", () => {
     const secret = plain(
@@ -257,15 +217,17 @@ describe("buildAwsExternalSecret", () => {
     ]);
   });
 
-  test("changes only the store ref between the two stores", () => {
-    const secretsManager = plain(buildAwsExternalSecret("token", entries));
+  test("changes only the store ref between the stores", () => {
+    const openbao = plain(
+      buildAwsExternalSecret("token", entries, { store: "openbao" }),
+    );
     const parameterStore = plain(
       buildAwsExternalSecret("token", entries, { store: "parameter-store" }),
     );
 
     expect({
       ...parameterStore,
-      spec: { ...parameterStore.spec, secretStoreRef: AWS_STORE },
-    }).toEqual(secretsManager);
+      spec: { ...parameterStore.spec, secretStoreRef: OPENBAO_STORE },
+    }).toEqual(openbao);
   });
 });
