@@ -10,7 +10,7 @@ import {
   type NetworkSetting,
 } from "@catalyst/k8s/network-policy";
 import { buildNamespaceExternalSecret } from "@catalyst/k8s/cross-namespace";
-import { AWS_STORE, awsRemoteKey } from "@catalyst/k8s/secrets";
+import { secretSource, secretStoreRef } from "@catalyst/k8s/secrets";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
 import { readFile } from "@catalyst/core/files";
 import { image } from "@catalyst/versions/images";
@@ -148,18 +148,19 @@ const leafCertificate = (target: DeployTarget) =>
     },
   });
 
-const credentialsSecret = (target: DeployTarget) =>
-  new ExternalSecret({
+const credentialsSecret = (target: DeployTarget) => {
+  const source = secretSource(appName, credsSecretName(target));
+
+  return new ExternalSecret({
     metadata: { name: credsSecretName(target) },
     spec: {
       refreshInterval: "1h",
-      secretStoreRef: AWS_STORE,
+      secretStoreRef: secretStoreRef(source.store),
       target: { name: credsSecretName(target) },
-      dataFrom: [
-        { extract: { key: awsRemoteKey(appName, credsSecretName(target)) } },
-      ],
+      dataFrom: [{ extract: { key: source.remoteKey } }],
     },
   });
+};
 
 function cronJob(target: DeployTarget): CronJob {
   const deployTarget = {
@@ -297,6 +298,7 @@ const config: StaticApp = {
     "trust-manager",
     "gatus",
     "apprise",
+    "openbao-store",
   ],
   network,
   resources,

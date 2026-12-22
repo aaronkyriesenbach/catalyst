@@ -20,12 +20,13 @@ import type {
   StaticApp,
 } from "@catalyst/core/types";
 import {
-  awsRemoteKey,
   buildAwsExternalSecret,
   buildGeneratedSecret,
+  buildSecretExternalSecret,
   ROTATING_CONSUMER_REFRESH_INTERVAL,
   secretSource,
 } from "@catalyst/k8s/secrets";
+import { KV_PLAIN_VALUE_PROPERTY } from "@catalyst/core/kv-paths";
 import { buildNamespaceSecretReader } from "@catalyst/k8s/cross-namespace";
 import {
   buildRemoteNamespaceStore,
@@ -235,13 +236,20 @@ function outpostWildcardRoutes(): HTTPRoute[] {
 
 export function authentik(options: AuthentikOptions = {}): StaticApp {
   const externalClients = options.externalClients ?? [];
-  const smtpSecret = awsRemoteKey(name, "smtp-credentials");
   const externalClientSecrets = externalClients.map((client) => {
     const source = secretSource(client.secret.namespace, client.secret.name);
 
     return buildAwsExternalSecret(
       oidcSecretName(client.name),
-      [{ remoteKey: source.remoteKey, secretKey: "client_secret" }],
+      [
+        {
+          remoteKey: source.remoteKey,
+          secretKey: "client_secret",
+          ...(source.store === "openbao" && {
+            property: KV_PLAIN_VALUE_PROPERTY,
+          }),
+        },
+      ],
       { template: clientSecretTemplate(client.name), store: source.store },
     );
   });
@@ -298,9 +306,9 @@ export function authentik(options: AuthentikOptions = {}): StaticApp {
       const pushes = remotes.flatMap(buildPushes);
 
       const secrets: ResourceLike[] = [
-        buildAwsExternalSecret(`${name}-secret-key`, [
+        buildSecretExternalSecret(`${name}-secret-key`, [
           {
-            remoteKey: awsRemoteKey(name, `${name}-secret-key`),
+            secret: { namespace: name, name: `${name}-secret-key` },
             property: "secret-key",
             secretKey: "secret-key",
           },
@@ -308,10 +316,10 @@ export function authentik(options: AuthentikOptions = {}): StaticApp {
         ...buildGeneratedSecret(`${name}-bootstrap-password`, [
           { key: "password", length: 32, alphanumeric: true },
         ]),
-        buildAwsExternalSecret(
+        buildSecretExternalSecret(
           `${name}-smtp`,
           ["host", "username", "password", "from"].map((property) => ({
-            remoteKey: smtpSecret,
+            secret: { namespace: name, name: "smtp-credentials" },
             property,
             secretKey: property,
           })),

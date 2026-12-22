@@ -1,6 +1,8 @@
 import * as pulumi from "@pulumi/pulumi";
 import * as random from "@pulumi/random";
+import { KV_PLAIN_VALUE_PROPERTY } from "@catalyst/core/kv-paths";
 import { configKey } from "@catalyst/infra/owned-secret";
+import { tailscaleSsoSecret } from "@catalyst/platform/tailscale-sso";
 import { RESTIC_PASSWORD_PROPERTY } from "@catalyst/k8s/restic-password";
 import {
   externalDnsUnifiApiKey,
@@ -17,7 +19,15 @@ import "./truenas";
 const config = new pulumi.Config();
 
 for (const id of suppliedSecrets) {
-  ownedSecret(id, config.requireSecret(configKey(id)));
+  const value = config.requireSecret(configKey(id));
+
+  ownedSecret(
+    id,
+    value,
+    id === tailscaleSsoSecret
+      ? pulumi.jsonStringify({ [KV_PLAIN_VALUE_PROPERTY]: value })
+      : value,
+  );
 }
 
 ownedParameter(

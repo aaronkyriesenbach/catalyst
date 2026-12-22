@@ -45,7 +45,7 @@ export default {
     managedUnifiSecret: true,
     skipWildcardHosts: true,
   })),
-  dependsOn: ["external-secrets", "gateways"],
+  dependsOn: ["external-secrets", "gateways", "openbao-store"],
   resourcesFirst: true,
   network,
 };

@@ -1,5 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { comparePropertyHashes } from "./compare-kv-secrets";
+import { comparePropertyHashes, secretDocument } from "./compare-kv-secrets";
+
+describe("secretDocument", () => {
+  test("parses a JSON object", () => {
+    expect(secretDocument('{"a":"1"}\n', "s")).toEqual({ a: "1" });
+  });
+
+  test("wraps a plain string under the value property", () => {
+    expect(secretDocument("plain-text\n", "s")).toEqual({
+      value: "plain-text",
+    });
+    expect(secretDocument("12345", "s")).toEqual({ value: "12345" });
+  });
+});
 
 describe("comparePropertyHashes", () => {
   test("passes equal properties", () => {

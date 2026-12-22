@@ -15,6 +15,7 @@ const cluster: ClusterDefinition = {
     artifactRepository: "ghcr.io/aaronkyriesenbach/catalyst-platform",
   },
   bootstrapSecretStore: "parameter-store",
+  kvSecretStore: "openbao",
   networkPolicy: {
     exemptNamespaces: ["kube-system", "flux-system"],
   },
