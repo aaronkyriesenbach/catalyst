@@ -3,7 +3,7 @@ import { CronJob } from "kubernetes-models/batch/v1";
 import { Service } from "kubernetes-models/v1";
 import { buildDeployment } from "./workload";
 import { readiness, tcpCheck } from "./probes";
-import { hardenWorkload, userSwitchingEntrypoint } from "./security";
+import { hardenWorkload } from "./security";
 
 const hardened = {
   allowPrivilegeEscalation: false,
@@ -33,16 +33,17 @@ describe("hardenWorkload", () => {
   });
 
   test("keeps explicit container settings over the defaults", () => {
-    const deployment = buildDeployment("db", {
+    const explicit = {
+      capabilities: { drop: ["ALL"], add: ["NET_BIND_SERVICE"] },
+      readOnlyRootFilesystem: true,
+    };
+    const deployment = buildDeployment("mail", {
       containers: [
         {
-          name: "postgres",
-          image: "postgres",
+          name: "smtp",
+          image: "stalwart",
           readinessProbe: probe,
-          securityContext: {
-            ...userSwitchingEntrypoint(),
-            readOnlyRootFilesystem: true,
-          },
+          securityContext: explicit,
         },
       ],
     });
@@ -53,11 +54,7 @@ describe("hardenWorkload", () => {
           spec: {
             containers: [
               {
-                securityContext: {
-                  ...hardened,
-                  ...userSwitchingEntrypoint(),
-                  readOnlyRootFilesystem: true,
-                },
+                securityContext: { ...hardened, ...explicit },
               },
             ],
           },

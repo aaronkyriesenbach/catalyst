@@ -11,29 +11,24 @@ import { isRecord } from "@catalyst/core/yaml";
 
 export const nonRootId = 1000;
 
-export const podSecurityContext: IPodSecurityContext = {
-  runAsNonRoot: true,
-  runAsUser: nonRootId,
-  runAsGroup: nonRootId,
-  fsGroup: nonRootId,
-  fsGroupChangePolicy: "OnRootMismatch",
-  seccompProfile: { type: "RuntimeDefault" },
-};
+export function runAsUser(id: number): IPodSecurityContext {
+  return {
+    runAsNonRoot: true,
+    runAsUser: id,
+    runAsGroup: id,
+    fsGroup: id,
+    fsGroupChangePolicy: "OnRootMismatch",
+    seccompProfile: { type: "RuntimeDefault" },
+  };
+}
+
+export const podSecurityContext: IPodSecurityContext = runAsUser(nonRootId);
 
 export function hardenedContainerSecurity(): ISecurityContext {
   return {
     allowPrivilegeEscalation: false,
     capabilities: { drop: ["ALL"] },
     seccompProfile: { type: "RuntimeDefault" },
-  };
-}
-
-export function userSwitchingEntrypoint(): ISecurityContext {
-  return {
-    capabilities: {
-      drop: ["ALL"],
-      add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"],
-    },
   };
 }
 

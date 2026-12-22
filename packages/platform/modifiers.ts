@@ -26,8 +26,8 @@ import {
 } from "@catalyst/k8s/secrets";
 import { buildHeadlessService, buildStatefulSet } from "@catalyst/k8s/workload";
 import { buildIscsiPvc, buildIscsiPvcTemplate } from "@catalyst/k8s/storage";
-import { userSwitchingEntrypoint } from "@catalyst/k8s/security";
-import { postgresImage } from "@catalyst/versions/images";
+import { runAsUser } from "@catalyst/k8s/security";
+import { postgresImage, postgresImageUid } from "@catalyst/versions/images";
 import type { PostgresMajor } from "@catalyst/versions/versions";
 import { site } from "@catalyst/site";
 
@@ -104,11 +104,13 @@ export function withNasMounts(mounts: NasMountConfig): WorkloadModifier {
   };
 }
 
-export type PostgresOptions = {
+type PostgresImageOption =
+  { image?: undefined; uid?: undefined } | { image: string; uid: number };
+
+export type PostgresOptions = PostgresImageOption & {
   user?: string;
   password?: string;
   database?: string;
-  image?: string;
   /** PVC storage request for iSCSI mode (default: "10Gi") */
   storageRequest?: StorageQuantity;
   backup?: boolean;
@@ -133,6 +135,7 @@ export function buildPostgresResources(
   const password = options?.password ?? name;
   const database = options?.database ?? name;
   const image = options?.image ?? postgresImage(version);
+  const uid = options?.uid ?? postgresImageUid;
 
   const pgEnv = [
     { name: "POSTGRES_USER", value: user },
@@ -160,7 +163,6 @@ export function buildPostgresResources(
             },
           ],
           ports: [{ name: "postgres", containerPort: 5432 }],
-          securityContext: userSwitchingEntrypoint(),
           ...pgProbes,
           volumeMounts: [
             {
@@ -170,6 +172,7 @@ export function buildPostgresResources(
           ],
         },
       ],
+      securityContext: runAsUser(uid),
     },
     [buildIscsiPvcTemplate("data", options?.storageRequest)],
   );

@@ -4,16 +4,16 @@ import {
   buildIscsiPvcTemplate,
 } from "@catalyst/k8s/storage";
 import type { StaticApp } from "@catalyst/core/types";
-import type { ISecurityContext } from "kubernetes-models/v1";
+import type {
+  IPodSecurityContext,
+  ISecurityContext,
+} from "kubernetes-models/v1";
 import { buildHeadlessService, buildStatefulSet } from "@catalyst/k8s/workload";
 import { buildRoute } from "@catalyst/k8s/route";
 import { image, mirrorRepository } from "@catalyst/versions/images";
 import { readYaml } from "@catalyst/core/files";
 import { postgresProbes } from "@catalyst/k8s/probes";
-import {
-  hardenedContainerSecurity,
-  userSwitchingEntrypoint,
-} from "@catalyst/k8s/security";
+import { hardenedContainerSecurity, runAsUser } from "@catalyst/k8s/security";
 import { mergeValues } from "@catalyst/core/yaml";
 import {
   httpTarget,
@@ -29,6 +29,9 @@ import {
   platformDependencies,
   publicAppNetwork,
 } from "../network";
+
+const postgresUid = 999;
+const valkeyUid = 999;
 
 const dbKeys = [
   "DB_DATABASE_NAME",
@@ -98,7 +101,6 @@ const postgresStatefulSet = buildStatefulSet(
           },
         ],
         ports: [{ name: "postgres", containerPort: 5432 }],
-        securityContext: userSwitchingEntrypoint(),
         ...postgresProbes(
           "sh",
           "-c",
@@ -112,6 +114,7 @@ const postgresStatefulSet = buildStatefulSet(
         ],
       },
     ],
+    securityContext: runAsUser(postgresUid),
   },
   [buildIscsiPvcTemplate("data")],
 );
@@ -120,11 +123,19 @@ const postgresHeadlessService = buildHeadlessService("immich-postgres", [
   { name: "postgres", port: 5432 },
 ]);
 
-function mainContainerSecurity(
+function mainControllerSecurity(
   securityContext: ISecurityContext,
+  podSecurityContext?: IPodSecurityContext,
 ): Record<string, unknown> {
   return {
-    controllers: { main: { containers: { main: { securityContext } } } },
+    controllers: {
+      main: {
+        ...(podSecurityContext && {
+          pod: { securityContext: podSecurityContext },
+        }),
+        containers: { main: { securityContext } },
+      },
+    },
   };
 }
 
@@ -215,14 +226,14 @@ const config: StaticApp = {
       values: mergeValues(
         await readYaml("./immich/values.yaml", import.meta.url),
         {
-          server: mainContainerSecurity(hardenedContainerSecurity()),
-          "machine-learning": mainContainerSecurity(
+          server: mainControllerSecurity(hardenedContainerSecurity()),
+          "machine-learning": mainControllerSecurity(
             hardenedContainerSecurity(),
           ),
-          valkey: mainContainerSecurity({
-            ...hardenedContainerSecurity(),
-            ...userSwitchingEntrypoint(),
-          }),
+          valkey: mainControllerSecurity(
+            hardenedContainerSecurity(),
+            runAsUser(valkeyUid),
+          ),
         },
       ),
       parameters: {

@@ -54,6 +54,8 @@ export function upstreamImage(key: ImageKey): string {
   return `${entry.name}:${entry.tag}`;
 }
 
+export const postgresImageUid = 70;
+
 export function postgresImage(major: PostgresMajor): string {
   return renderImage(postgresImages[major]);
 }

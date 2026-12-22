@@ -124,6 +124,7 @@ export default {
     }),
     withPostgres(18, {
       image: image("bookorbitPostgres"),
+      uid: 999,
       backup: true,
     }),
     withOidcClient({
