@@ -4,18 +4,18 @@
 
 | Project            | Path                              | What it owns                                                                                             |
 | ------------------ | --------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `platform-secrets` | `clusters/platform/infra/secrets` | Secrets Manager values Pulumi owns for the platform: credentials, SES and keys.                          |
+| `platform-secrets` | `clusters/platform/infra/secrets` | OpenBao KV and Parameter Store values Pulumi owns for the platform: credentials, SES and keys.           |
 | `openbao-config`   | `clusters/platform/infra/openbao` | The configuration inside the platform's OpenBao: KV, policies, token roles, Kubernetes and AppRole auth. |
 
 The platform's tunnel and DNS tokens are in `lab-cloudflare` (`infra/cloudflare`), its TrueNAS CSI key in `lab-truenas` (`infra/truenas`), and its intermediate CA and ESO role in `lab-pki` and `lab-aws-foundation`. `platform-secrets` reads the first two through stack references (`cloudflareStack`, `truenasStack`).
 
 ## Ownership rule
 
-Every value under `lab53/platform/` is Pulumi-owned and tagged `managed-by=pulumi`; anything the cluster can regenerate stays in the cluster. The writer is shared (`packages/infra/owned-secret.ts`).
+Every value under `platform/` (OpenBao KV, or Parameter Store `/lab53/platform/` for bootstrap secrets) is Pulumi-owned and tagged `managed-by=pulumi`; anything the cluster can regenerate stays in the cluster. The writer is shared (`packages/infra/owned-secret.ts`). The Secrets Manager copies were deleted in P7.3 (`docs/openbao-runbook.md`, section Retiring Secrets Manager).
 
 ## Secrets
 
-| AWS name (`lab53/platform/...`)               | Source                                                                                                | Read by                                              |
+| Secret name (`platform/...`)                  | Source                                                                                                | Read by                                              |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | `apprise/pushover-credentials`                | supplied (stack config)                                                                               | apprise                                              |
 | `apprise/ses-credentials`                     | minted: access key of IAM user `apprise-platform`                                                     | apprise                                              |
@@ -30,7 +30,7 @@ Every value under `lab53/platform/` is Pulumi-owned and tagged `managed-by=pulum
 | `zot/ghcr-credentials`                        | supplied (JSON with `username` and `password`, a `read:packages` PAT)                                 | zot                                                  |
 | `volsync-system/restic-password`              | supplied, one value shared by every cluster (property `RESTIC_PASSWORD`)                              | every `buildBackupResources` repo (authentik, gatus) |
 
-`cert-manager/internal-ca` is written by `lab-pki`, not here.
+`cert-manager/internal-ca` is written to Parameter Store by `lab-pki`, not here.
 
 ## UniFi API keys
 

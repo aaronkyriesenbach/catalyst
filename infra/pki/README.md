@@ -2,11 +2,11 @@
 
 Pulumi project (stack `prod`, secrets provider the `lab53-pki` KMS key) that owns the lab's root CA and the intermediate CA of every cluster.
 
-| Resource                             | Detail                                                                                                                                                                                                                                           |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Root CA (`ca.ts`)                    | ECDSA P-384, 10 years, `maxPathLength` 1, `protect: true`. The key exists only in this stack's state and is never exported.                                                                                                                      |
-| Pulumi-issued intermediates          | `platform`: key and certificate in the stack, published by `publishIntermediate` (`secrets.ts`) as `lab53/platform/cert-manager/internal-ca` and the Parameter Store copy; this stays (plan D12). `internal` and `external`: retired, see below. |
-| OpenBao intermediates (`openbao.ts`) | `internal` and `external`: one `pki-<cluster>` mount each, described below.                                                                                                                                                                      |
+| Resource                             | Detail                                                                                                                                                                                                                                  |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root CA (`ca.ts`)                    | ECDSA P-384, 10 years, `maxPathLength` 1, `protect: true`. The key exists only in this stack's state and is never exported.                                                                                                             |
+| Pulumi-issued intermediates          | `platform`: key and certificate in the stack, published by `publishIntermediate` (`secrets.ts`) to Parameter Store as `/lab53/platform/cert-manager/internal-ca`; this stays (plan D12). `internal` and `external`: retired, see below. |
+| OpenBao intermediates (`openbao.ts`) | `internal` and `external`: one `pki-<cluster>` mount each, described below.                                                                                                                                                             |
 
 ## OpenBao intermediates
 
@@ -26,7 +26,7 @@ Findings behind the settings (S8, `docs/platform-spikes/s8-openbao.md`): a `writ
 - `tls.LocallySignedCert` accepts `maxPathLength: 0` but writes no `pathlen` constraint (Go's zero value means unset), so the intermediates, like the Pulumi-issued ones, carry `CA:TRUE` without a path length. The role, not the path length, keeps the intermediates from issuing sub-CAs.
 - OpenBao 2.7.4 ignores `unified_crl` and `cross_cluster_revocation` on `config/crl` (`Endpoint ignored these unrecognized parameters`), so a unified CRL is not available; auto rebuild and OCSP are.
 
-The Pulumi-issued intermediates of `internal` and `external` are retired (P5.4): no cluster reads `lab53/<cluster>/cert-manager/internal-ca` any more, and `index.ts` calls `retainRetiredIntermediate` instead of `publishIntermediate` for them. Pulumi still declares their resources unchanged (key, CSR, signed certificate, the protected Secrets Manager secret and its version), because removing them from the code would plan deletes of protected resources; `preview` shows no changes. Phase 7 task P7.3 clears `protect` and deletes them (the two secrets and versions, and the two intermediate keys, CSRs and certificates in the stack); then `retainRetiredIntermediate` and `retiredIntermediateClusters` go. The OpenBao mounts and intermediates above stay.
+The Pulumi-issued intermediates of `internal` and `external` are retired (P5.4): no cluster reads them, and `index.ts` calls `retainRetiredIntermediate` for them. Their Secrets Manager secrets and versions were deleted in P7.3 (as was the platform copy; the platform intermediate lives only in Parameter Store). Their key, CSR and signed certificate stay declared and protected: Pulumi refuses to delete a protected resource, so removing the three key resources of each needs a separate `unprotect` apply first. The OpenBao mounts and intermediates above stay.
 
 ### What cert-manager's Vault issuer needs
 

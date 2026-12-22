@@ -3,14 +3,12 @@ import * as random from "@pulumi/random";
 import { configKey } from "@catalyst/infra/owned-secret";
 import { RESTIC_PASSWORD_PROPERTY } from "@catalyst/k8s/restic-password";
 import {
-  bookorbitRustnzbApiKey,
   resticPassword,
   resticPasswordConfigKey,
   rustnzbApiKey,
-  rustnzbConsumerClusters,
   suppliedSecrets,
 } from "./inventory";
-import { peerOwnedSecret, ownedSecret } from "./owned";
+import { ownedSecret } from "./owned";
 import "./cloudflare";
 import "./truenas";
 
@@ -40,7 +38,3 @@ const rustnzbKeyValue = pulumi.jsonStringify({
 });
 
 ownedSecret(rustnzbApiKey, rustnzbKeyValue);
-
-for (const consumer of rustnzbConsumerClusters) {
-  peerOwnedSecret(consumer)(bookorbitRustnzbApiKey, rustnzbKeyValue);
-}
