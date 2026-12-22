@@ -114,7 +114,7 @@ export const site = {
   irsa: {
     bucket: "lab53-oidc",
     region: "us-east-1",
-    clusters: ["platform", "internal", "external"] as const,
+    clusters: ["platform"] as const,
   },
   timezone: "America/New_York",
   lanCidr: "192.168.0.0/16",

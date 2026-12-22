@@ -246,6 +246,10 @@ A new `CertificateRequest` (revision 2) appears, `status.revision` increases and
 5. Revocation proof: revoke the canary's serial with an administrative token (Init and break-glass; `bao write pki-$CLUSTER/revoke serial_number=<serial from the tool output or openssl x509 -serial>`; the token comes from the break-glass file, never typed), then `bun run verify-pki-chain ... --expect revoked`. OCSP answers revoked at once; the CRL is rebuilt only on its schedule (`auto_rebuild` with a 12h grace period, `expiry` 72h), so a CRL check can still say good for hours. To force the rebuild, run `bao read pki-$CLUSTER/crl/rotate` with an administrative token (the same break-glass token, never typed); the CRL then lists the serial. Only the OCSP result is verified; the forced CRL rotation has not been run.
 6. Remove the canary: `kubectl --context $CLUSTER -n cert-manager delete certificate,secret pki-canary`. Then renew the rest the same way (`cmctl renew --all` or the status patch per Certificate); today only the Let's Encrypt Gateway certificates exist on these clusters, so there is nothing else to move.
 
+## Downstream AWS identities (P7.2)
+
+The internal and external clusters hold no AWS identity: `infra/aws/foundation` declares IRSA (role `<cluster>-eso`, IAM OIDC provider, S3 discovery document and JWKS) only for the clusters in `site.irsa.clusters`, which is `platform`. `tools/publish-jwks.ts` accepts only `platform`. A downstream cluster that must reach AWS again needs its entry in `site.irsa.clusters`, its JWKS (`bun run tools/publish-jwks.ts <cluster> <kubeconfig>`) and a role added to the agent's managed roles in `infra/aws/foundation/agent.ts`.
+
 ## Not covered
 
 - The failure-injection drill of plan task P3.4 (stop the refresher, expect an alert, resume, expect recovery) was started after PR #453 merged (the refresher and the Flux Kustomization `openbao` suspended); its result is not recorded here (not verified).

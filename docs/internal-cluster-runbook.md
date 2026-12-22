@@ -7,7 +7,7 @@ Everything specific to `clusters/internal` that `packages/omni/README.md` does n
 1. `infra/truenas`: the `internal-csi` API key (output `internalCsiApiKeyValue`).
 2. `infra/cloudflare`: the `internal-cert-manager` token (output `internalCertManagerApiToken`). The cluster has no tunnel and no `external-dns-ext`.
 3. `infra/pki`: `internal` has a `pki-internal` mount in OpenBao (P5.1); the Pulumi-issued intermediate `lab53/internal/cert-manager/internal-ca` is retired (P5.4, deleted in P7.3) and nothing reads it.
-4. `infra/aws/foundation`: `internal` is in `site.irsa.clusters` (role `internal-eso`, OIDC provider, discovery document). The JWKS is added after the cluster exists (below).
+4. `infra/aws/foundation`: nothing. The cluster has no AWS identity: its role `internal-eso`, OIDC provider and S3 documents were removed in P7.2 and `internal` is not in `site.irsa.clusters`.
 5. `clusters/internal/infra/secrets`: Secrets Manager values under `lab53/internal/` (see its README).
 6. `infra/unifi`: the zone rules for VLAN 40 (`docs/network.md`); the machines need TCP 4460 (NTS) as well as 443 to the internet or they never finish booting.
 
@@ -17,9 +17,8 @@ Copying supplied values between stacks without printing them: `(cd <source stack
 
 1. `bun run omni-template internal /tmp/internal-omni`, then `omnictl apply -f machine-class.yaml`, `omnictl cluster template validate|diff|sync -f omni-cluster.yaml`. Machines are created in about two minutes; the nodes need about seven more to finish booting and the Kubernetes API and Flux follow. Read `omnictl machine-logs <machine id>` if a node stays in stage 1.
 2. `omnictl kubeconfig <path> -c internal --service-account --user <name> --ttl 24h --merge=false -f`.
-3. Publish the JWKS: set `jwks:internal` on `infra/aws/foundation` to `kubectl --kubeconfig <path> get --raw /openid/v1/jwks` and `pulumi up`.
-4. Commit `api-ca.crt` (`kubectl -n kube-system get cm kube-root-ca.crt -o jsonpath='{.data.ca\.crt}'`) so `cluster.ts` sets `oidcSecrets: pushed`.
-5. Nothing to copy: the platform's refresher mints `authentik/push-internal-token` itself (`clusters/platform/AGENTS.md`). Within 20 minutes of the cluster being reachable the store turns `Valid` on its own. To skip the wait, run `kubectl --context platform -n authentik create job --from=cronjob/push-token-refresher push-token-refresher-now`. The Omni template already makes this cluster's API server trust the platform issuer (`trustedIssuers` in `omni.ts`); publishing the platform's own JWKS is the only other requirement, and it is already in place.
+3. Commit `api-ca.crt` (`kubectl -n kube-system get cm kube-root-ca.crt -o jsonpath='{.data.ca\.crt}'`) so `cluster.ts` sets `oidcSecrets: pushed`.
+4. Nothing to copy: the platform's refresher mints `authentik/push-internal-token` itself (`clusters/platform/AGENTS.md`). Within 20 minutes of the cluster being reachable the store turns `Valid` on its own. To skip the wait, run `kubectl --context platform -n authentik create job --from=cronjob/push-token-refresher push-token-refresher-now`. The Omni template already makes this cluster's API server trust the platform issuer (`trustedIssuers` in `omni.ts`); publishing the platform's own JWKS is the only other requirement, and it is already in place.
 
 ### Order problems found (all fixed in Git; keep them in mind)
 
