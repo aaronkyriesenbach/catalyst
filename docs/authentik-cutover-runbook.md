@@ -2,6 +2,8 @@
 
 Moves authentik from cluster0 to the platform: its data, its route (`auth.lab53.net`), forward auth for cluster0's Traefik, and the OIDC client secrets. Every cluster0 login fails between steps 3 and 7. Target: under 20 minutes. Always pass `--context`: `platform` is the default context on this machine, cluster0 is `lab53`.
 
+> Historical: the `oidc-secrets` namespace, the `push-<app>` PushSecrets and the `k8s-oidc-secrets` store below were replaced by OpenBao KV (`oidc-kv-push`, `docs/openbao-runbook.md`, section OIDC client secrets from OpenBao); only the pusher identity and `push-token-refresher` remain, for the OpenBao token push.
+
 ## Executed on 2026-12-16
 
 Done by the runbook below with these differences and findings:

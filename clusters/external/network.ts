@@ -86,7 +86,7 @@ export const publicBackendEgress: NetworkRule[] = publicBackends.map(
 
 export const platformDependencies = [
   "external-secrets",
-  "oidc-secrets",
+  "openbao-client",
   "truenas-csi",
   "volsync",
   "gateways",
