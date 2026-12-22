@@ -17,6 +17,15 @@ const base: WorkloadApp = {
       {
         name: "main",
         image: image("homeAssistant"),
+        command: [
+          "python3",
+          "-P",
+          "-m",
+          "homeassistant",
+          "--config",
+          "/config",
+        ],
+        workingDir: "/config",
         resources: {
           requests: { cpu: "25m", memory: "128Mi" },
           limits: { memory: "768Mi" },
@@ -26,6 +35,7 @@ const base: WorkloadApp = {
             name: "TZ",
             value: "America/New_York",
           },
+          { name: "PYTHONMALLOC", value: "mimalloc" },
         ],
         ports: [{ name: "http", containerPort: 8123 }],
         readinessProbe: readiness(httpCheck("/manifest.json", 8123)),
