@@ -9,6 +9,8 @@ export interface SecretId {
 
 const tags = { "managed-by": "pulumi" };
 
+export const SECRETS_MANAGER_RECOVERY_WINDOW_DAYS = 7;
+
 export function configKey({ namespace, name }: SecretId): string {
   return `${namespace}-${name}`;
 }
@@ -52,8 +54,12 @@ export function ownedSecretWriter(
 
     const secret = new aws.secretsmanager.Secret(
       resourceName,
-      { name: awsSecretKey(clusterName, id.namespace, id.name), tags },
-      { protect: true, ignoreChanges: ["kmsKeyId"] },
+      {
+        name: awsSecretKey(clusterName, id.namespace, id.name),
+        recoveryWindowInDays: SECRETS_MANAGER_RECOVERY_WINDOW_DAYS,
+        tags,
+      },
+      { ignoreChanges: ["kmsKeyId"] },
     );
 
     new aws.secretsmanager.SecretVersion(resourceName, {
