@@ -185,7 +185,7 @@ Constants that more than one app or tool needs live in a module that imports not
 - `apps/rustnzb/common.ts` → `rustnzbName`, `rustnzbNamespace`, `rustnzbPort`, `rustnzbApiKeySecret`
 - `packages/platform/appliances.ts` → `applianceBackendHostname`, `applianceBackendCertSecretName`, `certifiedProxmoxNodes`
 - `packages/platform/auth.ts` → `authentikUrl`, `authentikHostOptions`, `oidcIssuer`, `oidcSecretName`, `DEFAULT_CLIENT_SECRET_ROTATION`
-- `packages/k8s/external-secrets.ts` → `clusterGenerator`, `awsSecretStore` and their refs
+- `packages/k8s/external-secrets.ts` → `clusterGenerator`, `buildAwsParameterStore` and their refs
 - `packages/k8s/cross-cluster.ts` → `buildRemoteNamespaceStore`, `buildSecretPush`, `buildPushReceiver` (ESO `PushSecret` into another cluster's API)
 - `packages/k8s/push-token-refresher.ts` → `buildPushTokenRefresher`, `PUSH_TOKEN_REFRESHER_LABELS` (the platform CronJob that mints the pusher tokens)
 - `packages/core/federation.ts` → `pushIdentity` (audience, ServiceAccount, subject and prefixed username of a platform pusher; read by the platform, the downstream `oidc-secrets` and each downstream `omni.ts`)

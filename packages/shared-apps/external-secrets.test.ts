@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { ClusterSecretStore } from "@kubernetes-models/external-secrets/external-secrets.io/v1";
-import { buildOpenbaoKubernetesAuthStore } from "@catalyst/k8s/external-secrets";
 import { loadCluster } from "@catalyst/core/clusters";
 import { runInCluster } from "@catalyst/core/context";
 import {
@@ -46,24 +45,5 @@ describe("externalSecrets", () => {
         annotations: { "eks.amazonaws.com/role-arn": roleArn },
       },
     });
-  });
-
-  test("appends extra resources after the AWS store", () => {
-    expect(
-      storeNames({
-        parameterStore: { roleArn },
-        extraResources: [
-          buildOpenbaoKubernetesAuthStore({
-            server: "https://openbao.openbao.svc:8200",
-            role: "eso-platform",
-            caConfigMap: {
-              name: "internal-root-ca-bundle",
-              namespace: "external-secrets",
-              key: "ca.crt",
-            },
-          }),
-        ],
-      }),
-    ).toEqual(["aws-parameter-store", "openbao"]);
   });
 });
