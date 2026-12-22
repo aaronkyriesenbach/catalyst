@@ -41,7 +41,7 @@ The `external` cluster: an Omni-managed Talos cluster on VLAN 50 that serves the
 
 ## App notes
 
-Carried over from the retired cluster0 notes; the apps are built the same way here. Keys are read from OpenBao KV under `external/` (the secrets Pulumi owns are also in Secrets Manager under `lab53/external/`).
+Carried over from the retired cluster0 notes; the apps are built the same way here. Keys are read from OpenBao KV under `external/` (the Secrets Manager copies were deleted in P7.3).
 
 ### BookOrbit configuration (astrolabe)
 
