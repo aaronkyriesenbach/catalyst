@@ -111,7 +111,6 @@ export default {
     name: "typetype",
     port: 80,
     backups: true,
-    egress: [internetHttps],
     flows: [
       {
         name: "frontend-to-server",
