@@ -4,11 +4,17 @@ import {
   buildIscsiPvcTemplate,
 } from "@catalyst/k8s/storage";
 import type { StaticApp } from "@catalyst/core/types";
+import type { ISecurityContext } from "kubernetes-models/v1";
 import { buildHeadlessService, buildStatefulSet } from "@catalyst/k8s/workload";
 import { buildRoute } from "@catalyst/k8s/route";
 import { image, mirrorRepository } from "@catalyst/versions/images";
 import { readYaml } from "@catalyst/core/files";
 import { postgresProbes } from "@catalyst/k8s/probes";
+import {
+  hardenedContainerSecurity,
+  userSwitchingEntrypoint,
+} from "@catalyst/k8s/security";
+import { mergeValues } from "@catalyst/core/yaml";
 import {
   httpTarget,
   routeTargets,
@@ -92,6 +98,7 @@ const postgresStatefulSet = buildStatefulSet(
           },
         ],
         ports: [{ name: "postgres", containerPort: 5432 }],
+        securityContext: userSwitchingEntrypoint(),
         ...postgresProbes(
           "sh",
           "-c",
@@ -112,6 +119,14 @@ const postgresStatefulSet = buildStatefulSet(
 const postgresHeadlessService = buildHeadlessService("immich-postgres", [
   { name: "postgres", port: 5432 },
 ]);
+
+function mainContainerSecurity(
+  securityContext: ISecurityContext,
+): Record<string, unknown> {
+  return {
+    controllers: { main: { containers: { main: { securityContext } } } },
+  };
+}
 
 const route = buildRoute("immich", 2283, {
   serviceName: "immich-server",
@@ -197,7 +212,19 @@ const config: StaticApp = {
       chart: "immich",
       releaseName: "immich",
       disableSchemaValidation: true,
-      values: await readYaml("./immich/values.yaml", import.meta.url),
+      values: mergeValues(
+        await readYaml("./immich/values.yaml", import.meta.url),
+        {
+          server: mainContainerSecurity(hardenedContainerSecurity()),
+          "machine-learning": mainContainerSecurity(
+            hardenedContainerSecurity(),
+          ),
+          valkey: mainContainerSecurity({
+            ...hardenedContainerSecurity(),
+            ...userSwitchingEntrypoint(),
+          }),
+        },
+      ),
       parameters: {
         "server.controllers.main.containers.main.image.repository":
           mirrorRepository("ghcr.io/immich-app/immich-server"),

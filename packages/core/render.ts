@@ -4,8 +4,12 @@ import { buildRoute } from "@catalyst/k8s/route";
 import { buildRemoteForwardAuthResources } from "@catalyst/k8s/forward-auth";
 import { cluster } from "./cluster";
 import { buildDeployment, buildService } from "@catalyst/k8s/workload";
-import type { AppConfig, StaticApp, WorkloadApp } from "./types";
+import { hardenWorkload } from "@catalyst/k8s/security";
+import type { AppConfig, ResourceLike, StaticApp, WorkloadApp } from "./types";
 import { toYaml } from "./yaml";
+
+const serialize = (resource: ResourceLike): string =>
+  toYaml(hardenWorkload(resource));
 
 const defaultSecurityContext: IPodSecurityContext = {
   runAsNonRoot: true,
@@ -38,7 +42,7 @@ function renderWorkload(config: WorkloadApp): string[] {
   const resources: string[] = [];
 
   if (extraResources) {
-    resources.push(...extraResources.map((r) => toYaml(r)));
+    resources.push(...extraResources.map(serialize));
   }
 
   const authentikForwardAuth = app.oidc?.kind === "proxy";
@@ -48,15 +52,13 @@ function renderWorkload(config: WorkloadApp): string[] {
 
     if (routing.forwardAuth.kind === "remote") {
       resources.push(
-        ...buildRemoteForwardAuthResources(routing.forwardAuth).map((r) =>
-          toYaml(r),
-        ),
+        ...buildRemoteForwardAuthResources(routing.forwardAuth).map(serialize),
       );
     }
   }
 
   resources.push(
-    toYaml(
+    serialize(
       buildDeployment(name, podSpec, {
         strategy: app.strategy,
         replicas: app.replicas,
@@ -82,7 +84,7 @@ function renderWorkload(config: WorkloadApp): string[] {
       })),
     );
 
-    resources.push(toYaml(service));
+    resources.push(serialize(service));
 
     if (webPort) {
       const route = buildRoute(name, webPort, {
@@ -93,7 +95,7 @@ function renderWorkload(config: WorkloadApp): string[] {
           app.oidc?.kind === "proxy" ? app.oidc.skipPathRegex : undefined,
         requestTimeout: app.requestTimeout,
       });
-      resources.push(toYaml(route));
+      resources.push(serialize(route));
     }
   }
 
@@ -125,7 +127,7 @@ async function renderStatic(
   config: StaticApp,
   fetchRemote: boolean,
 ): Promise<string[]> {
-  const results = config.resources?.map((r) => toYaml(r)) ?? [];
+  const results = config.resources?.map(serialize) ?? [];
 
   for (const url of fetchRemote ? (config.remoteResources ?? []) : []) {
     const response = await fetch(url);
@@ -143,7 +145,7 @@ async function renderStatic(
 
     results.push(
       ...docs.map((d) =>
-        toYaml(withAnnotations(d, config.remoteResourceAnnotations)),
+        serialize(withAnnotations(d, config.remoteResourceAnnotations)),
       ),
     );
   }

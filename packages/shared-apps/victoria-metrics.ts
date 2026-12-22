@@ -15,6 +15,7 @@ import type { StaticApp } from "@catalyst/core/types";
 import { buildRoute } from "@catalyst/k8s/route";
 import { mergeValues, toYaml } from "@catalyst/core/yaml";
 import { mirrorRepository } from "@catalyst/versions/images";
+import { hardenedContainerSecurity } from "@catalyst/k8s/security";
 import { readYaml } from "@catalyst/core/files";
 import { alertmanagerConfig } from "./victoria-metrics/alertmanager";
 import {
@@ -56,6 +57,23 @@ function mirroredImage(
   };
 }
 
+function operatorWorkloadSecurity(): Record<string, unknown> {
+  const spec = () => ({
+    spec: { securityContext: hardenedContainerSecurity() },
+  });
+
+  return {
+    vmsingle: spec(),
+    vlsingle: spec(),
+    vtsingle: spec(),
+    vmagent: spec(),
+    vmalert: spec(),
+    alertmanager: spec(),
+    internal: { vmauth: spec() },
+    syncJob: { containerSecurityContext: hardenedContainerSecurity() },
+  };
+}
+
 function escapeHelmTemplate(manifest: string): string {
   return manifest.replace(/\{\{|\}\}/g, (delimiter) => `{{ "${delimiter}" }}`);
 }
@@ -68,7 +86,8 @@ function buildValues(
   const fromOidcSecret = (key: string) => ({
     secretKeyRef: { name: oidcCredentials, key },
   });
-  const common = mergeValues(baseValues, {
+  const hardened = mergeValues(baseValues, operatorWorkloadSecurity());
+  const common = mergeValues(hardened, {
     alertmanager: { config: alertmanagerConfig },
     grafana: {
       envValueFrom: {

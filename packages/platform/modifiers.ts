@@ -26,6 +26,7 @@ import {
 } from "@catalyst/k8s/secrets";
 import { buildHeadlessService, buildStatefulSet } from "@catalyst/k8s/workload";
 import { buildIscsiPvc, buildIscsiPvcTemplate } from "@catalyst/k8s/storage";
+import { userSwitchingEntrypoint } from "@catalyst/k8s/security";
 import { postgresImage } from "@catalyst/versions/images";
 import type { PostgresMajor } from "@catalyst/versions/versions";
 import { site } from "@catalyst/site";
@@ -159,6 +160,7 @@ export function buildPostgresResources(
             },
           ],
           ports: [{ name: "postgres", containerPort: 5432 }],
+          securityContext: userSwitchingEntrypoint(),
           ...pgProbes,
           volumeMounts: [
             {

@@ -36,6 +36,8 @@ import {
 } from "@catalyst/platform/status";
 import { mirrorRepository, image } from "@catalyst/versions/images";
 import { readFile, readYaml } from "@catalyst/core/files";
+import { mergeValues } from "@catalyst/core/yaml";
+import { hardenedContainerSecurity } from "@catalyst/k8s/security";
 import {
   buildAppsBlueprint,
   buildClientSecretBlueprint,
@@ -333,7 +335,14 @@ export function authentik(options: AuthentikOptions = {}): StaticApp {
             chart: "authentik",
             releaseName: name,
             values: {
-              ...baseValues,
+              ...mergeValues(baseValues, {
+                server: {
+                  containerSecurityContext: hardenedContainerSecurity(),
+                },
+                worker: {
+                  containerSecurityContext: hardenedContainerSecurity(),
+                },
+              }),
               blueprints: {
                 configMaps: [blueprintsConfigMap],
                 secrets: oauth2Apps.map((app) => oidcSecretName(app.name)),

@@ -24,12 +24,6 @@ const base: WorkloadApp = {
         ],
       },
     ],
-    // Standard image's entrypoint (start-docker.sh) chowns /home/node and su's to
-    // the "node" user at runtime, which requires root. The published "rootless"
-    // tag documented upstream does not actually exist on Docker Hub yet
-    // (see https://github.com/TriliumNext/Trilium/issues/8734) — switch to it
-    // once TriliumNext publishes it and re-enable the default non-root securityContext.
-    securityContext: {},
   },
   webPort: 8080,
   externallyAccessible: true,
