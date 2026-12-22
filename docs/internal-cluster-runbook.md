@@ -6,9 +6,9 @@ Everything specific to `clusters/internal` that `packages/omni/README.md` does n
 
 1. `infra/truenas`: the `internal-csi` API key (output `internalCsiApiKeyValue`).
 2. `infra/cloudflare`: the `internal-cert-manager` token (output `internalCertManagerApiToken`). The cluster has no tunnel and no `external-dns-ext`.
-3. `infra/pki`: `internal` has a `pki-internal` mount in OpenBao (P5.1); the Pulumi-issued intermediate `lab53/internal/cert-manager/internal-ca` is retired (P5.4, deleted in P7.3) and nothing reads it.
+3. `infra/pki`: `internal` has a `pki-internal` mount in OpenBao (P5.1); the Pulumi-issued intermediate is retired (P5.4); its Secrets Manager copy was deleted in P7.3 and nothing reads it.
 4. `infra/aws/foundation`: nothing. The cluster has no AWS identity: its role `internal-eso`, OIDC provider and S3 documents were removed in P7.2 and `internal` is not in `site.irsa.clusters`.
-5. `clusters/internal/infra/secrets`: Secrets Manager values under `lab53/internal/` (see its README).
+5. `clusters/internal/infra/secrets`: the values Pulumi owns, written to OpenBao KV under `internal/`.
 6. `infra/unifi`: the zone rules for VLAN 40 (`docs/network.md`); the machines need TCP 4460 (NTS) as well as 443 to the internet or they never finish booting.
 
 Copying supplied values between stacks without printing them: `(cd <source stack dir> && pulumi config get -s prod <key>) | pulumi config set --secret <key>`. `pulumi config get` prints nothing and exits non-zero when the stack is not selected, so always pass `-s prod`.

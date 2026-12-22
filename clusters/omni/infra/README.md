@@ -44,7 +44,7 @@ sh clusters/omni/infra/platform/generate-etcd-key.sh |
   pulumi config set --secret etcdEncryptionKey
 ```
 
-The key also lands in Parameter Store (`/lab53/omni/omni/etcd-encryption-key`) and, until P7.3 deletes it (`docs/openbao-runbook.md`, section Retiring Secrets Manager), in AWS Secrets Manager (`lab53/omni/omni/etcd-encryption-key`). Losing it loses Omni's data, so keep a copy.
+The key also lands in Parameter Store (`/lab53/omni/omni/etcd-encryption-key`) (the Secrets Manager copy was deleted in P7.3, `docs/openbao-runbook.md`). Losing it loses Omni's data, so keep a copy.
 
 `omni-platform` needs no hand-made API tokens. It reads the cert-manager DNS token (`omniCertManagerApiToken`, scoped to DNS Write and Zone Read on `lab53.net`) from `lab-cloudflare` and the CSI driver's API key (`omniApiKeyValue`) from `lab-truenas`, through `cloudflareStack` and `truenasStack`. Both are dedicated to Omni, so either can be rotated or revoked without touching cluster0. Apply those two stacks first; the AWS KMS secrets provider on `lab-cloudflare` needs a live AWS session.
 
