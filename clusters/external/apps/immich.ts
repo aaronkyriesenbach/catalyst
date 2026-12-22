@@ -30,6 +30,7 @@ import {
   publicAppNetwork,
 } from "../network";
 
+const immichUid = 1000;
 const postgresUid = 999;
 const valkeyUid = 999;
 
@@ -226,9 +227,13 @@ const config: StaticApp = {
       values: mergeValues(
         await readYaml("./immich/values.yaml", import.meta.url),
         {
-          server: mainControllerSecurity(hardenedContainerSecurity()),
+          server: mainControllerSecurity(
+            hardenedContainerSecurity(),
+            runAsUser(immichUid),
+          ),
           "machine-learning": mainControllerSecurity(
             hardenedContainerSecurity(),
+            runAsUser(immichUid),
           ),
           valkey: mainControllerSecurity(
             hardenedContainerSecurity(),

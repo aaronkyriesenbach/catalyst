@@ -3,9 +3,12 @@ import { buildDeployment, buildService } from "@catalyst/k8s/workload";
 import { image } from "@catalyst/versions/images";
 import { YOUTUBE_REMOTE_LOGIN_TOKEN_SECRET } from "./secrets";
 import { httpCheck, readiness, startup } from "@catalyst/k8s/probes";
+import { runAsUser } from "@catalyst/k8s/security";
 
 export const TOKEN_NAME = "typetype-token";
 export const TOKEN_PORT = 8081;
+
+const playwrightUserId = 1001;
 
 const deployment = buildDeployment(TOKEN_NAME, {
   containers: [
@@ -47,7 +50,7 @@ const deployment = buildDeployment(TOKEN_NAME, {
     },
   ],
   volumes: [{ name: "dshm", emptyDir: { medium: "Memory", sizeLimit: "1Gi" } }],
-  // Non-root Chromium isn't a validated config upstream (breaks its home-dir assumptions); left at image default.
+  securityContext: runAsUser(playwrightUserId),
 });
 
 const service = buildService(TOKEN_NAME, [{ name: "http", port: TOKEN_PORT }]);
