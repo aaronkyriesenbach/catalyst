@@ -42,14 +42,20 @@ const deployment = buildDeployment(TOKEN_NAME, {
       readinessProbe: readiness(httpCheck("/health", TOKEN_PORT)),
       startupProbe: startup(httpCheck("/health", TOKEN_PORT), 120),
       // Chromium needs real /dev/shm; a sized tmpfs avoids upstream's `ipc: host` (host IPC namespace escalation).
-      volumeMounts: [{ name: "dshm", mountPath: "/dev/shm" }],
+      volumeMounts: [
+        { name: "dshm", mountPath: "/dev/shm" },
+        { name: "youtubei-cache", mountPath: "/.cache" },
+      ],
       resources: {
         requests: { cpu: "250m", memory: "512Mi" },
         limits: { memory: "1500Mi" },
       },
     },
   ],
-  volumes: [{ name: "dshm", emptyDir: { medium: "Memory", sizeLimit: "1Gi" } }],
+  volumes: [
+    { name: "dshm", emptyDir: { medium: "Memory", sizeLimit: "1Gi" } },
+    { name: "youtubei-cache", emptyDir: { sizeLimit: "256Mi" } },
+  ],
   securityContext: runAsUser(playwrightUserId),
 });
 
