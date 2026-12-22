@@ -1,0 +1,105 @@
+import {
+  applyModifiers,
+  buildPostgresResources,
+  withOidcClient,
+} from "@catalyst/platform/modifiers";
+import type { WorkloadApp } from "@catalyst/core/types";
+import { dragonflyResources } from "./typetype/dragonfly";
+import { serverResources } from "./typetype/server";
+import { secretsResources } from "./typetype/secrets";
+import { tokenResources } from "./typetype/token";
+import { image } from "@catalyst/versions/images";
+import { httpCheck, readiness } from "@catalyst/k8s/probes";
+import {
+  cloudflaredPods,
+  internetHttps,
+  platformDependencies,
+  platformGatewayEgress,
+  publicAppNetwork,
+} from "../network";
+import { gateway, pods, tcp } from "@catalyst/k8s/network-policy";
+
+const namespace = "typetype";
+
+const serverPostgres = buildPostgresResources(
+  "typetype-server",
+  namespace,
+  17,
+  {
+    database: "typetype",
+    backup: true,
+  },
+);
+
+const base: WorkloadApp = {
+  kind: "workload",
+  name: "typetype",
+  podSpec: {
+    containers: [
+      {
+        name: "main",
+        image: image("typetype"),
+        ports: [{ name: "http", containerPort: 80 }],
+        livenessProbe: {
+          httpGet: { path: "/api/version/web", port: 80 },
+          initialDelaySeconds: 10,
+          periodSeconds: 30,
+          failureThreshold: 3,
+        },
+        readinessProbe: readiness(httpCheck("/api/version/web", 80)),
+        resources: {
+          requests: { cpu: "10m", memory: "32Mi" },
+          limits: { memory: "128Mi" },
+        },
+        volumeMounts: [
+          { name: "nginx-cache", mountPath: "/var/cache/nginx" },
+          { name: "nginx-conf", mountPath: "/etc/nginx/conf.d" },
+          { name: "nginx-run", mountPath: "/var/run" },
+        ],
+      },
+    ],
+    volumes: [
+      { name: "nginx-cache", emptyDir: {} },
+      { name: "nginx-conf", emptyDir: {} },
+      { name: "nginx-run", emptyDir: {} },
+    ],
+  },
+  webPort: 80,
+  externallyAccessible: true,
+  extraResources: [
+    ...secretsResources,
+    ...dragonflyResources,
+    ...serverPostgres,
+    ...serverResources,
+    ...tokenResources,
+  ],
+};
+
+export default {
+  ...applyModifiers(
+    base,
+    withOidcClient({ redirectPaths: ["/auth/oidc/callback"] }),
+  ),
+  dependsOn: platformDependencies,
+  network: publicAppNetwork({
+    name: "typetype",
+    port: 80,
+    backups: true,
+    egress: [platformGatewayEgress, internetHttps],
+    allow: [
+      {
+        name: "namespace",
+        ingress: [
+          { peer: gateway(), ports: tcp(80) },
+          { peer: cloudflaredPods, ports: tcp(80) },
+          { peer: pods(namespace) },
+        ],
+        egress: [
+          { peer: pods(namespace) },
+          platformGatewayEgress,
+          internetHttps,
+        ],
+      },
+    ],
+  }),
+};

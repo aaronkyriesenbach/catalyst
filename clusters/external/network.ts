@@ -69,6 +69,7 @@ export const publicBackends = [
   appBackend("bookorbit", 3000),
   appBackend("navidrome", 4533),
   appBackend("forscore", 3000),
+  appBackend("typetype", 80),
   {
     namespace: "immich",
     labels: { "app.kubernetes.io/name": "server" },

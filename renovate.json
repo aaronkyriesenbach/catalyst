@@ -113,6 +113,11 @@
       "groupName": "immich"
     },
     {
+      "description": "The typetype images are released together.",
+      "matchPackageNames": ["ghcr.io/typetype-video/**"],
+      "groupName": "typetype"
+    },
+    {
       "description": "The bun image, bun-types and the CI setup-bun version track the same runtime.",
       "matchPackageNames": [
         "docker.io/oven/bun",
