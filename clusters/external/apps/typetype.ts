@@ -5,9 +5,9 @@ import {
 } from "@catalyst/platform/modifiers";
 import type { WorkloadApp } from "@catalyst/core/types";
 import { dragonflyResources } from "./typetype/dragonfly";
-import { serverResources } from "./typetype/server";
+import { SERVER_NAME, SERVER_PORT, serverResources } from "./typetype/server";
 import { secretsResources } from "./typetype/secrets";
-import { tokenResources } from "./typetype/token";
+import { TOKEN_NAME, TOKEN_PORT, tokenResources } from "./typetype/token";
 import { image } from "@catalyst/versions/images";
 import { httpCheck, readiness } from "@catalyst/k8s/probes";
 import {
@@ -20,6 +20,9 @@ import {
 import { gateway, pods, tcp } from "@catalyst/k8s/network-policy";
 
 const namespace = "typetype";
+
+const serviceHost = (service: string) =>
+  `${service}.${namespace}.svc.cluster.local`;
 
 const serverPostgres = buildPostgresResources(
   "typetype-server",
@@ -41,6 +44,16 @@ const base: WorkloadApp = {
         name: "main",
         image: image("typetype"),
         ports: [{ name: "http", containerPort: 80 }],
+        env: [
+          { name: "TYPETYPE_SERVER_HOST", value: serviceHost(SERVER_NAME) },
+          { name: "TYPETYPE_SERVER_PORT", value: `${SERVER_PORT}` },
+          { name: "TYPETYPE_TOKEN_HOST", value: serviceHost(TOKEN_NAME) },
+          { name: "TYPETYPE_TOKEN_PORT", value: `${TOKEN_PORT}` },
+          {
+            name: "TYPETYPE_DOWNLOADER_HOST",
+            value: serviceHost("typetype-downloader"),
+          },
+        ],
         livenessProbe: {
           httpGet: { path: "/api/version/web", port: 80 },
           initialDelaySeconds: 10,
