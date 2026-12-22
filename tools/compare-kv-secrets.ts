@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { KV_PLAIN_VALUE_PROPERTY } from "@catalyst/core/kv-paths";
 import { isRecord } from "@catalyst/core/yaml";
 import { site } from "@catalyst/site";
 import { buildInventory } from "./secret-inventory-sources";
@@ -75,6 +76,19 @@ function parseJsonObject(text: string, what: string): Record<string, unknown> {
   return parsed;
 }
 
+export function secretDocument(
+  text: string,
+  what: string,
+): Record<string, unknown> {
+  const trimmed = text.replace(/\n$/, "");
+
+  try {
+    return parseJsonObject(trimmed, what);
+  } catch {
+    return { [KV_PLAIN_VALUE_PROPERTY]: trimmed };
+  }
+}
+
 async function readAwsSecret(
   secretName: string,
 ): Promise<Record<string, unknown>> {
@@ -98,7 +112,7 @@ async function readAwsSecret(
     throw new Error(`cannot read Secrets Manager secret ${secretName}`);
   }
 
-  return parseJsonObject(output, `Secrets Manager secret ${secretName}`);
+  return secretDocument(output, `Secrets Manager secret ${secretName}`);
 }
 
 async function loginToOpenbao(address: string): Promise<string> {

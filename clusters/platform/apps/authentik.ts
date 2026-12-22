@@ -95,6 +95,7 @@ export default {
     "restic-server",
     "gateways",
     "reloader",
+    "openbao-store",
   ],
   healthTimeout: "15m",
   resourcesFirst: true,

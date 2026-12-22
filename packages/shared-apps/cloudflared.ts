@@ -2,13 +2,22 @@ import { stringify } from "yaml";
 import { cloudflareTunnelId } from "@catalyst/core/cluster";
 import { httpCheck, readiness } from "@catalyst/k8s/probes";
 import type { StaticApp } from "@catalyst/core/types";
-import { buildSecretExternalSecret } from "@catalyst/k8s/secrets";
+import { buildSecretExternalSecret, secretSource } from "@catalyst/k8s/secrets";
 import { buildDeployment, buildFileConfigMap } from "@catalyst/k8s/workload";
 import { image } from "@catalyst/versions/images";
 
 const name = "cloudflared";
 const credentialsSecretName = "cloudflared-credentials";
 const metricsPort = 2000;
+const tunnelCredentialProperties = [
+  "AccountTag",
+  "TunnelSecret",
+  "TunnelID",
+  "Endpoint",
+];
+const tunnelCredentialsTemplate = `{${tunnelCredentialProperties
+  .map((property) => `"${property}":"{{ .${property} }}"`)
+  .join(",")}}`;
 
 export function cloudflared(options: {
   origin: string;
@@ -31,12 +40,26 @@ export function cloudflared(options: {
     "config.yml": stringify(tunnelConfig),
   });
 
-  const credentialsSecret = buildSecretExternalSecret(credentialsSecretName, [
-    {
-      secret: { namespace: name, name: "tunnel-credentials" },
-      secretKey: "credentials.json",
-    },
-  ]);
+  const tunnelCredentials = { namespace: name, name: "tunnel-credentials" };
+  const credentialsSecret =
+    secretSource(tunnelCredentials.namespace, tunnelCredentials.name).store ===
+    "openbao"
+      ? buildSecretExternalSecret(
+          credentialsSecretName,
+          tunnelCredentialProperties.map((property) => ({
+            secret: tunnelCredentials,
+            property,
+            secretKey: property,
+          })),
+          {
+            template: {
+              data: { "credentials.json": tunnelCredentialsTemplate },
+            },
+          },
+        )
+      : buildSecretExternalSecret(credentialsSecretName, [
+          { secret: tunnelCredentials, secretKey: "credentials.json" },
+        ]);
 
   const deployment = buildDeployment(
     name,

@@ -24,6 +24,6 @@ export default {
     origin: "https://cilium-gateway-external.gateways.svc.cluster.local:443",
     protocol: "http2",
   }),
-  dependsOn: ["external-secrets", "gateways"],
+  dependsOn: ["external-secrets", "gateways", "openbao-store"],
   network,
 };

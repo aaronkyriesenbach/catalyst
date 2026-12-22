@@ -70,12 +70,20 @@ describe("secretSource", () => {
     });
   });
 
-  test("keeps a non-bootstrap secret in Secrets Manager on the platform", () => {
+  test("puts a non-bootstrap secret in OpenBao on the platform", () => {
     runInCluster(platform, () => {
       expect(secretSource("apprise", "ses-credentials")).toEqual({
-        store: "secrets-manager",
-        remoteKey: "lab53/platform/apprise/ses-credentials",
+        store: "openbao",
+        remoteKey: "platform/apprise/ses-credentials",
       });
+    });
+  });
+
+  test("keeps the platform's internal CA in Parameter Store", () => {
+    const ca = bootstrapSecretIds.internalCa;
+
+    runInCluster(platform, () => {
+      expect(secretSource(ca.namespace, ca.name).store).toBe("parameter-store");
     });
   });
 
@@ -134,8 +142,12 @@ describe("kvSecretStore", () => {
   });
 
   test("leaves a cluster without the setting on AWS", () => {
-    runInCluster(platform, () => {
-      expect(secretSource("apprise", "ses-credentials").store).toBe(
+    const withoutKvStore = { ...external };
+
+    delete withoutKvStore.kvSecretStore;
+
+    runInCluster(withoutKvStore, () => {
+      expect(secretSource("cloudflared", "tunnel-credentials").store).toBe(
         "secrets-manager",
       );
     });

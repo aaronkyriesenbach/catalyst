@@ -83,17 +83,22 @@ export function secretStoreRef(store: SecretStoreKind): ISecretStoreRef {
 export type SecretSource = { store: SecretStoreKind; remoteKey: string };
 
 export function secretSource(namespace: string, name: string): SecretSource {
-  if (cluster.kvSecretStore === "openbao" && !isPkiSecret(namespace, name)) {
+  const bootstrapStore = isBootstrapSecret(namespace, name)
+    ? cluster.bootstrapSecretStore
+    : undefined;
+
+  if (
+    bootstrapStore === undefined &&
+    cluster.kvSecretStore === "openbao" &&
+    !isPkiSecret(namespace, name)
+  ) {
     return {
       store: "openbao",
       remoteKey: kvSecretName(cluster.name, namespace, name),
     };
   }
 
-  const store =
-    (isBootstrapSecret(namespace, name)
-      ? cluster.bootstrapSecretStore
-      : undefined) ?? "secrets-manager";
+  const store = bootstrapStore ?? "secrets-manager";
 
   return {
     store,
