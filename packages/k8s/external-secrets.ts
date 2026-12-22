@@ -69,6 +69,8 @@ export const OPENBAO_PUSH_STORE_NAME = "openbao-push";
 
 const OPENBAO_KUBERNETES_AUTH_MOUNT = "kubernetes";
 
+export const OPENBAO_STORE_REFRESH_SECONDS = 300;
+
 export type OpenbaoKubernetesAuthStoreOptions = {
   name?: string;
   namespaces?: readonly string[];
@@ -83,6 +85,7 @@ export function buildOpenbaoKubernetesAuthStore(
   return new ClusterSecretStore({
     metadata: { name: options.name ?? OPENBAO_STORE_NAME },
     spec: {
+      refreshInterval: OPENBAO_STORE_REFRESH_SECONDS,
       ...(options.namespaces && {
         conditions: [{ namespaces: [...options.namespaces].sort() }],
       }),
@@ -120,6 +123,7 @@ export function buildOpenbaoTokenStore(
   return new ClusterSecretStore({
     metadata: { name: OPENBAO_STORE_NAME },
     spec: {
+      refreshInterval: OPENBAO_STORE_REFRESH_SECONDS,
       provider: {
         vault: {
           server: options.server,

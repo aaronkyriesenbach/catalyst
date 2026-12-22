@@ -5,18 +5,13 @@ import {
   type IamRoleArn,
 } from "@catalyst/k8s/external-secrets";
 import { StatusGroup, tcpTarget } from "@catalyst/platform/status";
-import type {
-  HelmRelease,
-  ResourceLike,
-  StaticApp,
-} from "@catalyst/core/types";
+import type { HelmRelease, StaticApp } from "@catalyst/core/types";
 import { mirrorParameters } from "@catalyst/versions/images";
 
 const externalSecretsImage = "ghcr.io/external-secrets/external-secrets";
 
 export type ExternalSecretsOptions = {
   parameterStore?: { roleArn: IamRoleArn };
-  extraResources?: readonly ResourceLike[];
 };
 
 function serviceAccountValues(
@@ -53,7 +48,6 @@ export function externalSecrets(options: ExternalSecretsOptions): StaticApp {
     resources: [
       clusterGenerator,
       ...(options.parameterStore ? [buildAwsParameterStore()] : []),
-      ...(options.extraResources ?? []),
     ],
     helmReleases: [
       {

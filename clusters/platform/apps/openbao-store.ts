@@ -7,6 +7,7 @@ const name = "openbao-store";
 const config: StaticApp = {
   kind: "static",
   name,
+  namespace: "kube-system",
   dependsOn: ["external-secrets", "openbao", "trust-manager"],
   status: {
     exempt:
