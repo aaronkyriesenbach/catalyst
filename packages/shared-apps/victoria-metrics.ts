@@ -58,9 +58,7 @@ function mirroredImage(
 }
 
 function operatorWorkloadSecurity(): Record<string, unknown> {
-  const spec = () => ({
-    spec: { securityContext: hardenedContainerSecurity() },
-  });
+  const spec = () => ({ spec: { useStrictSecurity: true } });
 
   return {
     vmsingle: spec(),
