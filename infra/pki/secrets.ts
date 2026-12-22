@@ -1,7 +1,10 @@
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
 import { awsSecretKey, parameterStoreCluster } from "@catalyst/infra/aws-keys";
-import { ownedParameterWriter } from "@catalyst/infra/owned-secret";
+import {
+  ownedParameterWriter,
+  SECRETS_MANAGER_RECOVERY_WINDOW_DAYS,
+} from "@catalyst/infra/owned-secret";
 import { rootCert, signIntermediate } from "./ca";
 
 const tags = { "managed-by": "pulumi" };
@@ -16,9 +19,10 @@ function declareIntermediateSecret(cluster: string) {
     resourceName,
     {
       name: awsSecretKey(cluster, INTERNAL_CA_NAMESPACE, INTERNAL_CA_NAME),
+      recoveryWindowInDays: SECRETS_MANAGER_RECOVERY_WINDOW_DAYS,
       tags,
     },
-    { protect: true, ignoreChanges: ["kmsKeyId"] },
+    { ignoreChanges: ["kmsKeyId"] },
   );
 
   const value = pulumi.jsonStringify({

@@ -11,7 +11,7 @@ The platform's tunnel and DNS tokens are in `lab-cloudflare` (`infra/cloudflare`
 
 ## Ownership rule
 
-Every value under `lab53/platform/` is Pulumi-owned and tagged `managed-by=pulumi`; anything the cluster can regenerate stays in the cluster. The writer is shared (`packages/infra/owned-secret.ts`).
+Every value under `lab53/platform/` is Pulumi-owned and tagged `managed-by=pulumi`; anything the cluster can regenerate stays in the cluster. The writer is shared (`packages/infra/owned-secret.ts`). The Secrets Manager copies are being retired (P7.3): the secrets carry a 7-day recovery window and no `protect`, and the next change deletes them; `docs/openbao-runbook.md`, section Retiring Secrets Manager, has the two applies.
 
 ## Secrets
 

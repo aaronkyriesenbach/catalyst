@@ -250,6 +250,73 @@ A new `CertificateRequest` (revision 2) appears, `status.revision` increases and
 
 The internal and external clusters hold no AWS identity: `infra/aws/foundation` declares IRSA (role `<cluster>-eso`, IAM OIDC provider, S3 discovery document and JWKS) only for the clusters in `site.irsa.clusters`, which is `platform`. `tools/publish-jwks.ts` accepts only `platform`. A downstream cluster that must reach AWS again needs its entry in `site.irsa.clusters`, its JWKS (`bun run tools/publish-jwks.ts <cluster> <kubeconfig>`) and a role added to the agent's managed roles in `infra/aws/foundation/agent.ts`.
 
+## Retiring Secrets Manager (P7.3)
+
+Two applies per project, in two PRs. Step A (applied, PR #465) sets `recoveryWindowInDays: 7` and clears `protect` on every `aws.secretsmanager.Secret`; step B removes the Secret and SecretVersion resources. KV and Parameter Store writes keep their own `protect`.
+
+The recovery window must be in Pulumi state before the delete. The provider's `Secret` has no force-delete option, only `recoveryWindowInDays`, and the delete reads it from state: the secrets were created without it, so state holds the default 30 (the step A preview shows `recoveryWindowInDays: 30 => 7`), and deleting before step A would schedule deletion in 30 days. A value of 0 would delete at once without recovery and is not used. The window length is READ from the provider schema; the `DeletionDate` after step B proves it (check below).
+
+Projects and counts (44 secrets, each with a version):
+
+| Project (stack `prod`)     | Directory                         | Secrets |
+| -------------------------- | --------------------------------- | ------- |
+| `platform-secrets`         | `clusters/platform/infra/secrets` | 15      |
+| `internal-secrets`         | `clusters/internal/infra/secrets` | 11      |
+| `external-cluster-secrets` | `clusters/external/infra/secrets` | 12      |
+| `lab-pki`                  | `infra/pki`                       | 3       |
+| `omni-platform`            | `clusters/omni/infra/platform`    | 3       |
+
+Prerequisites: P7.1 is merged and Flux has applied it on all three clusters (no ExternalSecret reads a Secrets Manager store), and CloudTrail shows no `GetSecretValue` from the clusters for at least one hour:
+
+```sh
+. ~/.config/catalyst-agent/env
+aws cloudtrail lookup-events --region us-east-1 --lookup-attributes AttributeKey=EventName,AttributeValue=GetSecretValue --start-time "$(date -u -d '-2 hours' +%FT%TZ)" --query 'Events[].{time:EventTime,user:Username}' --output table
+```
+
+Only `catalyst-agent` (this repo's tools) may appear, never a downstream `*-eso` role or `platform-eso` session.
+
+### Step A: recovery window and unprotect
+
+Expected preview in every project: only `~ aws:secretsmanager/secret:Secret (update)` with `recoveryWindowInDays: 30 => 7` (and the unprotect), the AWS provider moving from 7.57 to 7.58 in state, no creates, deletes or replaces. Stop if anything else appears.
+
+```sh
+. ~/.config/catalyst-agent/env
+for dir in clusters/platform/infra/secrets clusters/internal/infra/secrets clusters/external/infra/secrets infra/pki; do
+  (cd "$dir" && sh ./pulumi.sh preview -s prod --diff && sh ./pulumi.sh up -s prod)
+done
+(cd clusters/omni/infra/platform && pulumi preview -s prod --diff && pulumi up -s prod)
+```
+
+Preview counts at the time of writing: platform 15, internal 11, external 12, lab-pki 3 updates, no other changes. `omni-platform` shows its 3 secret updates plus 5 unrelated updates of the same stack (the `aws-cli` image of a CronJob and `takeOwnership: false` on four Helm releases); review those before `up`, because `--target` fails there on the provider version change. Run each `up` only after its preview matches, one project at a time.
+
+Proof per project (counts only):
+
+```sh
+sh ./pulumi.sh stack export -s prod | jq '[.deployment.resources[] | select(.type == "aws:secretsmanager/secret:Secret")] | {secrets: length, window7: map(select(.outputs.recoveryWindowInDays == 7)) | length, protected: map(select(.protect == true)) | length}'
+```
+
+`protected` must be 0 and `window7` equal to `secrets`. For `omni-platform` run `pulumi stack export -s prod` instead of the wrapper.
+
+### Step B: remove the resources
+
+Code changes (PR of step B, after step A is applied everywhere):
+
+- `packages/infra/owned-secret.ts`: delete `ownedSecretWriter` and `SECRETS_MANAGER_RECOVERY_WINDOW_DAYS`; keep `ownedParameterWriter`, `configKey`, `SecretId`.
+- `clusters/{platform,internal,external}/infra/secrets/owned.ts`: `ownedSecret` writes only KV (platform keeps the `isBootstrapSecret` guard, so bootstrap secrets stay Parameter Store only); internal drops `peerOwnedSecret` and the `rustnzbConsumerClusters` loop in `index.ts` (the shared KV key `shared/rustnzb/api-key` already serves the peers).
+- `infra/pki/secrets.ts`: remove the Secret and SecretVersion from `declareIntermediateSecret`; `publishIntermediate` keeps the Parameter Store write and the value. The retired `internal` and `external` intermediates keep their key, CSR and certificate (protected) through `retainRetiredIntermediate`; deleting those is a separate approval and is not part of this step.
+- `clusters/omni/infra/platform/aws.ts`: remove the `secrets` map and loop, `omniSecret`, `StoredSecret` and the unused imports; the two Parameter Store writes stay.
+
+Expected preview per project: only deletes of `aws:secretsmanager/secret:Secret` and `aws:secretsmanager/secretVersion:SecretVersion`, equal counts (platform 15+15, internal 11+11, external 12+12, lab-pki 3+3, omni 3+3; 88 in total), nothing else, `KV` and Parameter Store resources unchanged. Apply with the same loop as step A (`up -s prod`). Afterwards `bun run check-secret-inventory` reports no secret owned by a Secrets Manager writer.
+
+Proof, 7 days after the last apply for the empty list; right after it for the scheduled deletion:
+
+```sh
+aws secretsmanager list-secrets --region us-east-1 --include-planned-deletion --query 'SecretList[?starts_with(Name, `lab53/`)].[Name,DeletedDate]' --output table
+aws secretsmanager list-secrets --region us-east-1 --query 'length(SecretList)'
+```
+
+Every `DeletedDate` must be about seven days after the apply; a 30 day gap means step A was skipped for that secret. Rollback inside the window: `aws secretsmanager restore-secret --secret-id <name>` (the values still exist in KV and Parameter Store).
+
 ## Not covered
 
 - The failure-injection drill of plan task P3.4 (stop the refresher, expect an alert, resume, expect recovery) was started after PR #453 merged (the refresher and the Flux Kustomization `openbao` suspended); its result is not recorded here (not verified).

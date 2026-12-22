@@ -1,7 +1,10 @@
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
 import { awsSecretKey } from "@catalyst/infra/aws-keys";
-import { ownedParameterWriter } from "@catalyst/infra/owned-secret";
+import {
+  ownedParameterWriter,
+  SECRETS_MANAGER_RECOVERY_WINDOW_DAYS,
+} from "@catalyst/infra/owned-secret";
 import { omniSsoSecret } from "@catalyst/platform/omni-sso";
 import { clusterName } from "../common";
 import { config } from "./context";
@@ -43,7 +46,10 @@ writeOmniParameter(
 writePlatformParameter(omniSsoSecret, authentikClientSecret.result);
 
 for (const [name, { key, value }] of Object.entries(secrets)) {
-  const secret = new aws.secretsmanager.Secret(name, { name: key });
+  const secret = new aws.secretsmanager.Secret(name, {
+    name: key,
+    recoveryWindowInDays: SECRETS_MANAGER_RECOVERY_WINDOW_DAYS,
+  });
 
   new aws.secretsmanager.SecretVersion(name, {
     secretId: secret.id,
