@@ -2,7 +2,8 @@ import { applyModifiers, withIscsiVolumes } from "@catalyst/platform/modifiers";
 import { httpCheck, readiness, startup } from "@catalyst/k8s/probes";
 import type { WorkloadApp } from "@catalyst/core/types";
 import { buildFileConfigMap } from "@catalyst/k8s/workload";
-import { awsRemoteKey, buildAwsExternalSecret } from "@catalyst/k8s/secrets";
+import { buildAwsExternalSecret, secretSource } from "@catalyst/k8s/secrets";
+import { bootstrapSecretIds } from "@catalyst/k8s/bootstrap-secrets";
 import { image } from "@catalyst/versions/images";
 import { readFile } from "@catalyst/core/files";
 import { isRecord, mergeValues } from "@catalyst/core/yaml";
@@ -58,7 +59,8 @@ function zotConfig(options: ZotOptions): string {
 }
 
 function ghcrCredentialsSecret() {
-  const remoteKey = awsRemoteKey(name, "ghcr-credentials");
+  const { namespace, name: secretName } = bootstrapSecretIds.zotGhcrCredentials;
+  const { store, remoteKey } = secretSource(namespace, secretName);
 
   return buildAwsExternalSecret(
     ghcrCredentialsSecretName,
@@ -67,6 +69,7 @@ function ghcrCredentialsSecret() {
       { remoteKey, property: "password", secretKey: "password" },
     ],
     {
+      store,
       template: {
         engineVersion: "v2",
         data: { "credentials.json": ghcrCredentialsTemplate },
