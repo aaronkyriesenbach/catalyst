@@ -11,7 +11,11 @@ import { emailIdentity } from "./ses";
 const agentName = "catalyst-agent";
 const tags = { "managed-by": "pulumi" };
 const managedUsers = ["omni-backup", "apprise-platform", "authentik-platform"];
-const managedRoles = site.irsa.clusters.map((cluster) => `${cluster}-eso`);
+const retiredRoles = ["internal-eso", "external-eso"];
+const managedRoles = [
+  ...site.irsa.clusters.map((cluster) => `${cluster}-eso`),
+  ...retiredRoles,
+];
 const region = site.irsa.region;
 const prefix = site.awsSecretsPrefix;
 const account = aws.getCallerIdentityOutput().accountId;

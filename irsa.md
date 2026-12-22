@@ -1,6 +1,6 @@
 # Self-Hosted IRSA on K3s
 
-Historical: written for the retired cluster0 (K3s). The current clusters get IRSA from Omni-built Talos clusters (`aws/foundation` `irsa.ts`, `site.irsa`); the examples below name files that no longer exist.
+Historical: written for the retired cluster0 (K3s). Only the platform cluster still uses IRSA, from an Omni-built Talos cluster (`aws/foundation` `irsa.ts`, `site.irsa.clusters`); the internal and external clusters' roles, OIDC providers and S3 documents were removed in P7.2 when they moved to OpenBao. The examples below name files that no longer exist.
 
 This document describes how to set up IAM Roles for Service Accounts (IRSA) on a
 self-hosted K3s cluster, replacing long-lived AWS access keys with short-lived
