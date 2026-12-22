@@ -35,6 +35,7 @@ const base: WorkloadApp = {
   kind: "workload",
   name: "typetype",
   podSpec: {
+    enableServiceLinks: false,
     containers: [
       {
         name: "main",

@@ -20,7 +20,6 @@ const deployment = buildDeployment(DRAGONFLY_NAME, {
         "--noversion_check",
       ],
       ports: [{ name: "redis", containerPort: DRAGONFLY_PORT }],
-      securityContext: { capabilities: { add: ["IPC_LOCK"] } },
       readinessProbe: readiness(execCheck("redis-cli", "ping")),
       resources: {
         requests: { cpu: "25m", memory: "128Mi" },
