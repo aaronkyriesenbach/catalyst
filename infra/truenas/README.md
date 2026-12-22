@@ -57,8 +57,8 @@ The predefined group roles do not fit: `SHARING_ADMIN` lacks `DATASET_DELETE` an
 5. `pulumi up`.
 6. Nothing needs copying: every key reaches its consumer through a stack reference. After a replacement, force-sync the `truenas-api-credentials` ExternalSecret and restart the `truenas-csi` controller and node pods, which read the key only at start.
    - `omniApiKeyValue`: `omni-platform` reads it and writes the Omni cluster's `truenas-api-credentials` Secret itself.
-   - `platformCsiApiKeyValue`, `internalCsiApiKeyValue`, `externalCsiApiKeyValue`: each cluster's secrets stack reads its key and writes `lab53/<cluster>/truenas-csi/truenas-api-credentials`.
-   - `certDeployerApiKeyValue` and `certDeployerUsername`: `platform-secrets` writes both into `lab53/platform/external-cert-deployer/truenas-deploy-creds` (properties `api-key` and `username`).
+   - `platformCsiApiKeyValue`, `internalCsiApiKeyValue`, `externalCsiApiKeyValue`: each cluster's secrets stack reads its key and writes it to OpenBao KV (`<cluster>/truenas-csi/truenas-api-credentials`; Parameter Store on the platform).
+   - `certDeployerApiKeyValue` and `certDeployerUsername`: `platform-secrets` writes both into the KV entry `platform/external-cert-deployer/truenas-deploy-creds` (properties `api-key` and `username`).
    - `pulumi stack output --show-secrets aaronSmbPassword` is the new SMB password for `aaron`; passwords are write-only, so it is sent only when the user is created.
 
 ## Adopting the running NAS

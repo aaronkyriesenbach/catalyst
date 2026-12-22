@@ -299,14 +299,14 @@ sh ./pulumi.sh stack export -s prod | jq '[.deployment.resources[] | select(.typ
 
 ### Step B: remove the resources
 
-Code changes (PR of step B, after step A is applied everywhere):
+Code changes (PR of step B; stacked on step A):
 
-- `packages/infra/owned-secret.ts`: delete `ownedSecretWriter` and `SECRETS_MANAGER_RECOVERY_WINDOW_DAYS`; keep `ownedParameterWriter`, `configKey`, `SecretId`.
+- `packages/infra/owned-secret.ts`: `ownedSecretWriter` and `SECRETS_MANAGER_RECOVERY_WINDOW_DAYS` are gone; `ownedParameterWriter`, `configKey` and `SecretId` stay.
 - `clusters/{platform,internal,external}/infra/secrets/owned.ts`: `ownedSecret` writes only KV (platform keeps the `isBootstrapSecret` guard, so bootstrap secrets stay Parameter Store only); internal drops `peerOwnedSecret` and the `rustnzbConsumerClusters` loop in `index.ts` (the shared KV key `shared/rustnzb/api-key` already serves the peers).
-- `infra/pki/secrets.ts`: remove the Secret and SecretVersion from `declareIntermediateSecret`; `publishIntermediate` keeps the Parameter Store write and the value. The retired `internal` and `external` intermediates keep their key, CSR and certificate (protected) through `retainRetiredIntermediate`; deleting those is a separate approval and is not part of this step.
-- `clusters/omni/infra/platform/aws.ts`: remove the `secrets` map and loop, `omniSecret`, `StoredSecret` and the unused imports; the two Parameter Store writes stay.
+- `infra/pki/secrets.ts`: the Secret and SecretVersion of `declareIntermediateSecret` are gone; `publishIntermediate` (platform only) keeps the Parameter Store write and its value. The retired `internal` and `external` intermediates keep their key, CSR and signed certificate, declared through `retainRetiredIntermediate` and protected: Pulumi refuses to delete a protected resource (preview error `cannot be deleted because it is protected`, tested), so deleting those six resources needs an unprotect apply first and a separate approval; they are not part of step B.
+- `clusters/omni/infra/platform/aws.ts`: the `secrets` map and loop, `omniSecret` and `StoredSecret` are gone; the two Parameter Store writes stay. `dex-admin-password` now exists only as the stack output `dexAdminPasswordOutput`.
 
-Expected preview per project: only deletes of `aws:secretsmanager/secret:Secret` and `aws:secretsmanager/secretVersion:SecretVersion`, equal counts (platform 15+15, internal 11+11, external 12+12, lab-pki 3+3, omni 3+3; 88 in total), nothing else, `KV` and Parameter Store resources unchanged. Apply with the same loop as step A (`up -s prod`). Afterwards `bun run check-secret-inventory` reports no secret owned by a Secrets Manager writer.
+Expected preview per project (TESTED, `preview -s prod`): only deletes of `aws:secretsmanager/secret:Secret` and `aws:secretsmanager/secretVersion:SecretVersion`, equal counts (platform 15+15, internal 11+11, external 12+12, lab-pki 3+3, omni 3+3; 88 in total), nothing else; KV and Parameter Store resources unchanged. The `omni-platform` stack also holds 5 unrelated pending updates; apply it with `--exclude` for the `kubernetes:helm.sh/v3:Release` and `kubernetes:batch/v1:CronJob` URNs (`pulumi stack --show-urns -s prod`). That stack sets `aws:profile: default`, which resolves to an expired login session; use the agent identity with `-c aws:profile=$AWS_PROFILE`, which rewrites `Pulumi.prod.yaml` locally (revert it with `git checkout`). Afterwards `bun run check-secret-inventory` still lists the 44 declared secrets (the tool is the migration inventory and is not changed here).
 
 Proof, 7 days after the last apply for the empty list; right after it for the scheduled deletion:
 
