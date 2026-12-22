@@ -2,7 +2,10 @@ import {
   ClusterSecretStore,
   type IGeneratorRef,
 } from "@kubernetes-models/external-secrets/external-secrets.io/v1";
-import type { IPushSecretStoreRef } from "@kubernetes-models/external-secrets/external-secrets.io/v1alpha1";
+import {
+  PushSecret,
+  type IPushSecretStoreRef,
+} from "@kubernetes-models/external-secrets/external-secrets.io/v1alpha1";
 import { ClusterGenerator } from "@kubernetes-models/external-secrets/generators.external-secrets.io/v1alpha1";
 import { KV_MOUNT } from "@catalyst/core/kv-paths";
 
@@ -104,9 +107,13 @@ export function buildAwsParameterStore(
 
 export const OPENBAO_STORE_NAME = "openbao";
 
+export const OPENBAO_PUSH_STORE_NAME = "openbao-push";
+
 const OPENBAO_KUBERNETES_AUTH_MOUNT = "kubernetes";
 
 export type OpenbaoKubernetesAuthStoreOptions = {
+  name?: string;
+  namespaces?: readonly string[];
   server: string;
   role: string;
   caConfigMap: { name: string; namespace: string; key: string };
@@ -116,8 +123,11 @@ export function buildOpenbaoKubernetesAuthStore(
   options: OpenbaoKubernetesAuthStoreOptions,
 ): ClusterSecretStore {
   return new ClusterSecretStore({
-    metadata: { name: OPENBAO_STORE_NAME },
+    metadata: { name: options.name ?? OPENBAO_STORE_NAME },
     spec: {
+      ...(options.namespaces && {
+        conditions: [{ namespaces: [...options.namespaces].sort() }],
+      }),
       provider: {
         vault: {
           server: options.server,
@@ -161,6 +171,39 @@ export function buildOpenbaoTokenStore(
           auth: { tokenSecretRef: options.tokenSecret },
         },
       },
+    },
+  });
+}
+
+export type OpenbaoKvPush = {
+  name: string;
+  namespace: string;
+  sourceSecret: string;
+  kvPath: string;
+  properties: Readonly<Record<string, string>>;
+  refreshInterval: string;
+};
+
+export function buildOpenbaoKvPush(push: OpenbaoKvPush): PushSecret {
+  return new PushSecret({
+    metadata: { name: push.name, namespace: push.namespace },
+    spec: {
+      refreshInterval: push.refreshInterval,
+      updatePolicy: "Replace",
+      deletionPolicy: "Delete",
+      secretStoreRefs: [
+        { name: OPENBAO_PUSH_STORE_NAME, kind: "ClusterSecretStore" },
+      ],
+      selector: { secret: { name: push.sourceSecret } },
+      template: { mergePolicy: "Replace", data: { ...push.properties } },
+      data: Object.keys(push.properties)
+        .sort()
+        .map((property) => ({
+          match: {
+            secretKey: property,
+            remoteRef: { remoteKey: push.kvPath, property },
+          },
+        })),
     },
   });
 }

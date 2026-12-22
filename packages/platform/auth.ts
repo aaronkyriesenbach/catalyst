@@ -59,6 +59,16 @@ export function oidcSecretName(appName: string): string {
   return `oidc-${appName}`;
 }
 
+export function oidcKvPath(clusterName: string, appName: string): string {
+  return `oidc/${clusterName}/${oidcSecretName(appName)}`;
+}
+
+export const oidcKvProperties = [
+  "client_id",
+  "client_secret",
+  "issuer_url",
+] as const;
+
 export const oidcSecretsNamespace = "oidc-secrets";
 
 export function oidcSecretSourceNamespace(): string {

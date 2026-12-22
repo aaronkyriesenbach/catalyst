@@ -91,7 +91,7 @@ export function compareSnapshots(
   return results;
 }
 
-async function readSecretHashes(
+export async function readSecretHashes(
   context: string,
   namespace: string,
   name: string,

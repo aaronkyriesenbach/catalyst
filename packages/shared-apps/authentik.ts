@@ -12,13 +12,7 @@ import {
   oidcSecretsNamespace,
 } from "@catalyst/platform/auth";
 import { buildPostgresResources } from "@catalyst/platform/modifiers";
-import type {
-  Catalog,
-  Cluster,
-  OidcSecretDelivery,
-  ResourceLike,
-  StaticApp,
-} from "@catalyst/core/types";
+import type { ResourceLike, StaticApp } from "@catalyst/core/types";
 import {
   buildAwsExternalSecret,
   buildGeneratedSecret,
@@ -54,6 +48,7 @@ import {
   buildEmailVerificationBlueprint,
 } from "./authentik/blueprint";
 import { collectOidcApps, type DeclaredApp } from "./authentik/collect";
+import { pushedClusters, type PushedCluster } from "./authentik/pushed";
 import { groups, users } from "./authentik/users.config";
 
 const name = "authentik";
@@ -93,34 +88,6 @@ function clientSecretTemplate(clientName: string) {
       client_secret: "{{ .client_secret }}",
     },
   };
-}
-
-type PushedDelivery = Extract<OidcSecretDelivery, { kind: "pushed" }>;
-
-type PushedCluster = {
-  cluster: Cluster;
-  delivery: PushedDelivery;
-  apps: DeclaredApp[];
-};
-
-function pushedClusters(catalog: Catalog, target: string): PushedCluster[] {
-  return Object.values(catalog.clusters)
-    .flatMap((remote): PushedCluster[] => {
-      const delivery = remote.oidcSecrets;
-
-      if (remote.name === target || delivery?.kind !== "pushed") {
-        return [];
-      }
-
-      return [
-        {
-          cluster: remote,
-          delivery,
-          apps: collectOidcApps(catalog.onCluster(remote.name)),
-        },
-      ];
-    })
-    .sort((a, b) => a.cluster.name.localeCompare(b.cluster.name));
 }
 
 function uniqueByName(apps: readonly DeclaredApp[]): DeclaredApp[] {
