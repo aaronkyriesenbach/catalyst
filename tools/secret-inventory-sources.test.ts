@@ -37,13 +37,13 @@ describe("buildInventory", () => {
           (cluster === undefined || item.cluster === cluster),
       ).length;
 
-    expect(count("kv", "platform")).toBe(11);
+    expect(count("kv", "platform")).toBe(8);
     expect(count("kv", "internal")).toBe(10);
     expect(count("kv", "external")).toBe(12);
     expect(count("pki")).toBe(2);
     expect(count("merged")).toBe(1);
     expect(count("dropped")).toBe(1);
-    expect(count("parameter-store")).toBe(9);
+    expect(count("parameter-store")).toBe(12);
   });
 
   test("puts the rustnzb API key at the shared path and nowhere else", () => {

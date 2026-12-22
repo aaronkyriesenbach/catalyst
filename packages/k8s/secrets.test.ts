@@ -72,9 +72,9 @@ describe("secretSource", () => {
 
   test("puts a non-bootstrap secret in OpenBao on the platform", () => {
     runInCluster(platform, () => {
-      expect(secretSource("apprise", "ses-credentials")).toEqual({
+      expect(secretSource("authentik", "smtp-credentials")).toEqual({
         store: "openbao",
-        remoteKey: "platform/apprise/ses-credentials",
+        remoteKey: "platform/authentik/smtp-credentials",
       });
     });
   });

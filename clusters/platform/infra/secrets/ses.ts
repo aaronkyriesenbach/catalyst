@@ -2,7 +2,7 @@ import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
 import { agentBoundaryArn } from "@catalyst/infra/agent-boundary";
 import { appriseSesCredentials, authentikSmtpCredentials } from "./inventory";
-import { ownedSecret } from "./owned";
+import { ownedParameter, ownedSecret } from "./owned";
 
 const SES_REGION = "us-east-1";
 const SES_IDENTITY = "lab53.net";
@@ -42,16 +42,16 @@ const appriseKey = sesSender("apprise-platform", [
 ]);
 const authentikKey = sesSender("authentik-platform", ["ses:SendRawEmail"]);
 
-ownedSecret(
-  appriseSesCredentials,
-  pulumi.jsonStringify({
-    "access-key-id": appriseKey.id,
-    "secret-access-key": appriseKey.secret,
-    region: SES_REGION,
-    from: APPRISE_FROM,
-    to: config.requireSecret("apprise-ses-to"),
-  }),
-);
+const appriseSesValue = pulumi.jsonStringify({
+  "access-key-id": appriseKey.id,
+  "secret-access-key": appriseKey.secret,
+  region: SES_REGION,
+  from: APPRISE_FROM,
+  to: config.requireSecret("apprise-ses-to"),
+});
+
+ownedSecret(appriseSesCredentials, appriseSesValue);
+ownedParameter(appriseSesCredentials, appriseSesValue);
 
 ownedSecret(
   authentikSmtpCredentials,

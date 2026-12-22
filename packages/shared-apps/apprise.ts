@@ -6,7 +6,8 @@ import { httpCheck, readiness } from "@catalyst/k8s/probes";
 import { httpTarget, serviceUrl, StatusGroup } from "@catalyst/platform/status";
 import type { WorkloadApp } from "@catalyst/core/types";
 import { buildAppriseConfig } from "@catalyst/platform/notifications";
-import { AWS_STORE, awsRemoteKey } from "@catalyst/k8s/secrets";
+import { secretSource, secretStoreRef } from "@catalyst/k8s/secrets";
+import { bootstrapSecretIds } from "@catalyst/k8s/bootstrap-secrets";
 import { image } from "@catalyst/versions/images";
 import { appriseName, appriseNotifiers, apprisePort } from "./apprise/common";
 
@@ -15,8 +16,17 @@ const port = apprisePort;
 const configSecretName = `${name}-config`;
 
 function buildConfigSecret(): ExternalSecret {
-  const pushoverSecret = awsRemoteKey(name, "pushover-credentials");
-  const sesSecret = awsRemoteKey(name, "ses-credentials");
+  const pushover = bootstrapSecretIds.apprisePushoverCredentials;
+  const ses = bootstrapSecretIds.appriseSesCredentials;
+  const pushoverSource = secretSource(pushover.namespace, pushover.name);
+  const sesSource = secretSource(ses.namespace, ses.name);
+
+  if (pushoverSource.store !== sesSource.store) {
+    throw new Error(`${configSecretName} mixes secret stores`);
+  }
+
+  const pushoverSecret = pushoverSource.remoteKey;
+  const sesSecret = sesSource.remoteKey;
 
   const credentialData: IExternalSecretData[] = [
     {
@@ -53,7 +63,7 @@ function buildConfigSecret(): ExternalSecret {
     metadata: { name: configSecretName },
     spec: {
       refreshInterval: "1h",
-      secretStoreRef: AWS_STORE,
+      secretStoreRef: secretStoreRef(sesSource.store),
       target: {
         name: configSecretName,
         template: {
