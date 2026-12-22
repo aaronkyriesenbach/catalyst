@@ -101,7 +101,10 @@ const base: WorkloadApp = {
 export default {
   ...applyModifiers(
     base,
-    withOidcClient({ redirectPaths: ["/auth/oidc/callback"] }),
+    withOidcClient({
+      redirectPaths: ["/auth/oidc/callback"],
+      nativeRedirectUris: ["typetype://auth/oidc/callback"],
+    }),
   ),
   dependsOn: platformDependencies,
   network: publicAppNetwork({
