@@ -194,7 +194,7 @@ export const images = {
   },
   awsCli: {
     name: "docker.io/amazon/aws-cli",
-    tag: "2.44.0",
+    tag: "2.44.1",
     mirrored: false,
   },
   busybox: {
