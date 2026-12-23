@@ -44,7 +44,7 @@ export const images = {
   },
   holyarrs: {
     name: "docker.io/holyarrs/holyarrs",
-    tag: "1.4.2",
+    tag: "1.4.3",
     mirrored: true,
   },
   linkwarden: {
