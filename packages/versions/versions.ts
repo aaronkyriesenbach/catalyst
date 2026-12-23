@@ -99,7 +99,7 @@ export const images = {
   },
   navidrome: {
     name: "ghcr.io/navidrome/navidrome",
-    tag: "0.65.0",
+    tag: "0.66.0",
     mirrored: true,
   },
   resticServer: {
