@@ -199,7 +199,7 @@ export const images = {
   },
   busybox: {
     name: "docker.io/library/busybox",
-    tag: "1.37.0",
+    tag: "1.38.0",
     mirrored: false,
   },
   openbao: {
