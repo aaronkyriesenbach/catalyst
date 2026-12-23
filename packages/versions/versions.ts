@@ -49,7 +49,7 @@ export const images = {
   },
   linkwarden: {
     name: "ghcr.io/linkwarden/linkwarden",
-    tag: "v2.17.0",
+    tag: "v2.18.0",
     mirrored: true,
   },
   trilium: {
