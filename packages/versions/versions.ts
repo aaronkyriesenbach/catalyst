@@ -169,7 +169,7 @@ export const images = {
   },
   cloudflared: {
     name: "docker.io/cloudflare/cloudflared",
-    tag: "2026.12.1",
+    tag: "2026.12.2",
     mirrored: true,
   },
   zot: {
