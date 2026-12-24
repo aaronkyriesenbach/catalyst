@@ -179,7 +179,7 @@ export const images = {
   },
   rustnzb: {
     name: "ghcr.io/thedancingdeveloper-org/rustnzbd",
-    tag: "v1.7.0",
+    tag: "v1.8.1",
     mirrored: true,
   },
   omniInfraProviderProxmox: {
