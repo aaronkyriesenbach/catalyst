@@ -94,7 +94,7 @@ export const images = {
   },
   bun: {
     name: "docker.io/oven/bun",
-    tag: "1.4.5",
+    tag: "1.5.0",
     mirrored: true,
   },
   navidrome: {
