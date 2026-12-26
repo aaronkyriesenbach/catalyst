@@ -244,7 +244,7 @@ export const helmCharts = {
     kind: "repo",
     repo: "https://charts.external-secrets.io",
     chart: "external-secrets",
-    version: "2.15.0",
+    version: "3.0.0",
   },
   externalDns: {
     kind: "repo",
