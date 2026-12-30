@@ -157,6 +157,11 @@ export const images = {
     tag: "0.3.0",
     mirrored: true,
   },
+  bookkeeper: {
+    name: "ghcr.io/aaronkyriesenbach/bookkeeper",
+    tag: "0.1.0",
+    mirrored: false,
+  },
   apprise: {
     name: "docker.io/caronc/apprise",
     tag: "2.4.0",

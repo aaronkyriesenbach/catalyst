@@ -9,6 +9,7 @@ export const appriseUrl = `http://${name}.${name}.svc:${port}`;
 
 // Simple stateful mode reads /config/<key>.yml, one file per notifying app.
 export const appriseNotifiers = [
+  "bookkeeper",
   "external-cert-deployer",
   "gatus",
   "victoria-metrics",

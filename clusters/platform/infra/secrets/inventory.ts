@@ -48,6 +48,7 @@ export const openbaoUnsealKey: SecretId = bootstrapSecretIds.openbaoUnsealKey;
 export const suppliedSecrets: readonly SecretId[] = [
   { namespace: "apprise", name: "pushover-credentials" },
   { namespace: "authentik", name: "authentik-secret-key" },
+  { namespace: "bookkeeper", name: "github-app-private-key" },
   tailscaleSsoSecret,
   externalDnsUnifiApiKey,
   { namespace: "zot", name: "ghcr-credentials" },

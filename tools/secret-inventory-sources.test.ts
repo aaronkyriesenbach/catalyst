@@ -12,10 +12,16 @@ import { analyze, collectConsumers, type Consumer } from "./secret-inventory";
 
 const root = join(import.meta.dir, "..");
 const entries = buildInventory(root);
+const addedAfterAdoptionPlan = ["platform/bookkeeper/github-app-private-key"];
+const plannedEntries = entries.filter(
+  (item) => !addedAfterAdoptionPlan.includes(item.id),
+);
 
 describe("buildInventory", () => {
   test("lists the 44 Secrets Manager secrets of the adoption plan", () => {
-    expect(entries.filter((item) => item.secretsManager)).toHaveLength(44);
+    expect(plannedEntries.filter((item) => item.secretsManager)).toHaveLength(
+      44,
+    );
   });
 
   test("adds the two new OpenBao parameters", () => {
@@ -31,7 +37,7 @@ describe("buildInventory", () => {
 
   test("splits the destinations as the plan ledger does", () => {
     const count = (kind: string, cluster?: string) =>
-      entries.filter(
+      plannedEntries.filter(
         (item) =>
           item.destination.kind === kind &&
           (cluster === undefined || item.cluster === cluster),

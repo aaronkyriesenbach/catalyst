@@ -21,6 +21,7 @@ Every value under `platform/` (OpenBao KV, or Parameter Store `/lab53/platform/`
 | `apprise/ses-credentials`                     | minted: access key of IAM user `apprise-platform`                                                     | apprise                                              |
 | `authentik/authentik-secret-key`              | supplied                                                                                              | authentik                                            |
 | `authentik/smtp-credentials`                  | minted: SES SMTP password of IAM user `authentik-platform`                                            | authentik                                            |
+| `bookkeeper/github-app-private-key`           | supplied, JSON `{"private-key": "<PEM>"}`: the key of the bookkeeper GitHub App                       | bookkeeper                                           |
 | `cert-manager/cloudflare-api-token`           | `platform-cert-manager` token from `lab-cloudflare`                                                   | cert-manager                                         |
 | `external-dns/cloudflare-api-token`           | `platform-external-dns` token from `lab-cloudflare`                                                   | external-dns-ext                                     |
 | `external-dns/unifi-api-key`                  | supplied, JSON `{"api-key": ...}`: the `external-dns-platform` key minted by `bun run unifi-api-keys` | external-dns-int                                     |
