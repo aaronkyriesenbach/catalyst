@@ -311,7 +311,7 @@ export const helmCharts = {
   fluxOperator: {
     kind: "oci",
     chart: "oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator",
-    version: "0.65.0",
+    version: "0.66.0",
   },
 } as const satisfies Record<string, HelmChartEntry>;
 
