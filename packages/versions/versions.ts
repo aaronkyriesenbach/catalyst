@@ -119,17 +119,17 @@ export const images = {
   },
   typetype: {
     name: "ghcr.io/typetype-video/typetype",
-    tag: "1.24.1",
+    tag: "1.25.0",
     mirrored: true,
   },
   typetypeServer: {
     name: "ghcr.io/typetype-video/typetype-server-go",
-    tag: "1.24.1",
+    tag: "1.25.0",
     mirrored: true,
   },
   typetypeToken: {
     name: "ghcr.io/typetype-video/typetype-token",
-    tag: "1.24.1",
+    tag: "1.25.0",
     mirrored: true,
   },
   immichPostgres: {
