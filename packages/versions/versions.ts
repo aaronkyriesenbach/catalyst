@@ -54,7 +54,7 @@ export const images = {
   },
   trilium: {
     name: "docker.io/triliumnext/trilium",
-    tag: "v0.108.1",
+    tag: "v0.109.0",
     mirrored: true,
   },
   mealie: {
