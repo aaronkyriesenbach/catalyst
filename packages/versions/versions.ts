@@ -114,7 +114,7 @@ export const images = {
   },
   dragonfly: {
     name: "ghcr.io/dragonflydb/dragonfly",
-    tag: "v2.2.1",
+    tag: "v2.2.3",
     mirrored: true,
   },
   typetype: {
