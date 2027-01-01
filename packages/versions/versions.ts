@@ -139,7 +139,7 @@ export const images = {
   },
   calino: {
     name: "ghcr.io/ivan-malinovski/calino",
-    tag: "0.46.0",
+    tag: "0.47.0",
     mirrored: true,
   },
   stalwart: {
