@@ -16,7 +16,7 @@
         "@pulumi/kubernetes": "4.35.2",
         "@pulumi/pulumi": "3.281.0",
         "@pulumi/random": "4.21.7",
-        "@pulumi/tls": "5.6.3",
+        "@pulumi/tls": "5.6.4",
         "@pulumi/truenas": "file:infra/truenas/sdks/truenas",
         "@pulumi/vault": "7.15.1",
         "@pulumiverse/talos": "0.8.1",
@@ -127,7 +127,7 @@
 
     "@pulumi/random": ["@pulumi/random@4.21.7", "", { "dependencies": { "@pulumi/pulumi": "^3.269.0" } }, "sha512-WbHoRxQZRmNSITPPMmwbIK/Iap7tYlISywQUWyoulVdaAn3l6P49iM1lpQsuhrJsJHSeQJ7J1+ofujTgqgDKIA=="],
 
-    "@pulumi/tls": ["@pulumi/tls@5.6.3", "", { "dependencies": { "@pulumi/pulumi": "^3.142.0" } }, "sha512-glAX4KYmsEGOXPz7yFKcErSogfknYB/4h2/EdeVXifZGW8ic47HCjNI5zPHF4+0DcwmNdLGA7fm2qQz69wS9EA=="],
+    "@pulumi/tls": ["@pulumi/tls@5.6.4", "", { "dependencies": { "@pulumi/pulumi": "^3.269.0" } }, "sha512-3izPqF2OZhr18d4oEbJmlfC7GuxrINwxihjSGH2mX2z79DfoWlKoyfyplNeHR2/fvVrnrHod0AnnfN2/EBTInA=="],
 
     "@pulumi/truenas": ["@pulumi/truenas@file:infra/truenas/sdks/truenas", { "dependencies": { "@pulumi/pulumi": "^3.269.0", "@types/node": "^26.0.0", "typescript": "^7.0.0" } }],
 
