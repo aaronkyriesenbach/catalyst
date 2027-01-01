@@ -325,7 +325,7 @@ export const infraVersions = {
   talos: {
     source: "github-releases",
     name: "siderolabs/talos",
-    version: "v1.14.8",
+    version: "v1.15.0",
   },
   kubernetes: {
     source: "github-releases",
