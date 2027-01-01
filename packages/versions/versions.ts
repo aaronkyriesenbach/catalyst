@@ -29,7 +29,7 @@ export type HelmChartEntry =
 export const images = {
   bookorbit: {
     name: "ghcr.io/bookorbit/bookorbit",
-    tag: "3.13.0",
+    tag: "3.14.0",
     mirrored: true,
   },
   bookorbitPostgres: {
